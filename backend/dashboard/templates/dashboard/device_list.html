@@ -3,7 +3,7 @@
 <h2>Device</h2>
 <p><a href="{% url 'device_create' %}" role="button">Tambah device</a></p>
 <table>
-  <thead><tr><th>No</th><th>Nama</th><th>Outlet</th><th>Status</th><th>Sync terakhir</th><th>Data menunggu</th><th>Versi app</th></tr></thead>
+  <thead><tr><th>No</th><th>Nama</th><th>Outlet</th><th>Status</th><th>Sync terakhir</th><th>Data menunggu (saat sync terakhir)</th><th>Versi app</th></tr></thead>
   <tbody>
   {% for d in object_list %}
     <tr>

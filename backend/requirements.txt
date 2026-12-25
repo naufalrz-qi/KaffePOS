@@ -5,3 +5,7 @@ tzdata
 pytest>=8
 pytest-django>=4.9
 openpyxl>=3.1
+segno>=1.6
+Pillow>=12
+sentry-sdk>=3,<4
+gunicorn>=23

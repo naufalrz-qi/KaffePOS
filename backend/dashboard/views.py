@@ -1,8 +1,10 @@
+import segno
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.safestring import mark_safe
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from core.audit import form_changes, record
@@ -50,6 +52,11 @@ class DeviceCreate(OwnerRequired, CreateView):
 class DeviceDetail(OwnerRequired, DetailView):
     model = Device
     template_name = "dashboard/device_detail.html"
+
+    def get_context_data(self, **kwargs):
+        code = self.object.activation_code
+        qr = code and mark_safe(segno.make(code, micro=False).svg_inline(scale=8, light="white"))
+        return super().get_context_data(qr=qr, **kwargs)
 
     def post(self, request, pk):
         device = self.get_object()

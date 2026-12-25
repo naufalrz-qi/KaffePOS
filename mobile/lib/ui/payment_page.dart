@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/app_state.dart';
 import '../core/cart.dart';
 import '../core/format.dart';
+import '../crash.dart';
 import 'success_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -126,7 +127,8 @@ class _PaymentPageState extends State<PaymentPage> {
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute<void>(builder: (_) => SuccessPage(widget.state, sale)), (route) => route.isFirst);
-    } catch (e) {
+    } catch (e, st) {
+      reportError(e, st);
       if (!mounted) return;
       setState(() => _busy = false);
       snack(context, 'Transaksi gagal disimpan: $e');

@@ -1,5 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
+const _photos = 'CREATE TABLE photos (hash TEXT PRIMARY KEY, bytes BLOB NOT NULL)'; // foto menu (PRD M-03)
+
 // Skema SQLite di HP (desain §6.2).
 const _schema = [
   'CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
@@ -16,6 +18,7 @@ const _schema = [
       'attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT)',
   'CREATE INDEX outbox_status ON outbox (status, seq)',
   'CREATE TABLE receipt_seq (date TEXT PRIMARY KEY, last INTEGER NOT NULL)',
+  _photos,
 ];
 
 /// Buka database lokal. Isolate kedua (workmanager) wajib `singleInstance: false` dan tidak menutupnya
@@ -23,13 +26,14 @@ const _schema = [
 Future<Database> openDb(String path, {bool singleInstance = true, DatabaseFactory? factory}) =>
     (factory ?? databaseFactory).openDatabase(path,
         options: OpenDatabaseOptions(
-          version: 1,
+          version: 2,
           singleInstance: singleInstance,
           onCreate: (db, _) async {
             for (final sql in _schema) {
               await db.execute(sql);
             }
           },
+          onUpgrade: (db, _, _) => db.execute(_photos), // 1 → 2
         ));
 
 Future<String> dbPath() async => '${await getDatabasesPath()}/kasir.db';

@@ -20,6 +20,9 @@ class Shift(TenantScoped):
     closed_at = models.DateTimeField(null=True)
     counted_cash = models.BigIntegerField(null=True)
     expected_cash = models.BigIntegerField(null=True)
+    closed_by = models.ForeignKey(USER, on_delete=models.PROTECT, null=True, related_name="+")
+    reported_count = models.PositiveIntegerField(null=True)  # jumlah & total penjualan versi HP saat ditutup (PRD K-30)
+    reported_total = models.BigIntegerField(null=True)
     received_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -56,7 +59,9 @@ class Sale(TenantScoped):
     business_date = models.DateField()
     local_hour = models.PositiveSmallIntegerField()
     customer_label = models.CharField(max_length=40, blank=True)
-    member_ref = models.CharField(max_length=40, blank=True)  # kode/no HP mentah; ditautkan ke Member di M3
+    member = models.ForeignKey("loyalty.Member", on_delete=models.PROTECT, null=True, related_name="+")
+    member_ref = models.CharField(max_length=40, blank=True)  # hanya kalau membernya tidak ditemukan; no HP disamarkan
+    stamps_earned = models.PositiveIntegerField(default=0)
     subtotal = models.BigIntegerField()
     discount_total = models.BigIntegerField(default=0)
     discount_reason = models.CharField(max_length=120, blank=True)
@@ -73,10 +78,30 @@ class Sale(TenantScoped):
     voided_by = models.ForeignKey(USER, on_delete=models.PROTECT, null=True, related_name="+")
     void_approved_by = models.ForeignKey(USER, on_delete=models.PROTECT, null=True, related_name="+")
     void_reason = models.CharField(max_length=120, blank=True)
+    voided_on_dashboard = models.BooleanField(default=False)  # tidak diketahui HP, jadi tetap dihitung di versi HP
     flags = models.CharField(max_length=120, blank=True)
+    duration_s = models.PositiveIntegerField(null=True)  # item pertama masuk keranjang → tersimpan (PRD K-30)
+    online = models.BooleanField(null=True)  # status koneksi HP saat transaksi dibuat (PRD K-30)
+
+    FLAGS = {"total_mismatch": "Total tidak cocok", "duplicate_receipt_no": "No struk ganda",
+             "clock_ahead": "Jam HP di depan server", "unknown_approver": "Penyetuju tidak dikenal",
+             "member_unknown": "Member tidak ditemukan", "reward_unverified": "Reward tanpa potong stamp"}
 
     class Meta:
         indexes = [models.Index(fields=["tenant", "business_date", "outlet"])]
+
+    @property
+    def flag_labels(self):
+        return [self.FLAGS.get(f, f) for f in dict.fromkeys(self.flags.split(",")) if f]
+
+    def add_flags(self, *flags):
+        self.flags = ",".join(filter(None, [self.flags, *flags]))
+        self.save(update_fields=["flags"])
+
+    @property
+    def voidable(self):
+        """Void dari dashboard (PRD W-07). Selama shift masih berjalan di HP yang aktif, void dilakukan di HP."""
+        return self.status == self.Status.COMPLETED and bool(self.shift.closed_at or self.device.revoked_at)
 
 
 class SaleItem(TenantScoped):

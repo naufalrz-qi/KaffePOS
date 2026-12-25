@@ -1,0 +1,3 @@
+{% if widget.is_initial %}<div><img src="{{ widget.value }}" alt="Gambar sekarang" style="max-height: 8rem; background: #fff"></div>
+<label><input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"> Hapus gambar</label>{% endif %}
+<input type="file" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>

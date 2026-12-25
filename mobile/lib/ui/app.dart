@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
+import '../config.dart';
 import 'pos_page.dart';
 import 'start_pages.dart';
 import 'theme.dart';
@@ -19,7 +20,7 @@ class KasirApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'KaffePOS Kasir',
+        title: appName,
         debugShowCheckedModeBanner: false,
         theme: kasirTheme(),
         builder: keepAboveSystemBars,

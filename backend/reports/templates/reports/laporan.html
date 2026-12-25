@@ -7,8 +7,8 @@
 {% elif s %}
 <p><small>Angka mencakup data sampai sync terakhir tiap HP.</small></p>
 <div class="grid">
-  <article><small>Omzet</small><h3>Rp{{ s.omzet|rupiah }}</h3></article>
-  <article><small>Transaksi</small><h3>{{ s.transaksi }}</h3></article>
+  <article><small>Omzet</small><h3>Rp{{ s.omzet|rupiah }}</h3><small>Sebelum pajak Rp{{ s.sebelum_pajak|rupiah }}<br>Pajak terkumpul Rp{{ s.pajak|rupiah }}</small></article>
+  <article><small>Transaksi</small><h3>{{ s.transaksi }}</h3>{% if s.member %}<small>Dari member {{ s.member }} ({{ s.member_persen }}%)</small>{% endif %}</article>
   <article><small>Diskon</small><h3>Rp{{ s.diskon|rupiah }}</h3></article>
   <article><small>Void</small><h3>{{ s.void_jumlah }} · Rp{{ s.void_nilai|rupiah }}</h3></article>
 </div>
@@ -49,22 +49,25 @@
 
 {% elif tab == "laporan_shift" %}
 <h4>Shift</h4>
-<div class="overflow-auto"><table><thead><tr><th>Outlet</th><th>Staf</th><th>Buka</th><th>Tutup</th><th>Modal</th><th>Kas seharusnya</th><th>Kas fisik</th><th>Selisih</th></tr></thead><tbody>
+<p><small>Selisih kas menjadi tanggung jawab staf yang membuka shift. "Data lengkap" membandingkan jumlah &amp; total penjualan versi HP saat shift ditutup dengan yang diterima server.</small></p>
+<div class="overflow-auto"><table><thead><tr><th>Outlet</th><th>Dibuka oleh</th><th>Buka</th><th>Tutup</th><th>Ditutup oleh</th><th>Modal</th><th>Kas seharusnya</th><th>Kas fisik</th><th>Selisih</th><th>Data lengkap</th></tr></thead><tbody>
 {% for r in shifts %}<tr><td>{{ r.outlet }}</td><td>{{ r.staf }}</td><td>{{ r.buka|date:"d/m/y H:i" }}</td>
-<td>{% if r.tutup %}{{ r.tutup|date:"d/m/y H:i" }}{% elif r.lama %}<mark>Terbuka &gt; 24 jam</mark>{% else %}Masih buka{% endif %}</td>
+<td>{% if r.tutup %}{{ r.tutup|date:"d/m/y H:i" }}{% elif r.dicabut %}Tidak ditutup (device dicabut){% elif r.lama %}<mark>Terbuka &gt; 24 jam</mark>{% else %}Masih buka{% endif %}</td>
+<td>{{ r.penutup }}</td>
 <td>{{ r.modal|rupiah }}</td><td>{{ r.seharusnya|rupiah }}</td><td>{{ r.fisik|rupiah }}</td>
-<td>{% if r.selisih is None %}-{% elif r.selisih < 0 %}<mark>{{ r.selisih|rupiah }}</mark>{% else %}{{ r.selisih|rupiah }}{% endif %}</td></tr>
-{% empty %}<tr><td colspan="8">Belum ada data.</td></tr>{% endfor %}
+<td>{% if r.selisih is None %}-{% elif r.selisih < 0 %}<mark>{{ r.selisih|rupiah }}</mark>{% else %}{{ r.selisih|rupiah }}{% endif %}</td>
+<td>{% if r.cocok %}Ya{% elif r.cocok is None %}-{% else %}<mark>Tidak: HP {{ r.hp.0 }} struk, Rp{{ r.hp.1|rupiah }} · server {{ r.server.0 }} struk, Rp{{ r.server.1|rupiah }}</mark>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="10">Belum ada data.</td></tr>{% endfor %}
 </tbody></table></div>
 
 {% else %}
 <h4>Void</h4>
 <div class="overflow-auto"><table><thead><tr><th>No struk</th><th>Waktu</th><th>Nilai</th><th>Alasan</th><th>Pelaku</th><th>Penyetuju</th></tr></thead><tbody>
-{% for r in voids %}<tr><td>{{ r.struk }}</td><td>{{ r.waktu|date:"d/m/y H:i" }}</td><td>{{ r.nilai|rupiah }}</td><td>{{ r.alasan|default:"-" }}</td><td>{{ r.oleh }}</td><td>{{ r.disetujui }}</td></tr>{% empty %}<tr><td colspan="6">Belum ada data.</td></tr>{% endfor %}
+{% for r in voids %}<tr><td><a href="{% url 'transaksi_detail' r.pk %}">{{ r.struk }}</a></td><td>{{ r.waktu|date:"d/m/y H:i" }}</td><td>{{ r.nilai|rupiah }}</td><td>{{ r.alasan|default:"-" }}</td><td>{{ r.oleh }}</td><td>{{ r.disetujui }}</td></tr>{% empty %}<tr><td colspan="6">Belum ada data.</td></tr>{% endfor %}
 </tbody></table></div>
 <h4>Diskon</h4>
 <div class="overflow-auto"><table><thead><tr><th>No struk</th><th>Waktu</th><th>Nilai</th><th>Alasan</th><th>Kasir</th><th>Penyetuju</th></tr></thead><tbody>
-{% for r in discounts %}<tr><td>{{ r.struk }}</td><td>{{ r.waktu|date:"d/m/y H:i" }}</td><td>{{ r.nilai|rupiah }}</td><td>{{ r.alasan|default:"-" }}</td><td>{{ r.oleh }}</td><td>{{ r.disetujui }}</td></tr>{% empty %}<tr><td colspan="6">Belum ada data.</td></tr>{% endfor %}
+{% for r in discounts %}<tr><td><a href="{% url 'transaksi_detail' r.pk %}">{{ r.struk }}</a></td><td>{{ r.waktu|date:"d/m/y H:i" }}</td><td>{{ r.nilai|rupiah }}</td><td>{{ r.alasan|default:"-" }}</td><td>{{ r.oleh }}</td><td>{{ r.disetujui }}</td></tr>{% empty %}<tr><td colspan="6">Belum ada data.</td></tr>{% endfor %}
 </tbody></table></div>
 {% endif %}
 {% endif %}

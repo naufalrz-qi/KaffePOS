@@ -1,0 +1,3 @@
+# Dipakai di dalam container Linux: akhiran baris Windows membuat skripnya gagal.
+deploy/** text eol=lf
+backend/Dockerfile text eol=lf

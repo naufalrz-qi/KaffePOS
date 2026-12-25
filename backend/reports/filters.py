@@ -59,6 +59,11 @@ class ReportFilter(forms.Form):
         return [chosen.pk] if chosen else list(self.allowed.values_list("pk", flat=True))
 
 
+class TransactionFilter(ReportFilter):
+    struk = forms.CharField(label="No struk", required=False, widget=forms.SearchInput)
+    tinjau = forms.BooleanField(label="Hanya yang perlu ditinjau", required=False)
+
+
 def default_dates(today=None):
     """Default filter = hari ini (WIB). Hari ini per zona outlet dipakai di beranda."""
     today = today or timezone.localdate()

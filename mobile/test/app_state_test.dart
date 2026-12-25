@@ -65,6 +65,7 @@ void main() {
     await activateAndLogin();
     await state.openShift(100000);
     state.cart.add(state.snapshot!.products[1], const []); // Americano 15.000
+    clock = clock.add(const Duration(seconds: 25));
     final sale = await state.checkout({'method': 'CASH', 'tendered': 20000, 'change': 5000, 'reference': null});
     expect(sale['receipt_no'], 'GRB01-3-261119-0001');
     expect(state.cart.isEmpty, isTrue);
@@ -80,6 +81,60 @@ void main() {
     expect(await state.syncNow(), SyncOutcome.ok);
     expect(state.pending, 0);
     expect(server.pushed.last['type'], 'shift.closed');
+    expect(server.pushed[1]['data'], allOf(containsPair('duration_s', 25), containsPair('online', true)));
+    expect(server.pushed.last['data'], allOf(containsPair('sales_count', 0), containsPair('sales_total', 0)));
+  });
+
+  test('shift > 24 jam: transaksi baru ditahan, keranjang yang sudah terisi boleh diselesaikan', () async {
+    await activateAndLogin();
+    expect(state.mustCloseShift, isFalse); // belum ada shift
+    await state.openShift(0);
+    clock = clock.add(const Duration(hours: 24));
+    expect(state.mustCloseShift, isFalse);
+    clock = clock.add(const Duration(seconds: 1));
+    expect(state.mustCloseShift, isTrue);
+    state.cart.add(state.snapshot!.products[1], const []);
+    expect(state.mustCloseShift, isFalse);
+    state.cart.clear();
+    await state.closeShift(0);
+    expect(state.mustCloseShift, isFalse);
+  });
+
+  test('foto menu: diunduh sekali per isi, yang hilang dilewati, yang lama dibuang', () async {
+    int downloads() => server.requests.where((r) => r.url.path.endsWith('/photo')).length;
+    void menu(Map<String, String?> hashes) {
+      server.snapshot = snapshotJson();
+      for (final p in server.snapshot['products'] as List) {
+        p['photo'] = hashes[p['id']];
+      }
+      server.masterVersion++;
+    }
+
+    menu({'p-eskopi': 'hash-hilang', 'p-americano': 'hash-a'});
+    server.photos = {'p-americano': [1, 2, 3]};
+    await activateAndLogin();
+    await state.refreshPhotos();
+    expect(state.photos, {'hash-a': [1, 2, 3]}); // 404 untuk es kopi tidak menggagalkan foto lain
+
+    final before = downloads();
+    server.photos['p-eskopi'] = [4];
+    await state.syncNow();
+    await state.refreshPhotos();
+    expect(downloads() - before, 1); // hanya yang belum ada
+
+    menu({'p-americano': 'hash-b'});
+    server.photos['p-americano'] = [5];
+    await state.syncNow();
+    await state.refreshPhotos();
+    expect(state.photos, {'hash-b': [5]});
+    expect(await store.photos(), {'hash-b': [5]}); // tersimpan di HP: tetap tampil saat offline
+
+    menu({'p-americano': 'hash-c'});
+    await state.syncNow();
+    server.offline = true;
+    await state.refreshPhotos(); // jaringan putus: tidak melempar error
+    expect(await state.resetDevice(), isTrue);
+    expect([state.photos, await store.photos()], [isEmpty, isEmpty]);
   });
 
   test('persetujuan manager untuk void & diskon', () async {
@@ -92,11 +147,17 @@ void main() {
     expect((await state.approve('111111')).$1, isNull); // PIN kasir bukan PIN manager
   });
 
-  test('versi app terlalu lama: buka shift ditolak', () async {
-    server.snapshot = snapshotJson(minAppVersion: '9.0.0');
+  test('versi app terlalu lama: buka shift ditolak, walau data master tidak berubah', () async {
     await activateAndLogin();
+    expect(state.needsUpdate, isFalse);
+    server.minAppVersion = '9.0.0';
+    await state.syncNow();
     expect(state.needsUpdate, isTrue);
     await expectLater(state.openShift(0), throwsStateError);
+    server.minAppVersion = '1.0.0'; // salah setting di server dikoreksi
+    await state.syncNow();
+    expect(state.needsUpdate, isFalse);
+    expect(server.snapshotsSent, 1);
     expect(compareVersions('1.0.0', '1.0.1'), -1);
     expect(compareVersions('1.10.0', '1.9.9'), 1);
     expect(compareVersions('1.0', '1.0.0'), 0);

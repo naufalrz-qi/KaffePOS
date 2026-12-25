@@ -1,0 +1,50 @@
+{% load kartu %}<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% if tenant %}Kartu {{ tenant.name }}{% else %}Kartu member{% endif %}</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="{{ tenant.primary_color|default:'#6f4e37' }}">
+  {% if tenant %}<link rel="icon" href="{% url 'card_icon' tenant.pk 192 %}">{% endif %}
+  {% block head %}{% endblock %}
+  <style>
+    :root { --brand: {{ tenant.primary_color|default:"#6f4e37" }}; --ink: {{ ink }}; color-scheme: light }
+    * { box-sizing: border-box }
+    body { margin: 0; background: #faf6f0; color: #2b211c; font: 17px/1.5 system-ui, sans-serif;
+           padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)) }
+    main { max-width: 420px; margin: auto }
+    h1 { font-size: 1.4rem; line-height: 1.25; margin: 0 0 .5rem } h2 { font-size: 1.05rem; margin: 1.5rem 0 .25rem }
+    a { color: inherit }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; font-weight: 650 }
+    .brand img { max-height: 44px; max-width: 120px }
+    .card { background: var(--brand); color: var(--ink); border-radius: 22px; padding: 20px; margin-bottom: 16px }
+    .who { display: flex; justify-content: space-between; align-items: baseline; gap: 12px }
+    .who strong { font-size: 1.25rem; overflow-wrap: anywhere }
+    .code { font-family: ui-monospace, monospace; letter-spacing: .12em }
+    .qr { background: #fff; border-radius: 14px; margin: 14px 0; padding: 10px; text-align: center }
+    .qr svg { width: 100%; max-width: 260px; height: auto; display: block; margin: auto }
+    .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; list-style: none; margin: 12px 0; padding: 0 }
+    .slots li { aspect-ratio: 1; border: 2px dashed currentColor; border-radius: 50%; opacity: .45 }
+    .slots li.on { background: var(--ink); border-style: solid; opacity: 1; display: grid; place-items: center }
+    .slots li.on::after { content: ""; width: 34%; height: 58%; background: var(--brand); border-radius: 50%; rotate: 28deg }
+    .ready { background: #fff; color: #2b211c; border-radius: 14px; padding: 12px 14px; margin: 14px 0 0 }
+    .box { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 16px }
+    .box > :first-child { margin-top: 0 } .box > :last-child { margin-bottom: 0 }
+    .rows { list-style: none; padding: 0 } .rows li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eee4d8 }
+    .rows b { white-space: nowrap } small, .muted { color: #6d5d53; font-size: .875rem } .card small { color: inherit; opacity: .85 }
+    label { display: flex; gap: 10px; margin: 16px 0 } input[type=checkbox] { width: 24px; height: 24px; flex: none; accent-color: var(--brand) }
+    button, .button { display: block; width: 100%; min-height: 50px; padding: 12px; border: 0; border-radius: 14px; background: var(--brand); color: var(--ink); font: 650 1.05rem system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer }
+    .plain { background: none; color: #6d5d53; font-weight: 400; text-decoration: underline } .danger { background: #b3261e; color: #fff }
+    :focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px }
+    nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 16px } nav a { padding: 10px 0 }
+    @media (display-mode: standalone) { .install { display: none } }
+  </style>
+</head>
+<body>
+<main>
+  {% if tenant %}<div class="brand">{% if tenant.logo %}<img src="{{ tenant.logo|png }}" alt="">{% endif %}<span>{{ tenant.name }}</span></div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

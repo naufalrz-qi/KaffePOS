@@ -37,3 +37,10 @@ def test_manager_cannot_open_master_data_pages(client, tctx):
                                        role=User.Role.MANAGER, display_name="Mgr")
     client.force_login(manager)
     assert client.get("/produk/").status_code == 403
+
+
+def test_text_limit_counts_emoji_like_the_database(owner_client, tctx):
+    data = {"name": "x" * 59 + "\U0001F600", "sort": 1, "is_active": "on"}  # 60 karakter, 61 unit di nvarchar(60)
+    r = owner_client.post("/kategori/baru/", data)
+    assert r.status_code == 200 and "paling banyak 60 karakter" in r.content.decode()
+    assert owner_client.post("/kategori/baru/", data | {"name": data["name"][1:]}).status_code == 302

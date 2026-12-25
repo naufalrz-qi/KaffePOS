@@ -1,0 +1,31 @@
+{% extends "dashboard/base.html" %}{% load rupiah %}
+{% block content %}
+<h2>Struk {{ sale.receipt_no }}</h2>
+{% for label in sale.flag_labels %}<p><mark>Perlu ditinjau: {{ label }}</mark></p>{% endfor %}
+{% if sale.status == "VOIDED" %}
+<p><mark>Dibatalkan {{ sale.voided_at|date:"d/m/y H:i" }} oleh {{ sale.voided_by.display_name|default:"-" }}{% if sale.void_approved_by %}, disetujui {{ sale.void_approved_by.display_name }}{% endif %}{% if sale.voided_on_dashboard %} (dari dashboard){% endif %}: {{ sale.void_reason }}</mark></p>
+{% endif %}
+<p>{{ sale.created_at|date:"d/m/Y H:i" }} WIB · {{ sale.outlet.name }} · {{ sale.device.name }} · kasir {{ sale.staff.display_name }}{% if sale.customer_label %} · pelanggan {{ sale.customer_label }}{% endif %}</p>
+{% if sale.member %}<p>Member: {% if is_owner %}<a href="{% url 'member_detail' sale.member_id %}">{{ sale.member.username|default:"(sudah dihapus)" }}</a>{% else %}{{ sale.member.username|default:"(sudah dihapus)" }}{% endif %} · +{{ sale.stamps_earned }} stamp</p>
+{% elif sale.member_ref %}<p>Member tidak ditemukan: {{ sale.member_ref }}</p>{% endif %}
+<div class="overflow-auto"><table><thead><tr><th>Item</th><th>Qty</th><th>Harga</th><th>Diskon</th><th>Jumlah</th></tr></thead><tbody>
+{% for i in items %}<tr><td>{{ i.name }}{% if i.is_reward %} <small>(reward)</small>{% endif %}{% for m in i.modifiers.all %}<br><small>{{ m.name }}{% if m.price_delta %} +{{ m.price_delta|rupiah }}{% endif %}</small>{% endfor %}{% if i.note %}<br><small>Catatan: {{ i.note }}</small>{% endif %}</td>
+<td>{{ i.qty }}</td><td>{{ i.unit_price|rupiah }}</td><td>{{ i.discount|rupiah }}</td><td>{{ i.line_total|rupiah }}</td></tr>{% endfor %}
+</tbody><tfoot>
+<tr><td colspan="4">Subtotal</td><td>{{ sale.subtotal|rupiah }}</td></tr>
+{% if sale.discount_total %}<tr><td colspan="4">Total diskon, termasuk diskon item{% if sale.discount_reason %} ({{ sale.discount_reason }}){% endif %}{% if sale.discount_approved_by %}, disetujui {{ sale.discount_approved_by.display_name }}{% endif %}</td><td>{{ sale.discount_total|rupiah }}</td></tr>{% endif %}
+{% if sale.tax_enabled %}<tr><td colspan="4">Pajak{% if sale.tax_inclusive %} (sudah termasuk di harga){% endif %}</td><td>{{ sale.tax_total|rupiah }}</td></tr>{% endif %}
+{% if sale.rounding %}<tr><td colspan="4">Pembulatan</td><td>{{ sale.rounding|rupiah }}</td></tr>{% endif %}
+<tr><td colspan="4"><strong>Total</strong></td><td><strong>{{ sale.total|rupiah }}</strong></td></tr>
+{% for p in payments %}<tr><td colspan="4">{{ p.get_method_display }}{% if p.reference %} · {{ p.reference }}{% endif %}{% if p.change_amount %} · diterima {{ p.tendered|rupiah }}, kembali {{ p.change_amount|rupiah }}{% endif %}</td><td>{{ p.amount|rupiah }}</td></tr>{% endfor %}
+</tfoot></table></div>
+{% if is_owner and sale.status == "COMPLETED" %}
+<h4>Void</h4>
+{% if sale.voidable %}
+<form method="post" onsubmit="return confirm('Void transaksi ini? Tidak bisa dibatalkan lagi.')">{% csrf_token %}
+  {{ form.as_div }}
+  <button type="submit" class="secondary">Void transaksi</button>
+</form>
+{% else %}<p>Shift-nya masih berjalan. Void dilakukan di HP kasir; dari sini baru bisa setelah shift ditutup atau device dicabut.</p>{% endif %}
+{% endif %}
+{% endblock %}

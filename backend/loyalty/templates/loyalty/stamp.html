@@ -1,0 +1,12 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<h2>Stamp member</h2>
+{% if not rule %}<p>Program stamp belum dimulai. Setelah disimpan, app kasir menampilkan tombol member dan setiap item yang dapat stamp mulai dihitung.</p>{% endif %}
+<form method="post">{% csrf_token %}
+  {{ form.as_div }}
+  <button type="submit">Simpan</button>
+</form>
+<h4>Produk yang dapat stamp</h4>
+<p>1 item = 1 stamp. {% if earning %}Sekarang: {% for p in earning %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% else %}<mark>Belum ada produk yang dapat stamp.</mark>{% endif %}
+  Ubah lewat centang "Dapat stamp" di halaman <a href="{% url 'produk_list' %}">Produk</a>.</p>
+{% endblock %}

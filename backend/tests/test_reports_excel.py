@@ -21,6 +21,9 @@ def test_workbook_has_all_sheets_and_matching_totals(tctx, outlet):
     assert sum(r[2] for r in harian.iter_rows(min_row=2, values_only=True)) == \
         q.summary(q.sales_between([outlet.pk], DAY, DAY))["omzet"] == 42000
     assert isinstance(wb["Metode bayar"]["C2"].value, int)
+    ringkasan = dict(wb["Ringkasan"].iter_rows(min_row=2, values_only=True))
+    assert ringkasan["Pajak terkumpul"] + ringkasan["Omzet sebelum pajak"] == ringkasan["Omzet"]
+    assert len(wb["Shift"][1]) == len(wb["Shift"][2]) and wb["Shift"]["N2"].value == "-"
 
 
 def _wb(outlet):

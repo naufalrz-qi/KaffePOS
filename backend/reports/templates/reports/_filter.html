@@ -6,9 +6,13 @@
     <label>Outlet {{ form.outlet }}{{ form.outlet.errors }}</label>
     <label>Staf {{ form.staf }}{{ form.staf.errors }}</label>
   </div>
+  {% if form.struk %}
+  <label>No struk {{ form.struk }}<small>Pencarian no struk tidak dibatasi tanggal.</small></label>
+  <label>{{ form.tinjau }} {{ form.tinjau.label }}</label>
+  {% endif %}
   <p>
     <button type="submit">Tampilkan</button>
-    <a role="button" class="secondary" href="{% url 'laporan_excel' %}?{{ query }}">Unduh Excel</a>
+    {% if not form.struk %}<a role="button" class="secondary" href="{% url 'laporan_excel' %}?{{ query }}">Unduh Excel</a>{% endif %}
   </p>
   <p>{% for label, dari, sampai in presets %}<a href="?dari={{ dari|date:'Y-m-d' }}&amp;sampai={{ sampai|date:'Y-m-d' }}{% if form.outlet.value %}&amp;outlet={{ form.outlet.value|urlencode }}{% endif %}{% if form.staf.value %}&amp;staf={{ form.staf.value|urlencode }}{% endif %}">{{ label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
 </form>

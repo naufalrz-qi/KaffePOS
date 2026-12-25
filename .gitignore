@@ -4,3 +4,7 @@ __pycache__/
 .pytest_cache/
 backend/.env
 backend/staticfiles/
+deploy/.env
+deploy/backup/
+deploy/rclone/
+mobile/rilis.json

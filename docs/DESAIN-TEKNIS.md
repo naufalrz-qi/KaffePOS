@@ -2,20 +2,20 @@
 
 | | |
 |---|---|
-| Versi | 0.1 — draft untuk review |
-| Tanggal | 19 November 2026 |
-| Dasar | [PRD v0.3](PRD.md) |
+| Versi | 0.3 — dicocokkan dengan kode (M0–M2, M4, persiapan pilot) & PRD v0.4 |
+| Tanggal | 25 Desember 2026 |
+| Dasar | [PRD v0.4](PRD.md) |
 
 ## 0. Ringkasan Keputusan
 
-- **Satu aplikasi Django** melayani tiga permukaan: API mobile & dashboard di `app.<domain>`, kartu member di `member.<domain>`.
+- **Satu aplikasi Django** melayani tiga permukaan: API mobile & dashboard di `app.<domain>`, kartu member di `card.<domain>`.
 - **SQL Server 2025 Express** (gratis, database maks **50 GB**; versi 2022 hanya 10 GB) lewat `mssql-django`.
 - **ID = UUIDv7.** `mssql-django` menyimpan UUID sebagai `char(32)`. Karena UUIDv7 berurutan waktu, insert tetap rapi di index. Data transaksi diberi ID di HP.
 - **Master data di HP = satu snapshot JSON**, diganti utuh saat nomor versinya berubah. Tidak ada tabel master per entitas di HP.
 - **Transaksi dikirim sebagai event lewat outbox.** Setiap event idempotent lewat kunci entitasnya, jadi server tidak perlu tabel log event.
 - **Penjualan tidak pernah ditolak karena aturan bisnis.** Penjualan diterima lalu diberi tanda (flag) untuk ditinjau. Penolakan hanya untuk data rusak; event yang belum bisa diproses karena urutan akan dicoba ulang.
 - **Uang = integer Rupiah**, dengan satu rumus total yang identik di Dart & Python, dijaga oleh file test vector bersama.
-- **Tanpa Redis, Celery, atau antrean job**: cukup cron + Django management command; cache untuk rate-limit pakai tabel database.
+- **Tanpa Redis, Celery, atau antrean job**: cukup loop kecil di container + Django management command; cache untuk rate-limit pakai tabel database.
 
 ## 1. Kebutuhan, Batasan, Estimasi Beban
 
@@ -30,37 +30,36 @@ Kebutuhan fungsional & non-fungsional ada di PRD §8 dan §12. Batasan yang memb
 | Request ke server | Puncak < 5 request/detik (push per transaksi + cek master tiap 5 menit per device) |
 | Ukuran 1 penjualan di database | ±2 KB (item, modifier, pembayaran, ledger stamp, index) |
 | Pertumbuhan database | 2 ribu transaksi/hari ≈ 1,5 GB/tahun; 10 ribu ≈ 7 GB/tahun → batas 50 GB aman bertahun-tahun |
-| Snapshot master per outlet | 100 produk + modifier + staf ≈ 30–60 KB JSON |
+| Snapshot master per outlet | 100 produk + modifier + staf ≈ 30–60 KB JSON, ditambah logo dan gambar QRIS (≤ 300 KB). Foto produk tidak ikut (§6.3) |
 
 ## 2. Arsitektur
 
 ```
 HP kasir (Flutter + SQLite) ─┐
-Browser owner/manager ───────┼─HTTPS─► Caddy ─► Django + Gunicorn ─► SQL Server 2025 Express
-HP pelanggan (PWA) ──────────┘          │         ├─ /api/v1       app.<domain>
-                                        │         ├─ dashboard     app.<domain>
-                                        │         └─ kartu member  member.<domain>
-                                        └─ file statis & media (volume)
-cron di host: backup database · job harian (stamp hangus, redeem yatim)
+Browser owner/manager ───────┼─HTTPS─► Caddy atau ──────► Django + Gunicorn ─► SQL Server 2025 Express ◄─ service backup
+HP pelanggan (PWA) ──────────┘         Cloudflare Tunnel   ├─ /api/v1            app.<domain>            (tiap malam)
+                                                           ├─ dashboard          app.<domain>
+                                                           └─ kartu member       card.<domain>
 ```
 
 **Struktur repo (monorepo)**
 ```
 KaffePOS/
 ├─ docs/                     PRD.md, DESAIN-TEKNIS.md
-├─ shared/totals_cases.json  test vector rumus total (dipakai pytest & dart test)
+├─ shared/                   totals_cases.json (rumus total) & phone_cases.json (no HP), dipakai pytest & dart test
 ├─ backend/
 │  ├─ kaffepos/              settings, urls, middleware (host → urlconf, tenant aktif)
 │  ├─ core/                  Tenant, User, Outlet, Device, AuditLog, scoping tenant, versi master
 │  ├─ catalog/               Category, Product, ModifierGroup, ModifierOption
-│  ├─ sales/                 Shift, CashMovement, Sale, SaleItem, SaleItemModifier, Payment, totals.py
-│  ├─ loyalty/               Member, CardActivation, StampRule, StampLedger, stamps.py
+│  ├─ sales/                 Shift, CashMovement, Sale, SaleItem, SaleItemModifier, Payment, totals.py, shifts.py (kas & void)
+│  ├─ reports/               beranda, laporan, transaksi, Excel, audit log
+│  ├─ loyalty/               Member, CardActivation, StampRule, StampLedger, stamps.py, members.py, daily_jobs
 │  ├─ api/                   Django Ninja: device, sync, members, loyalty
 │  ├─ dashboard/             view & template owner/manager
 │  ├─ card/                  view & template kartu member, manifest, service worker
 │  └─ Dockerfile
 ├─ mobile/                   aplikasi Flutter
-└─ deploy/                   docker-compose.yml, Caddyfile, .env.example, backup.sh, crontab
+└─ deploy/                   docker-compose.yml, Caddyfile, init.sql, backup.sh, .env.example, README.md (cara pasang & restore)
 ```
 
 ## 3. Backend (Django)
@@ -74,11 +73,12 @@ KaffePOS/
 | `ATOMIC_REQUESTS` | `True` | Setiap request = satu transaksi; perubahan master & kenaikan versinya commit bersama |
 | `CACHES` | `DatabaseCache` | Rate-limit berlaku lintas worker tanpa Redis |
 | `DATABASES` | engine `mssql`, driver "ODBC Driver 18 for SQL Server" | Di dalam jaringan Docker pakai `TrustServerCertificate=yes` |
+| `DEBUG` mati (produksi) | HTTPS wajib, cookie `Secure`, HSTS 30 hari, error 500 ditulis ke log container | Bawaan Django tidak menulis error 500 ke mana pun saat `DEBUG` mati |
 | Opsi database | `READ_COMMITTED_SNAPSHOT ON` | Pembaca tidak memblokir penulis (perilaku seperti PostgreSQL), jadi dashboard tidak mengganggu sync |
 
 ### 3.2 Scoping tenant
 - Model abstrak `TenantScoped`: kolom `tenant`, manager `objects` (otomatis difilter), dan `all_tenants` (tanpa filter, khusus job/admin).
-- Tenant aktif disimpan di `contextvars`. Diisi oleh middleware dashboard (dari user login), auth API (dari device), dan view kartu (dari sesi/aktivasi). Job memakai `with tenant_context(t):`.
+- Tenant aktif disimpan di `contextvars`. Diisi oleh middleware dashboard (dari user login), auth API (dari device), dan view kartu (dari kunci kartu/aktivasi). Job memakai `with tenant_context(t):`.
 - **Fail closed**: query lewat `objects` tanpa tenant aktif → error, bukan data semua tenant.
 - `save()` mengisi `tenant` dari konteks jika kosong.
 - Tabel M2M otomatis Django tidak punya `tenant_id`. Ini aman karena tabel itu hanya diakses lewat induknya yang sudah ber-tenant.
@@ -87,9 +87,9 @@ KaffePOS/
 
 | Permukaan | Mekanisme |
 |---|---|
-| Dashboard | Session Django. Hanya role OWNER/MANAGER yang boleh login. Gagal login 5× dalam 15 menit per username+IP → ditahan sementara |
+| Dashboard | Session Django, masuk dengan username atau email. Hanya role OWNER/MANAGER yang boleh login. Email staf tidak boleh sama dengan email atau username staf lain, supaya satu isian selalu menunjuk satu akun. Gagal login 5× dalam 15 menit per akun+IP → ditahan sementara. Dihitung per akun yang ketemu di database, bukan per ejaan: SQL Server menganggap `owner`, `OWNER`, dan `owner` + karakter tak terlihat sama |
 | API mobile | `Authorization: Bearer <token device>`. Server menyimpan SHA-256 token. Device dicabut → 401 `device_revoked` |
-| Kartu member | Session Django di host `member.<domain>` (cookie terpisah dari dashboard), umur 1 tahun, berisi `member_id` + `card_epoch` |
+| Kartu member | Kunci pribadi di alamat `/k/<kunci>/`: `member_id` + `card_epoch` yang ditandatangani server (`Signer`), tanpa sesi. Tidak kedaluwarsa, tapi mati begitu `card_epoch` naik atau akun dihapus. Alasannya: di iPhone, ikon layar utama tidak berbagi cookie dengan Safari, jadi bekal satu-satunya adalah alamat di ikon. Cookie `kartu` hanya supaya alamat pendek ikut membuka kartu |
 | PIN staf (diverifikasi offline di HP) | PBKDF2-SHA256 format Django `pbkdf2_sha256$iterasi$salt$hash` dengan iterasi rendah (awal 20.000). Jumlah iterasi adalah kenop kalibrasi: setel di HP termurah supaya verifikasi < 300 ms. PIN terpisah dari password dashboard |
 
 ### 3.4 Versi master data
@@ -101,9 +101,10 @@ KaffePOS/
 ## 4. Skema Database
 
 **Konvensi**
-- PK `id` = UUIDv7, tersimpan sebagai `char(32)`. Data transaksi diberi ID di HP. Data master & member diberi ID oleh server dengan `uuid.uuid7()` bawaan Python 3.14.
+- PK `id` = UUIDv7, tersimpan sebagai `char(32)`. Data transaksi diberi ID di HP. Data master diberi ID oleh server dengan `uuid.uuid7()` bawaan Python 3.14; ID member diturunkan dari token pendaftarannya (§7.4).
 - `tenant_id` ada di semua tabel, kecuali `core_tenant` dan tabel M2M otomatis.
 - Uang `bigint` Rupiah; persentase `int` basis poin (1000 = 10,00%); waktu `datetime2` UTC.
+- Teks `nvarchar(n)`: n dihitung dalam unit UTF-16 (satu emoji = 2), berbeda dari `len()` Python dan batas di Flutter. `core/text.py` menyamakannya: form dashboard menolak teks yang kepanjangan, sedangkan teks dari HP dan audit log dipotong. Opsi `setdecoding` di `settings.py` membuat pembacaan pesan error database toleran, karena pesan yang memotong emoji di tengah membuat pyodbc mematikan proses server.
 - Enum = `varchar` pendek (CharField + choices).
 - **Tidak dipakai**: trigger, unique/index bersyarat (filtered), kolom JSON yang di-query, fungsi zona waktu database, dan unique pada kolom yang boleh NULL (SQL Server hanya mengizinkan satu NULL).
 - Master data yang sudah dipakai transaksi tidak dihapus permanen; cukup `is_active = false`.
@@ -112,8 +113,8 @@ KaffePOS/
 
 | Tabel | Kolom utama | Kunci / index |
 |---|---|---|
-| `core_tenant` | name, logo, primary_color, contact, receipt_footer, payment_methods (mis. `CASH,QRIS`), master_version, next_device_no, resend_since | — |
-| `core_user` | (AbstractUser) + role (OWNER/MANAGER/CASHIER), display_name, pin_hash, can_discount; M2M `outlets` | username unik |
+| `core_tenant` | name, logo (PNG ≤ 384×200 di database), primary_color (`#RRGGBB`), contact, receipt_footer, payment_methods (mis. `CASH,QRIS`), master_version, next_device_no, resend_requested_at | — |
+| `core_user` | (AbstractUser, termasuk email) + role (OWNER/MANAGER/CASHIER), display_name, pin_hash, can_discount; M2M `outlets` | username unik |
 | `core_outlet` | code, name, type (OUTLET/MOBILE), timezone, tax_enabled, tax_rate_bp, tax_inclusive, rounding_unit (0/100/500/1000), void_needs_manager, qris_image (biner PNG/JPG ≤ 300 KB, ikut backup database), receipt_header, receipt_footer, is_active | unik (tenant, code) |
 | `core_device` | outlet_id, number, name, activation_code, activation_expires_at, token_hash, activated_at, revoked_at, last_sync_at, pending_count, app_version | unik (tenant, number); index token_hash, activation_code |
 | `core_auditlog` | at, actor_id, device_id, action, object_type, object_id, detail | index (tenant, at) |
@@ -123,7 +124,7 @@ KaffePOS/
 | Tabel | Kolom utama | Kunci / index |
 |---|---|---|
 | `catalog_category` | name, sort, is_active | — |
-| `catalog_product` | category_id, name, price, image, earns_stamp, is_active, sort; M2M `modifier_groups`; M2M `available_outlets` (kosong = semua outlet) | index (tenant, category_id) |
+| `catalog_product` | category_id, name, price, photo (JPEG ≤ 480×480 di database), photo_hash (16 digit pertama SHA-256), earns_stamp, is_active, sort; M2M `modifier_groups`; M2M `available_outlets` (kosong = semua outlet) | index (tenant, category_id) |
 | `catalog_modifiergroup` | name, required, multi, sort | — |
 | `catalog_modifieroption` | group_id, name, price_delta, sort, is_active | index group_id |
 
@@ -131,9 +132,9 @@ KaffePOS/
 
 | Tabel | Kolom utama | Kunci / index |
 |---|---|---|
-| `sales_shift` | outlet_id, device_id, staff_id, opened_at, opening_cash, business_date, closed_at, counted_cash, expected_cash, received_at | index (tenant, business_date) |
+| `sales_shift` | outlet_id, device_id, staff_id, opened_at, opening_cash, business_date, closed_at, closed_by_id, counted_cash, expected_cash, reported_count & reported_total (jumlah & total penjualan versi HP), received_at | index (tenant, business_date) |
 | `sales_cashmovement` | shift_id, staff_id, at, direction (IN/OUT), amount, note | index shift_id |
-| `sales_sale` | outlet_id, device_id, shift_id, staff_id, receipt_no, created_at, received_at, business_date, local_hour, customer_label, member_id, member_ref, subtotal, discount_total, discount_reason, tax_total, rounding, total, tax_enabled, tax_rate_bp, tax_inclusive, rounding_unit, status (COMPLETED/VOIDED), voided_at, voided_by_id, void_approved_by_id, void_reason, discount_approved_by_id, stamps_earned, flags | index (tenant, business_date, outlet_id), shift_id, receipt_no, member_id |
+| `sales_sale` | outlet_id, device_id, shift_id, staff_id, receipt_no, created_at, received_at, business_date, local_hour, customer_label, member_id, member_ref, subtotal, discount_total, discount_reason, tax_total, rounding, total, tax_enabled, tax_rate_bp, tax_inclusive, rounding_unit, status (COMPLETED/VOIDED), voided_at, voided_by_id, void_approved_by_id, void_reason, voided_on_dashboard, discount_approved_by_id, stamps_earned, flags, duration_s, online | index (tenant, business_date, outlet_id), shift_id, receipt_no, member_id |
 | `sales_saleitem` | sale_id, product_id (tanpa FK), name, category_name, qty, unit_price, modifiers_total, discount, line_total, is_reward, earns_stamp, note | index sale_id |
 | `sales_saleitemmodifier` | sale_item_id, option_id (tanpa FK), group_name, name, price_delta | index sale_item_id |
 | `sales_payment` | sale_id, method (CASH/QRIS/TRANSFER/EWALLET), amount, tendered, change_amount, reference | index sale_id |
@@ -144,16 +145,18 @@ KaffePOS/
 
 | Tabel | Kolom utama | Kunci / index |
 |---|---|---|
-| `loyalty_member` | code, name, phone (E.164), stamp_balance, last_activity_at, consent_at, card_epoch, card_activated_at, is_blocked, anonymized_at, created_at | unik (tenant, code); unik (tenant, phone) |
+| `loyalty_member` | code, username, phone (E.164), stamp_balance, last_activity_at, consent_at, consent_version (PRD K-22), self_consent_at, self_consent_version (PRD C-06), card_epoch, card_activated_at, is_blocked, anonymized_at, created_at | unik (tenant, code); unik (tenant, phone) |
 | `loyalty_cardactivation` | member_id, token_hash, source (POS/DASHBOARD), created_at, expires_at, used_at, revoked_at, revoke_reason | index token_hash |
 | `loyalty_stamprule` | version, effective_from, stamps_per_reward, daily_cap, expiry_months; M2M `reward_products` | unik (tenant, version) |
 | `loyalty_stampledger` | member_id, at, business_date, kind, qty (+/−), sale_id, ref, reason, actor_id | unik (tenant, ref); index (member_id, business_date) |
 
 - `kind`: EARN, REDEEM, REVERSE_EARN, REVERSE_REDEEM, ADJUST, EXPIRE.
 - `ref` membuat ledger idempotent tanpa unique bersyarat: `"{kind}:{sale_id}"` untuk entri yang terkait penjualan, UUID acak untuk ADJUST/EXPIRE.
-- Anonimisasi member: name → NULL, phone → `deleted:<id>` (tetap unik), isi `anonymized_at`.
+- Anonimisasi member: username → kosong, phone → `deleted:<id>` (tetap unik), saldo dihanguskan, `customer_label` di penjualannya dikosongkan, `card_epoch` naik, isi `anonymized_at`. Baris aktivasinya tetap ada, supaya pendaftaran yang dikirim ulang HP tidak menghidupkan datanya lagi.
 
 Ditambah tabel bawaan Django: session, cache (`DatabaseCache`), auth/permission, dan migrasi.
+
+Gambar (QRIS, logo, foto produk) disimpan di database, bukan di disk, jadi satu backup sudah mencakup semuanya dan server web tidak butuh volume media. Daftar & laporan memakai `defer()` supaya kolom gambar tidak ikut terbaca.
 
 ## 5. Kontrak API Mobile (`/api/v1`)
 
@@ -166,7 +169,8 @@ Ditambah tabel bawaan Django: session, cache (`DatabaseCache`), auth/permission,
 |---|---|---|
 | 400 | `invalid_request`, `invalid_code` | Body tidak valid / kode aktivasi salah, kedaluwarsa, atau sudah dipakai |
 | 401 | `invalid_token`, `device_revoked` | Token salah / device dicabut |
-| 409 | `insufficient_stamps`, `reward_not_allowed`, `member_blocked` | Tukar reward ditolak |
+| 404 | `not_found` | Produk tidak punya foto |
+| 409 | `insufficient_stamps`, `reward_not_allowed`, `member_blocked`, `member_unknown` | Tukar reward ditolak |
 | 429 | `rate_limited` | Terlalu sering |
 
 ### POST /device/activate
@@ -181,13 +185,13 @@ Response 200:
 ```
 
 ### GET /sync/master?version=41
-Jika tidak berubah: `{"changed": false, "version": 41, "server_time": "…"}`. Jika berubah:
+Jika tidak berubah: `{"changed": false, "version": 41, "server_time": "…", "min_app_version": "1.0.0"}`. Jika berubah:
 ```json
-{"changed": true, "version": 42, "server_time": "…", "snapshot": {
-  "min_app_version": "1.0.0",
-  "card_base_url": "https://member.contoh.id",
-  "resend_since": null,
-  "business": {"name": "Kopi Contoh", "logo_url": null, "receipt_footer": "IG @kopicontoh"},
+{"changed": true, "version": 42, "server_time": "…", "min_app_version": "1.0.0", "snapshot": {
+  "card_base_url": "https://card.contoh.id",
+  "resend_requested_at": null,
+  "business": {"name": "Kopi Contoh", "receipt_footer": "IG @kopicontoh", "contact": "WA 0812…",
+               "color": "#6f4e37", "logo": "<base64 PNG atau null>"},
   "outlet": {"id": "…", "code": "GRB01", "name": "Gerobak Sudirman", "type": "MOBILE",
              "timezone": "Asia/Jakarta", "tax_enabled": false, "tax_rate_bp": 1000,
              "tax_inclusive": true, "rounding_unit": 0, "void_needs_manager": false,
@@ -197,19 +201,26 @@ Jika tidak berubah: `{"changed": false, "version": 41, "server_time": "…"}`. J
              "pin_hash": "pbkdf2_sha256$20000$…", "can_discount": false}],
   "categories": [{"id": "…", "name": "Kopi", "sort": 1}],
   "products": [{"id": "…", "category_id": "…", "name": "Es Kopi Susu", "price": 18000,
-                "earns_stamp": true, "image_url": null, "modifier_group_ids": ["…"], "sort": 1}],
+                "earns_stamp": true, "photo": "<hash atau null>", "modifier_group_ids": ["…"], "sort": 1}],
   "modifier_groups": [{"id": "…", "name": "Ukuran", "required": true, "multi": false, "sort": 1,
                        "options": [{"id": "…", "name": "Regular", "price_delta": 0},
                                    {"id": "…", "name": "Large", "price_delta": 5000}]}],
   "payment_methods": ["CASH", "QRIS", "TRANSFER", "EWALLET"],
   "stamp_rule": {"version": 3, "stamps_per_reward": 10, "daily_cap": 10,
-                 "reward_product_ids": ["…"]}
+                 "reward_product_ids": ["…"],
+                 "terms_version": "2026-12-25", "terms_summary": "Kami menyimpan username dan no HP …"}
 }}
 ```
 - Isinya hanya produk aktif yang tersedia di outlet itu, dan staf aktif yang punya akses ke outlet itu (owner selalu ikut).
-- `payment_methods` = metode aktif dari profil usaha (PRD M-06). `outlet.qris_image` ikut snapshot sebagai base64 supaya QRIS tetap tampil saat offline; jika snapshot membesar, pindah ke URL + cache di HP.
+- `payment_methods` = metode aktif dari profil usaha (PRD M-06). `outlet.qris_image` dan `business.logo` ikut snapshot sebagai base64 supaya tetap tampil saat offline; jika snapshot membesar, pindahkan seperti foto produk.
+- `products[].photo` hanya hash isi fotonya. Byte-nya diambil lewat `GET /products/{id}/photo`, dan hanya untuk hash yang belum ada di HP.
 - Server membaca `master_version` **sebelum** mengambil data. Jika ada perubahan di antara keduanya, HP mendapat data yang lebih baru dengan label versi lama, lalu mengunduh ulang di siklus berikutnya. Jadi tidak ada perubahan yang terlewat.
-- `resend_since` diisi setelah restore backup (§10.4).
+- `resend_requested_at` diisi `manage.py request_resend` setelah restore backup (§10.4).
+- `stamp_rule` = `null` berarti owner belum mengatur stamp; app tidak menampilkan apa pun soal member. `terms_*` = ringkasan S&K yang dibacakan kasir (`loyalty/terms.py`).
+- `min_app_version` ada di setiap balasan, bukan di snapshot, karena ini setting server yang tidak menaikkan versi master.
+
+### GET /products/{id}/photo
+Isi foto produk (`image/jpeg`, ≤ 480×480). 404 `not_found` jika produknya tidak punya foto.
 
 ### POST /sync/push
 Maks 100 event, urut sesuai outbox:
@@ -229,10 +240,10 @@ Response:
 |---|---|---|
 | `ok` | Diproses | Tandai terkirim |
 | `duplicate` | Sudah pernah diproses | Tandai terkirim |
-| `retry` | Ketergantungan belum ada (mis. shift belum diterima) | Biarkan antre, kirim lagi di siklus berikutnya |
+| `retry` | Ketergantungan belum ada (mis. shift belum diterima), atau event gagal disimpan (`server_error`, rinciannya di log server) | Biarkan antre, kirim lagi di siklus berikutnya. Kecuali void yang penjualannya sudah ditolak: ikut ditandai ditolak (`sale_rejected`), karena penjualannya tidak akan pernah ada di server |
 | `rejected` | Data rusak (bug) | Tandai ditolak, tampilkan di "Masalah sync" |
 
-Server memproses event berurutan, masing-masing dalam savepoint sendiri, lalu memperbarui `last_sync_at`, `pending_count`, dan `app_version` device.
+Server memproses event berurutan, masing-masing dalam savepoint sendiri, jadi satu event yang gagal tidak menahan event lain. Setelah itu server memperbarui `last_sync_at`, `pending_count` (`pending_after` + jumlah `retry`), dan `app_version` device. Jika database membatalkan seluruh transaksi (mis. deadlock), push dijawab 500 dan HP mengirim ulang semuanya. Teks bebas yang lebih panjang dari kolomnya dipotong, tidak ditolak.
 
 **Jenis event**
 
@@ -242,15 +253,17 @@ Server memproses event berurutan, masing-masing dalam savepoint sendiri, lalu me
 | `cash.moved` | id, shift_id, staff_id, at, direction, amount, note | id | shift belum ada |
 | `sale.completed` | lihat contoh di bawah | sale_id | shift belum ada |
 | `sale.voided` | sale_id, staff_id, approved_by_id, voided_at, reason | status sale sudah VOIDED | sale belum ada |
-| `shift.closed` | shift_id, staff_id, closed_at, counted_cash | closed_at sudah terisi | shift belum ada |
-| `member.registered` | phone, name, registered_at, activation_token | hash token | — |
-| `card.issued` | member_code, issued_at, activation_token | hash token | — |
+| `shift.closed` | shift_id, staff_id (penutup), closed_at, counted_cash, sales_count, sales_total | closed_at sudah terisi | shift belum ada |
+| `member.registered` | phone, username, registered_at, consent_version, activation_token | hash token | — |
+| `card.issued` | member_code, staff_id, issued_at, activation_token | hash token | — |
+| `redeem.cancelled` | sale_id: stamp sudah dipotong tapi transaksinya tidak jadi | sudah ada REVERSE_REDEEM | — |
 
 Contoh `sale.completed`:
 ```json
 {
   "sale_id": "…", "shift_id": "…", "staff_id": "…",
   "receipt_no": "GRB01-3-261119-0042", "created_at": "2026-11-19T03:15:00.123Z",
+  "duration_s": 25, "online": true,
   "customer_label": "Budi",
   "member": {"code": "K7F3X9QA"},
   "pricing": {"tax_enabled": false, "tax_rate_bp": 1000, "tax_inclusive": true, "rounding_unit": 0},
@@ -268,6 +281,7 @@ Contoh `sale.completed`:
 ```
 - `member` berisi `{"code": …}` (QR di-scan / hasil lookup), `{"phone": "+62…"}` (diketik atau member baru), atau `null`.
 - `discount_approved_by_id` (opsional) = staf yang menyetujui diskon; disimpan di `sales_sale` dan tampil di laporan Void & diskon.
+- Data ukur pilot (PRD K-30): `duration_s` = detik sejak item pertama masuk keranjang, `online` = status sync terakhir di HP, `sales_count` & `sales_total` di `shift.closed` = penjualan yang tidak di-void versi HP. Semuanya opsional: nilai yang hilang atau tidak masuk akal disimpan kosong, transaksinya tetap diterima.
 - `pricing` adalah setting pajak & pembulatan yang dipakai HP saat transaksi. Dengan begitu server tetap bisa memeriksa hitungan walaupun setting outlet sudah berubah sejak itu.
 
 **Tanda (flag) pada penjualan.** Penjualan tetap diterima, tandanya muncul di dashboard:
@@ -276,15 +290,16 @@ Contoh `sale.completed`:
 |---|---|
 | `total_mismatch` | Hitung ulang server (dengan `pricing` dari event) ≠ total dari HP |
 | `reward_unverified` | Ada item reward tanpa REDEEM yang cocok |
-| `member_unknown` | Kode member tidak ditemukan; penjualan disimpan tanpa member |
+| `member_unknown` | Kode/no HP member tidak ditemukan; penjualan disimpan tanpa member. No HP-nya hanya disimpan 4 digit terakhir (`member_ref`), karena orangnya belum memberi persetujuan |
 | `duplicate_receipt_no` | Nomor struk sudah dipakai penjualan lain |
 | `clock_ahead` | `created_at` lebih dari 5 menit di depan jam server |
+| `unknown_approver` | Penyetuju diskon atau void tidak ditemukan di data staf |
 
-### GET /members/lookup?code=… atau ?phone=…
-Maks 60/jam per device.
+### POST /members/lookup
+Isi: `{"code": "K7F3X9QA"}` atau `{"phone": "+62…"}`. Sengaja POST, supaya no HP tidak tercatat di log akses server & Cloudflare. Maks 60/jam per device.
 ```json
-{"found": true, "member": {"code": "K7F3X9QA", "name": "Budi", "stamp_balance": 12,
-                           "rewards_available": 1, "card_active": true}}
+{"found": true, "member": {"code": "K7F3X9QA", "username": "budikopi", "stamp_balance": 12,
+                           "rewards_available": 1, "card_active": true, "blocked": false}}
 ```
 Atau `{"found": false}`.
 
@@ -308,29 +323,31 @@ Atau `{"found": false}`.
 | UUIDv7 | `uuid` |
 | Deteksi perubahan jaringan | `connectivity_plus` |
 | Sync di background | `workmanager` |
-| Scan QR | `mobile_scanner` (mulai M3) |
-| Tampilkan QR di layar | `qr_flutter` (mulai M3) |
+| Scan QR | `mobile_scanner` dengan ML Kit bawaan APK, jadi tidak bergantung pada Google Play Services. Untuk kode aktivasi (K-01) dan kartu member |
+| Tampilkan QR di layar | `qr_flutter` |
 | Bagikan struk | `share_plus` |
 | PBKDF2 untuk PIN | `crypto` (HMAC-SHA256 resmi dart-lang) + loop PBKDF2 ±15 baris, dijalankan di `Isolate.run` |
 | Printer ESC/POS Bluetooth | Tanpa paket: MethodChannel Kotlin (Bluetooth Classic SPP) + perintah ESC/POS buatan sendiri (§13). Printer yang sudah diuji dicatat di `docs/printer.md` |
+| Laporan crash (K-31) | `sentry_flutter`. Dipilih daripada Crashlytics karena cukup satu DSN, bisa dipakai app & server, dan bisa pindah ke server sendiri (GlitchTip) tanpa ganti kode |
 | Test di PC | `sqflite_common_ffi` (SQLite in-memory), `package:http/testing.dart` |
 
-State memakai `ChangeNotifier` + `ListenableBuilder` bawaan Flutter, tanpa library state management. URL server diset saat build (`--dart-define=API_BASE=…`).
+State memakai `ChangeNotifier` + `ListenableBuilder` bawaan Flutter, tanpa library state management. URL server dan DSN Sentry diset saat build (`--dart-define-from-file=rilis.json`, lihat `mobile/README.md`).
 
 ### 6.2 Skema SQLite
 
 | Tabel | Isi |
 |---|---|
-| `meta` (key, value) | last_sync_at, clock_skew_ms, revoked, last_error, status kunci PIN (pin_fails, pin_locked_until), setting printer (printer_address, printer_name, paper_width, auto_print), resend_applied (M5). Token device ada di `flutter_secure_storage`; nomor device & outlet dibaca dari snapshot |
+| `meta` (key, value) | last_sync_at, clock_skew_ms, min_app_version, revoked, last_error, status kunci PIN (pin_fails, pin_locked_until), setting printer (printer_address, printer_name, paper_width, auto_print), resend_applied (M5). Token device ada di `flutter_secure_storage`; nomor device & outlet dibaca dari snapshot |
 | `master_snapshot` (version, json) | 1 baris: snapshot master utuh, dimuat ke memori saat app dibuka. `version` adalah versi master yang dikirim ke `GET /sync/master` |
 | `shifts` | id, staff_id, opened_at, opening_cash, closed_at, counted_cash (`business_date` dihitung server) |
 | `cash_movements` | id, shift_id, at, direction, amount, note |
 | `sales` | id, shift_id, receipt_no, created_at, total, status, payload (JSON `sale.completed`) |
 | `outbox` | seq (autoincrement), event_id (unik), type, payload, created_at, status (PENDING/SENT/REJECTED), attempts, last_error |
 | `receipt_seq` | date (PK), last |
+| `photos` (sejak versi skema 2) | hash (PK), bytes: foto menu yang sudah terunduh |
 
 - Menyelesaikan penjualan = **satu transaksi SQLite**: naikkan `receipt_seq`, insert `sales`, insert `outbox`. Layar "Berhasil" dan cetak struk baru jalan setelah commit.
-- Saat app dibuka, baris `sales` dan `outbox` berstatus SENT yang lebih tua dari 7 hari dihapus.
+- Saat app dibuka, baris `sales` dan `outbox` berstatus SENT yang lebih tua dari 7 hari dihapus. Penjualan shift yang masih terbuka tetap disimpan. Riwayat menampilkan seluruh isi `sales`, tanpa batas jumlah.
 
 ### 6.3 Mesin sync
 ```
@@ -346,20 +363,24 @@ sync():
       if semua hasil batch = retry: break        # tidak ada kemajuan, tunggu siklus berikutnya
     res = GET /sync/master?version=meta.master_version
     if res.changed: ganti master_snapshot (1 transaksi), muat ulang ke memori
-    simpan last_sync_at & selisih jam (server_time − jam HP)
+    simpan last_sync_at, min_app_version & selisih jam (server_time − jam HP)
   catch error jaringan: diam, coba lagi di pemicu berikutnya
   finally: sedang_sync = false
 ```
 - **Pemicu**: setelah transaksi selesai, perubahan jaringan (`connectivity_plus`), timer 5 menit selama app terbuka, `workmanager` ±15 menit di background, dan tombol "Sync sekarang".
 - Sync foreground dan background kadang jalan bersamaan dan mengirim event yang sama. Ini aman karena server idempotent, jadi tidak perlu kunci antar-isolate.
-- (Mulai M5) Jika `snapshot.resend_since` berbeda dari `meta.resend_applied`, outbox SENT sejak waktu itu dikembalikan ke PENDING, lalu `resend_applied` diperbarui (pemulihan setelah restore, §10.4).
+- **Foto menu** diunduh setelah sync berhasil, di luar `sync()`, supaya internet lambat tidak menahan pengiriman transaksi. Yang diambil hanya hash yang belum ada di `photos`; hash yang tidak dipakai lagi dihapus. Unduhan yang gagal dicoba lagi setelah sync berikutnya, dan selama itu tile menu tampil tanpa foto.
+- Jika `snapshot.resend_requested_at` berbeda dari `meta.resend_applied`, server baru dipulihkan dari backup: **semua** event SENT yang masih disimpan (7 hari) kembali ke PENDING, dan `resend_applied` diperbarui di transaksi yang sama. Bukan hanya event sesudah waktu backup, karena HP yang sempat offline bisa mengirim event lama sesudah backup itu.
+- Error yang bukan gangguan jaringan dilaporkan sekali per gangguan (§9), tidak tiap siklus sync, supaya kuota gratisnya tidak habis.
 - Jika versi app < `min_app_version`: sync & tutup shift tetap boleh, tapi buka shift baru diblokir.
 
 ### 6.4 Login staf, struk, member
+- Aktivasi: kode diketik atau di-scan. QR di dashboard berisi kode 8 karakter itu apa adanya; QR lain diabaikan.
 - Login: pilih nama staf → PIN 6 digit → dicocokkan dengan `pin_hash` dari snapshot. Salah 5× → terkunci 5 menit.
-- Struk 58 mm = 32 karakter/baris, 80 mm = 48. Untuk member baru, struk memuat QR aktivasi `{card_base_url}/a/{token}`.
+- Struk 58 mm = 32 karakter/baris, 80 mm = 48. Logo usaha dicetak sebagai raster hitam-putih (`GS v 0`) di atas struk; di layar, struk juga memakai warna usaha. "Bagikan" mengirim teks, tanpa logo. Untuk member baru, struk memuat QR aktivasi `{card_base_url}/a/{token}`.
 - Token aktivasi kartu: 32 byte dari `Random.secure()`, base64url. Dibuat di HP supaya bisa offline; server hanya menyimpan hash-nya.
-- Terbit ulang QR (PRD K-25): lookup online → kasir cocokkan nama → buat token baru → event `card.issued` → sync langsung.
+- Terbit ulang QR (PRD K-25): lookup online → kasir cocokkan username → buat token baru → event `card.issued` → sync langsung.
+- Tukar reward: stamp dipotong saat tombol bayar ditekan, sebelum layar pembayaran. `sale_id`-nya dicatat dulu di `meta.redeem_open`; kalau pembayaran batal, jawaban server hilang, atau app mati, HP mengirim `redeem.cancelled` dan stamp kembali.
 
 ## 7. Algoritma Inti
 
@@ -377,7 +398,7 @@ sebelum_bulat = net + tax (eksklusif) atau net (inklusif/nonaktif)
 total         = (sebelum_bulat // unit) × unit           jika unit > 0; selalu ke bawah, tidak merugikan pembeli
 rounding      = total − sebelum_bulat                    # ≤ 0
 ```
-Diskon persen diubah jadi nominal di HP: `basis × pct_bp // 10000`. `discount_total` di tabel = Σ diskon item + diskon transaksi.
+Diskon persen diubah jadi nominal di HP: `basis × pct_bp // 10000`, dihitung ulang setiap isi keranjang berubah. Diskon nominal tetap, dan hanya dibatasi sebesar basisnya. `discount_total` di tabel = Σ diskon item + diskon transaksi.
 
 Contoh berikut juga menjadi isi awal `shared/totals_cases.json`:
 
@@ -394,63 +415,73 @@ Format `{KODE_OUTLET}-{NO_DEVICE}-{YYMMDD}-{URUT 4 digit}`. YYMMDD = tanggal lok
 
 ### 7.3 Stamp
 - **EARN** (saat memproses `sale.completed` yang punya member):
-  1. Kunci baris member: `UPDATE loyalty_member SET last_activity_at = now WHERE id = …`. Kuncinya bertahan sampai commit, dan cara ini portabel tanpa `select_for_update`.
+  1. Kunci baris member dengan `UPDATE` yang tidak mengubah apa-apa. Kuncinya bertahan sampai commit, dan cara ini portabel tanpa `select_for_update`. `last_activity_at` maju ke waktu transaksi (bukan waktu sync, dan tidak melewati jam server).
   2. `eligible` = Σ qty item yang `earns_stamp` dan bukan reward (nilai snapshot dari event).
   3. Aturan = StampRule dengan `effective_from ≤ created_at` yang paling baru.
-  4. `earn = min(eligible, max(0, daily_cap − EARN member itu di business_date yang sama))`.
+  4. `earn = min(eligible, max(0, daily_cap − stamp member itu di business_date yang sama))`; stamp yang sudah dibalik karena void tidak dihitung. Member yang diblokir mendapat 0.
   5. Jika `earn > 0`: insert ledger (`ref = EARN:{sale_id}`), `stamp_balance += earn`, `sale.stamps_earned = earn`.
 - **REDEEM** (online): kunci member → ambil aturan terbaru → cek produk termasuk reward, saldo ≥ `stamps_per_reward`, dan member tidak diblokir → insert ledger (`ref = REDEEM:{sale_id}`) → kurangi saldo. Jika `ref` sudah ada → kembalikan hasil sebelumnya.
 - **VOID**: insert REVERSE_EARN dan/atau REVERSE_REDEEM (`ref` per sale), lalu perbarui saldo. Saldo negatif ditandai di dashboard.
+- **Reward tidak jadi**: `redeem.cancelled`, atau penjualan yang datang tanpa item reward → REVERSE_REDEEM.
 - **EXPIRE** (job harian, jika `expiry_months` diisi): member dengan saldo > 0 yang `last_activity_at`-nya lebih lama dari N bulan → ledger EXPIRE sebesar −saldo.
 - **Redeem yatim** (job harian): REDEEM yang penjualannya belum diterima setelah 7 hari → REVERSE_REDEEM otomatis + audit log. Biasanya terjadi karena app mati tepat setelah redeem.
 
 ### 7.4 Member & aktivasi kartu
-- Normalisasi no HP: buang spasi/tanda baca; `08…` → `+628…`; `628…` → `+628…`; valid jika 10–15 digit.
-- Kode member: 8 karakter Crockford base32 acak (tanpa I, L, O, U), dibuat server. QR di kartu berisi `KP1:<kode>` supaya HP kasir bisa membedakannya dari QR lain.
+- Normalisasi no HP: buang spasi/tanda baca; `08…`, `8…`, `628…` → `+628…`; nomor luar negeri harus diawali `+`. Kasusnya di `shared/phone_cases.json`, dijalankan di Python dan Dart.
+- Kode member: 8 karakter Crockford base32 (tanpa I, L, O, U). ID dan kode diturunkan dari hash token pendaftaran, bukan diacak: kalau server dipulihkan dari backup dan HP mengirim ulang pendaftarannya, membernya kembali dengan kode yang sama. QR di kartu berisi `KP1:<kode>` supaya HP kasir bisa membedakannya dari QR lain.
+- Persetujuan (PRD K-22): kasir mencentang "pelanggan setuju" sebelum data disimpan. Waktu persetujuan dan versi S&K ikut di event `member.registered`.
 - `member.registered`:
   - Nomor baru → buat member + simpan aktivasi.
-  - Nomor sudah terdaftar → isi nama jika masih kosong. Jika member **belum pernah** mengaktifkan kartu, aktivasi disimpan seperti biasa. Jika sudah pernah, aktivasi disimpan dalam keadaan dicabut (`revoke_reason = needs_reissue`), dan halamannya menyuruh pelanggan minta terbit ulang ke kasir. Ini mencegah orang lain mengambil alih kartu hanya dengan menyebut nomor HP.
-- `card.issued`: cabut semua aktivasi yang belum dipakai, `card_epoch += 1` (sesi lama di browser lain otomatis keluar), lalu simpan aktivasi baru.
+  - Nomor sudah terdaftar → isi username jika masih kosong. Jika member **belum pernah** mengaktifkan kartu, aktivasi disimpan seperti biasa. Jika sudah pernah, aktivasi disimpan dalam keadaan dicabut (`revoke_reason = needs_reissue`), dan halamannya menyuruh pelanggan minta terbit ulang ke kasir. Ini mencegah orang lain mengambil alih kartu hanya dengan menyebut nomor HP.
+- `card.issued`: cabut semua aktivasi yang belum dipakai, `card_epoch += 1` (kartu yang masih terbuka di HP lain langsung mati), lalu simpan aktivasi baru.
 - Halaman `/a/<token>`:
   - Token tidak ditemukan → "Kartu sedang diproses, buka lagi link ini sebentar lagi" (HP kasir mungkin belum sync).
   - Kedaluwarsa, sudah dipakai, atau dicabut → pesan sesuai + arahan minta QR baru.
-  - Valid → persetujuan S&K → isi `used_at` dan `card_activated_at` → sesi 1 tahun → halaman kartu.
-- Di setiap request kartu: jika `session.card_epoch ≠ member.card_epoch` atau member sudah dianonimkan → sesi dihapus.
+  - Valid → persetujuan S&K → isi `used_at`, `card_activated_at`, `self_consent_*` → cookie → halaman kartu `/k/<kunci>/`. Menolak = datanya langsung dihapus, kecuali member itu dulu sudah pernah menyetujui sendiri.
+- Di setiap request kartu: tanda tangan kunci salah, `card_epoch` berbeda, atau member sudah dianonimkan → 410, dan service worker ikut membuang salinan offline-nya.
+- **Retensi** (job harian): member yang 24 bulan tidak bertransaksi dianonimkan otomatis + audit log (`RETENTION_MONTHS`).
 
 ### 7.5 Shift, tanggal bisnis, kas
 - `business_date` shift = tanggal lokal (zona waktu outlet) saat shift dibuka. Penjualan mengikuti `business_date` shift-nya; `local_hour` = jam lokal saat transaksi. Keduanya dihitung server dengan `zoneinfo` saat event diterima, bukan dengan fungsi SQL.
-- Kas seharusnya = `opening_cash + Σ pembayaran CASH (penjualan COMPLETED) + Σ kas IN − Σ kas OUT`; selisih = `counted_cash − kas seharusnya`. Dihitung di HP untuk rekap, lalu dihitung ulang server saat `shift.closed`.
-- Shift yang tidak pernah ditutup (mis. app di-install ulang) bisa ditutup paksa owner dari dashboard, tercatat di audit log.
+- Kas seharusnya = `opening_cash + Σ pembayaran CASH (penjualan COMPLETED) + Σ kas IN − Σ kas OUT`; selisih = `counted_cash − kas seharusnya`. Dihitung di HP untuk rekap, lalu dihitung ulang server saat `shift.closed` dan setiap kali data shift yang sudah ditutup berubah (event terlambat atau void dari dashboard).
+- Di layar tutup shift, kasir hanya memasukkan uang fisik. Kas seharusnya & selisih baru tampil di rekap, setelah angkanya dikonfirmasi. Penutup shift (`closed_by_id`) boleh berbeda dari pembukanya; selisih tetap milik pembuka shift.
+- Shift yang terbuka > 24 jam: HP menahan transaksi baru sampai shift ditutup, tetapi keranjang yang sudah terisi boleh diselesaikan. Beranda dashboard ikut memberi peringatan.
+- Void selama shift berjalan dilakukan di HP. Setelah shift ditutup, atau HP-nya dicabut, hanya owner yang bisa, dari `/transaksi/<id>/` (PRD W-07). HP tidak diberi tahu, jadi penjualan itu tetap dihitung saat angka shift dari HP dicocokkan dengan server.
+- Shift di HP yang hilang atau di-install ulang tidak akan pernah ditutup. Cabut device-nya: peringatannya berhenti dan transaksinya bisa di-void owner. Tutup paksa dari dashboard belum dibuat.
 
 ## 8. Web
 
 ### 8.1 Dashboard (`app.<domain>`)
-Django templates + HTMX + satu file CSS ringan tanpa proses build (mis. Pico.css) + Chart.js untuk grafik.
+Django templates + satu file CSS ringan tanpa proses build (Pico.css). Tanpa HTMX dan library grafik; belum ada halaman yang membutuhkannya.
 
 | Halaman | Isi |
 |---|---|
 | `/` | Ringkasan hari ini + status device |
-| `/laporan/…` | Penjualan, produk & modifier, kategori, metode bayar, staf, shift, void & diskon; ekspor `.xlsx` |
+| `/laporan/…` | Penjualan (termasuk pajak terkumpul & omzet sebelum pajak), produk & modifier, kategori, metode bayar, staf, shift, void & diskon; ekspor `.xlsx` |
+| `/transaksi/`, `/transaksi/<id>/` | Cari no struk, filter, hanya yang perlu ditinjau; detail transaksi; void oleh owner (§7.5) |
 | `/outlet`, `/device`, `/menu`, `/staf`, `/stamp`, `/member`, `/audit`, `/usaha` | Kelola data master, member, audit log, profil usaha |
 
 - Laporan dihitung langsung dari tabel penjualan (GROUP BY `business_date`, outlet, staf, produk). Tabel ringkasan baru ditambah kalau laporan mulai lambat.
 - Ekspor pakai `.xlsx` (`openpyxl`), bukan CSV. Excel dengan setting regional Indonesia memakai `;` sebagai pemisah, jadi CSV berkoma akan terbuka berantakan.
 - **Diimplementasi di M4** (app Django `reports`, tanpa model: `filters.py`, `queries.py`, `excel.py`, view + template). URL: `/` (beranda), `/laporan/` (ringkasan), `/laporan/produk/`, `/laporan/shift/`, `/laporan/void-diskon/`, `/laporan/excel/`, `/audit/`. Tema Pico: `pico.blue.min.css` (`pico.azure` tidak ada di CDN).
 - Akses: owner melihat semua outlet; manager hanya outlet di `User.outlets` (outlet lain → 404); halaman Kelola & audit untuk selain owner → 403.
+- Laporan shift membandingkan jumlah & total penjualan versi HP (`reported_*`) dengan yang diterima server dan menandai yang tidak cocok (PRD K-30).
 - Excel (`openpyxl`) berisi 12 sheet, termasuk sheet Void dan Diskon terpisah. Sel teks yang diawali `=`, `+`, `-`, atau `@` disimpan sebagai teks (cegah formula injection).
-- Halaman device: tombol "Tambah device" menampilkan kode aktivasi (teks + QR) yang berlaku 15 menit.
+- Halaman device: tombol "Tambah device" menampilkan kode aktivasi (teks + QR SVG dari `segno`) yang berlaku 15 menit.
+- Logo & foto produk di-encode ulang di server dengan Pillow: PNG/JPG/WebP maks 10 MB dikecilkan, diputar sesuai EXIF, dan metadatanya (termasuk lokasi GPS) dibuang. Gambar QRIS sengaja disimpan apa adanya, karena dipakai untuk membayar.
 
-### 8.2 Kartu member (`member.<domain>`)
+### 8.2 Kartu member (`card.<domain>`)
 
 | Halaman | Isi |
 |---|---|
 | `/a/<token>` | Aktivasi + persetujuan S&K |
-| `/` | Kartu: QR member (SVG dibuat server dengan `segno`), grid stamp, reward |
-| `/riwayat` | Riwayat stamp |
-| `/privasi`, `/hapus-akun` | Kebijakan privasi; hapus akun = anonimisasi + logout |
-| `/manifest.webmanifest`, `/sw.js` | PWA: service worker network-first untuk halaman kartu, sehingga kartu terakhir tetap tampil saat offline |
+| `/k/<kunci>/` | Kartu: QR member (SVG dibuat server dengan `segno`), grid stamp, reward |
+| `/k/<kunci>/riwayat/` | Riwayat stamp |
+| `/k/<kunci>/hapus/`, `/privasi/` | Hapus akun = anonimisasi; kebijakan privasi |
+| `/k/<kunci>/manifest.webmanifest`, `/sw.js` | PWA: `start_url` = alamat pribadi kartu; service worker network-first untuk halaman kartu, sehingga kartu terakhir tetap tampil saat offline |
+| `/` | Membuka kartu dari cookie; tanpa cookie → arahan minta QR ke kasir |
 
-Middleware memilih `urlconf` berdasarkan host: `member.*` → URL kartu, selain itu → dashboard & API.
+Middleware memilih `urlconf` berdasarkan host: host dari `CARD_BASE_URL` → URL kartu, selain itu → dashboard & API.
 
 ## 9. Keamanan
 - HTTPS di semua host (Caddy, HSTS). Cookie `Secure`, `HttpOnly`, `SameSite=Lax`.
@@ -459,60 +490,67 @@ Middleware memilih `urlconf` berdasarkan host: `member.*` → URL kartu, selain 
 - Kode aktivasi device: 8 karakter, berlaku 15 menit, sekali pakai, rate-limit per IP.
 - Otorisasi: semua query lewat manager tenant; izin per role dicek di setiap view; device hanya boleh mengirim data untuk outlet-nya sendiri (selain itu → `rejected: forbidden`).
 - SQL Server: login khusus aplikasi (bukan `sa`); port 1433 hanya di jaringan Docker, tidak dibuka ke internet.
-- Rahasia disimpan di `.env` (tidak di-commit); repo hanya berisi `.env.example`.
+- Rahasia disimpan di `.env` (tidak di-commit); repo hanya berisi `.env.example`. Kunci tanda tangan APK disimpan di luar repo.
+- **Laporan error (K-31)** ke Sentry hanya berisi jenis error, lokasinya di kode, versi app/server, dan tipe HP. Pesan error, isi request, parameter SQL, variabel, cookie, dan data user dibuang (`core/crash.py`, `lib/crash.dart`); test memeriksa paket yang benar-benar akan dikirim. Event yang ditolak server juga dilaporkan, karena transaksinya tidak akan masuk laporan. Tanpa DSN, tidak ada yang dikirim.
+- Kunci kartu ada di alamat, jadi alamatnya diperlakukan seperti password: halaman kartu tidak mengirim `Referer` ke situs lain, tidak diindeks mesin pencari, tidak menampilkan no HP, dan kuncinya dibuang dari laporan error. Yang masih memuatnya hanya log akses di server sendiri.
 - Lookup member dibatasi 60/jam per device, supaya token device curian tidak bisa dipakai menyedot data member.
 
 ## 10. Deploy & Operasional
 
-### 10.1 Docker Compose (produksi)
+### 10.1 Docker Compose (staging & produksi)
+
+Isi paketnya di `deploy/`; langkah pasang, update, dan restore di `deploy/README.md`.
 
 | Service | Image | Catatan |
 |---|---|---|
-| `db` | `mcr.microsoft.com/mssql/server:2025-latest` | `MSSQL_PID=Express`, `ACCEPT_EULA=Y`, volume data & backup, tidak di-expose |
-| `web` | build dari `backend/` (`python:3.14-slim` + ODBC Driver 18) | Gunicorn 3 worker; `migrate` & `collectstatic` saat deploy |
-| `caddy` | `caddy:2` | HTTPS otomatis untuk `app.` & `member.`; menyajikan `/static` & `/media` dari volume |
-| `cloudflared` (opsional) | `cloudflare/cloudflared` | Hanya jika di-host di server sendiri lewat Cloudflare Tunnel (PRD Q2) |
+| `db` | `mcr.microsoft.com/mssql/server:2025-latest` | Edisi Express, memori dibatasi 2 GB, tidak di-expose |
+| `db-init` | sama | Sekali jalan tiap `up`: database, RCSI, `RECOVERY SIMPLE`, dan login aplikasi yang hanya berkuasa di database itu |
+| `web` | build dari `backend/` (`python:3.14-slim` + ODBC Driver 18) | Saat menyala: `migrate`, `createcachetable`, `clearsessions`, lalu Gunicorn 3 worker × 4 thread. Pakai thread supaya satu HP bersinyal jelek yang mengirim pelan tidak menahan satu worker |
+| `jobs` | sama dengan `web` | `manage.py daily_jobs` saat menyala, lalu tiap 24 jam (§10.3) |
+| `backup` | image `db` + `rclone` | §10.3 |
+| `cloudflared` | `cloudflare/cloudflared` | Yang dipakai (PRD Q2): Cloudflare Tunnel langsung ke `web:8000`; HTTPS-nya di Cloudflare, tanpa port yang dibuka |
+| `caddy` | `caddy:2` | Hanya kalau pindah ke VPS: HTTPS otomatis (Let's Encrypt) |
 
-VPS harus **x86_64** (SQL Server untuk Linux tidak tersedia di ARM), RAM ≥ 4 GB, SSD ≥ 40 GB.
+`COMPOSE_PROFILES` di `.env` memilih `tunnel` (server sendiri) atau `caddy` (VPS). Server harus **x86_64** (SQL Server untuk Linux tidak tersedia di ARM), RAM ≥ 4 GB, SSD ≥ 40 GB. Versi paket Python dikunci di `backend/constraints.txt`, sama dengan yang dites. Tidak ada file statis: CSS dari CDN, gambar di database.
 
-Caddyfile:
-```
-app.contoh.id, member.contoh.id {
-    encode gzip
-    handle_path /static/* {
-        root * /srv/static
-        file_server
-    }
-    handle_path /media/* {
-        root * /srv/media
-        file_server
-    }
-    reverse_proxy web:8000
-}
-```
+IP klien untuk rate-limit diambil dari `X-Forwarded-For` paling kanan. Caddy dan Cloudflare Tunnel sama-sama mengisinya dengan IP asli. Kalau Caddy ditaruh di belakang proxy Cloudflare (awan oranye), yang terbaca IP Cloudflare; jadi DNS-nya harus "DNS only".
 
-### 10.2 Setup database (sekali)
-1. Buat database `kaffepos` dan login aplikasi yang hanya menjadi owner database itu.
-2. `ALTER DATABASE kaffepos SET READ_COMMITTED_SNAPSHOT ON;`
-3. `python manage.py migrate`, `python manage.py createcachetable`, lalu `python manage.py setup_tenant` (membuat usaha + akun owner).
+### 10.2 Setup database
+Otomatis lewat `db-init` dan saat `web` menyala. Yang manual hanya `manage.py setup_tenant` (usaha + akun owner), sekali.
 
-### 10.3 Cron di host
+### 10.3 Pekerjaan terjadwal
 
 | Jadwal | Tugas |
 |---|---|
-| Harian 02:00 | `backup.sh`: `BACKUP DATABASE` lewat `sqlcmd` → gzip (Express tidak mendukung backup compression) → salin ke penyimpanan lain (mis. `rclone` ke Google Drive) → hapus salinan lokal > 7 hari dan remote > 30 hari |
-| Harian 03:00 | `manage.py daily_jobs`: stamp hangus, redeem yatim, catat ukuran database ke log |
-| Mingguan | `manage.py clearsessions` |
+| Harian, mulai 02:00 | Service `backup` (`deploy/backup.sh`): `BACKUP DATABASE` → pulihkan ke `kaffepos_ujirestore` + `DBCC CHECKDB` → gzip (Express tidak mendukung backup compression) → salin ke penyimpanan lain lewat `rclone` → hapus salinan lokal > 7 hari dan remote > 30 hari → panggil `BACKUP_PING_URL`. Kalau server mati jam 02:00, jalan begitu menyala; kalau gagal, dicoba lagi tiap 10 menit (membuat dan menyalin dicoba terpisah, jadi internet putus tidak menumpuk backup). `flock` mencegah backup otomatis bertabrakan dengan restore manual |
+| Saat `web` menyala | `manage.py clearsessions` |
+| Tiap 24 jam sejak `jobs` menyala | `manage.py daily_jobs`: stamp hangus, redeem yatim, hapus data member yang 24 bulan tidak bertransaksi. Aman dijalankan berulang |
+
+Loop di container dipilih daripada cron di host supaya sama di Linux dan di Docker Desktop (Windows).
 
 ### 10.4 Restore
-1. `RESTORE DATABASE … WITH REPLACE` dari backup terakhir.
-2. Lewat Django Admin, isi `resend_since` di data usaha dengan waktu backup. Versi master naik, lalu setiap HP mengirim ulang outbox sejak waktu itu (data 7 hari masih ada di HP). Pengiriman ulang aman karena idempotent.
-3. Setelah semua device sync, kosongkan lagi `resend_since`.
+1. Pulihkan backup terakhir dengan `deploy/backup.sh restore`. Isi database saat itu di-backup dulu kalau masih terbaca.
+2. `manage.py request_resend` mengisi `resend_requested_at` dan menaikkan versi master 1000 angka, supaya nomornya tidak bentrok dengan versi sesudah backup yang sudah pernah diunduh HP. Setiap HP lalu mengirim ulang semua event yang masih disimpannya (§6.3). Aman karena idempotent.
+3. Yang tidak ikut kembali: perubahan lewat dashboard sesudah backup (menu, staf, outlet, void owner), dan HP/staf/outlet yang baru ditambahkan sesudahnya. Karena itu backup dijalankan sekali lagi setiap selesai menambah HP, staf, atau outlet.
 
 ### 10.5 Development di Windows
 - SQL Server 2025 Express/Developer (gratis), dipasang langsung atau pakai image yang sama lewat Docker Desktop.
 - ODBC Driver 18 for SQL Server, Python 3.14, Flutter SDK + Android Studio.
 - Uji app di HP Android nyata, karena printer Bluetooth tidak bisa diuji di emulator.
+
+### 10.6 Metrik pilot (PRD §13)
+Kecocokan jumlah & total per shift ada di laporan shift. Dua angka lain cukup lewat query:
+```sql
+-- transaksi yang dibuat saat online dan diterima server dalam 5 menit (target ≥ 99%)
+SELECT COUNT(*) AS transaksi,
+       100.0 * SUM(CASE WHEN DATEDIFF(second, created_at, received_at) <= 300 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0) AS persen
+FROM sales_sale WHERE online = 1 AND business_date BETWEEN '2027-01-04' AND '2027-01-10';
+
+-- median durasi transaksi (target ≤ 30 detik)
+SELECT DISTINCT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_s) OVER () AS median_detik
+FROM sales_sale WHERE duration_s IS NOT NULL AND business_date BETWEEN '2027-01-04' AND '2027-01-10';
+```
+`created_at` memakai jam HP, jadi jam HP yang meleset ikut memengaruhi angka pertama.
 
 ## 11. Strategi Testing (sesuai risiko)
 
@@ -522,7 +560,9 @@ app.contoh.id, member.contoh.id {
 | Sync server | Push batch yang sama 2× → tidak ada duplikat; event tidak berurutan → `retry` lalu `ok`; total salah → diterima + flag |
 | Isolasi tenant | Fixture 2 tenant; semua URL dashboard & endpoint API dicek tidak pernah mengembalikan data tenant lain |
 | Stamp | Earn + batas harian; redeem idempotent; saldo kurang → 409; void membalik; expire |
+| Member & kartu | Normalisasi no HP (`shared/phone_cases.json`) sama di Python & Dart; kartu aktif tidak bisa diambil alih lewat pendaftaran ulang; kunci lama mati setelah QR baru; hapus akun |
 | Versi master | Ubah produk/staf/relasi M2M → versi naik; snapshot hanya berisi data outlet itu |
+| Void & kas shift | Void oleh owner setelah shift ditutup, void ganda, event terlambat → kas seharusnya dihitung ulang; manager & outlet lain ditolak |
 | App | Outbox & `receipt_seq` (sqflite in-memory di desktop via `sqflite_common_ffi`); mesin sync dengan API palsu |
 | Lapangan (manual) | Mode pesawat 200 transaksi → online; app dimatikan saat bayar; printer dicabut; 2 HP menukar reward yang sama |
 
@@ -534,11 +574,11 @@ Test backend dijalankan terhadap SQL Server (engine yang sama dengan produksi) s
 |---|---|---|
 | Snapshot master utuh | Ribuan produk / snapshot > ±1 MB | Sync per baris dengan versi per baris |
 | Laporan langsung dari tabel transaksi | Laporan > 2–3 detik | Tabel ringkasan harian yang diisi job |
-| Satu VPS, satu instance database | Butuh uptime tinggi | Database managed + 2 instance app |
+| Satu server, satu instance database | Butuh uptime tinggi | Database managed + 2 instance app |
 | SQL Server Express | 50 GB, 4 core, buffer ±1,4 GB | PostgreSQL (kode portabel) atau edisi berbayar |
-| Cron tanpa antrean job | Job berat / notifikasi massal | Antrean job (mis. RQ/Celery + Redis) |
-| Tidak ada cache member di HP | Perlu lihat saldo saat offline | Cache member terbatas (kode, nama, saldo) |
-| Sesi kartu terikat browser | Pelanggan sering ganti HP | Login no HP + PIN (PRD C-08) |
+| Loop di container, tanpa antrean job | Job berat / notifikasi massal | Antrean job (mis. RQ/Celery + Redis) |
+| Tidak ada cache member di HP | Perlu lihat saldo saat offline | Cache member terbatas (kode, username, saldo) |
+| Kartu terikat ke alamat pribadinya | Pelanggan sering ganti HP | Login no HP + PIN (PRD C-08) |
 | Satu tenant | Jadi SaaS | Modul SaaS (PRD A-05) + Row-Level Security + routing per tenant |
 
 ## 13. Spike & Keputusan Terbuka
@@ -546,6 +586,7 @@ Test backend dijalankan terhadap SQL Server (engine yang sama dengan produksi) s
 | Item | Kapan | Kriteria |
 |---|---|---|
 | Paket printer Bluetooth | M2 (Task 12) | Keputusan: tanpa plugin. MethodChannel Kotlin dengan socket SPP (secure, jatuh ke insecure untuk printer murah) + ESC/POS buatan sendiri; izin Android 12+ `BLUETOOTH_CONNECT`. Spike = uji teks, potong kertas, QR `GS ( k`, dan sambung ulang di 2–3 printer 58/80 mm; hasilnya di `docs/printer.md`. Printer yang gagal QR → fallback QR raster di M3 |
-| Hosting (PRD Q2) | Sebelum deploy staging di M0 | VPS vs server sendiri + Cloudflare Tunnel; compose sama, bedanya hanya service `cloudflared` |
-| Domain (PRD Q5) | Sebelum staging | Butuh 2 subdomain: `app.` dan `member.` |
-| Foto produk | M1 | Jika dipakai, HP perlu cache gambar (tambah `cached_network_image`) |
+| Hosting (PRD Q2) | Persiapan pilot (Des 2026) | Keputusan: server sendiri + Cloudflare Tunnel. Paket `deploy/` yang sama bisa pindah ke VPS lewat `COMPOSE_PROFILES` |
+| Domain (PRD Q5) | Persiapan pilot (Des 2026) | Keputusan: dashboard & API di `kaffe.dearunika.my.id` (yang ditulis `app.<domain>` di dokumen ini). Kartu member di `card.dearunika.my.id` (`card.<domain>`): host terpisah supaya cookie & service worker-nya tidak bercampur dengan dashboard, dan tetap satu tingkat supaya tercakup sertifikat gratis Cloudflare |
+| Foto produk | Langkah gap P0 (Des 2026) | Keputusan: tanpa `cached_network_image`. Byte-nya disimpan di SQLite HP per hash (§6.3), pola yang sama dengan QRIS & logo |
+| Kartu di layar utama iPhone (PRD C-07) | Sebelum kartu dibagikan ke pelanggan | Ikon membuka kartu langsung, juga setelah Safari ditutup dan saat offline. Belum diuji: tidak ada iPhone. Jika gagal → login no HP + PIN (PRD C-08) naik ke P0 |

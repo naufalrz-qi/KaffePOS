@@ -44,8 +44,9 @@ def build_workbook(outlet_ids, dari, sampai, staff=None, judul=""):
     _sheet(wb, "Ringkasan", ["Keterangan", "Nilai"], [
         ("Laporan", judul), ("Periode", f"{dari:%d/%m/%Y} – {sampai:%d/%m/%Y}"), ("Omzet", s["omzet"]),
         ("Transaksi", s["transaksi"]), ("Item terjual", s["item"]), ("Rata-rata", s["rata_rata"]),
-        ("Diskon", s["diskon"]), ("Void (jumlah)", s["void_jumlah"]), ("Void (nilai)", s["void_nilai"])],
-           money_rows=(4, 7, 8, 10))
+        ("Diskon", s["diskon"]), ("Void (jumlah)", s["void_jumlah"]), ("Void (nilai)", s["void_nilai"]),
+        ("Pajak terkumpul", s["pajak"]), ("Omzet sebelum pajak", s["sebelum_pajak"])],
+           money_rows=(4, 7, 8, 10, 11, 12))
     for title, fn, first in (("Harian", q.by_day, "Tanggal"), ("Outlet", q.by_outlet, "Outlet"),
                              ("Metode bayar", q.by_method, "Metode"), ("Staf", q.by_staff, "Staf"),
                              ("Per jam", q.by_hour, "Jam")):
@@ -55,10 +56,13 @@ def build_workbook(outlet_ids, dari, sampai, staff=None, judul=""):
                              ("Modifier", q.by_modifier, "Modifier")):
         _sheet(wb, title, [first, "Qty", "Nilai item"],
                [(r["label"], r["qty"], r["omzet"]) for r in fn(sales)], money_cols=(3,))
-    _sheet(wb, "Shift", ["Outlet", "Staf", "Buka", "Tutup", "Modal", "Kas seharusnya", "Kas fisik", "Selisih"],
+    _sheet(wb, "Shift", ["Outlet", "Dibuka oleh", "Buka", "Tutup", "Modal", "Kas seharusnya", "Kas fisik", "Selisih",
+                         "Ditutup oleh", "Struk (HP)", "Struk (server)", "Penjualan (HP)", "Penjualan (server)", "Cocok"],
            [(r["outlet"], r["staf"], _naive(r["buka"]), _naive(r["tutup"]), r["modal"], r["seharusnya"],
-             r["fisik"], r["selisih"]) for r in q.shifts_between(outlet_ids, dari, sampai, staff)],
-           money_cols=(5, 6, 7, 8))
+             r["fisik"], r["selisih"], r["penutup"], r["hp"][0], r["server"][0], r["hp"][1], r["server"][1],
+             {True: "Ya", False: "Tidak", None: "-"}[r["cocok"]])
+            for r in q.shifts_between(outlet_ids, dari, sampai, staff)],
+           money_cols=(5, 6, 7, 8, 12, 13))
     for title, rows in (("Void", q.voids(sales)), ("Diskon", q.discounts(sales))):
         _sheet(wb, title, ["No struk", "Waktu", "Nilai", "Alasan", "Oleh", "Disetujui"],
                [(r["struk"], _naive(r["waktu"]), r["nilai"], r["alasan"], r["oleh"], r["disetujui"]) for r in rows],

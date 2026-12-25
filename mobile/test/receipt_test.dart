@@ -30,7 +30,7 @@ void main() {
   test('struk 58 mm berisi detail transaksi dan tidak melebihi 32 karakter', () {
     final lines = receiptLines(sale(), snap);
     expect(lines.every((l) => l.length <= 32), isTrue);
-    expect(lines.take(3), [center('Kopi Uji'), center('Gerobak Sudirman'), center('Jl. Sudirman')]);
+    expect(lines.take(4), [center('Kopi Uji'), center('Gerobak Sudirman'), center('Jl. Sudirman'), center('WA 0800-1111-2222')]);
     expect(
         lines,
         containsAllInOrder([
@@ -62,11 +62,14 @@ void main() {
 
   test('rekap tutup shift', () {
     const r = ShiftRecap(openingCash: 100000, cashSales: 18000, cashIn: 5000, cashOut: 2000, salesCount: 2, salesTotal: 33000);
+    final shift = Shift({'id': 's1', 'staff_id': 'u-kasir', 'opened_at': '2026-11-19T01:00:00.000Z', 'opening_cash': 100000});
     final lines = shiftRecapLines(r, snap,
-        staffName: 'Andi', openedAt: DateTime.utc(2026, 11, 19, 1), closedAt: DateTime.utc(2026, 11, 19, 10), counted: 120000);
+        shift: shift, closedBy: 'Bu Sari', closedAt: DateTime.utc(2026, 11, 19, 10), counted: 120000);
     expect(
         lines,
         containsAllInOrder([
+          row('Kasir', 'Andi'),
+          row('Ditutup oleh', 'Bu Sari'),
           row('Buka', '19/11/26 08:00'),
           row('Tutup', '19/11/26 17:00'),
           row('Kas seharusnya', '121.000'),

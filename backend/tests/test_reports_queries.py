@@ -5,6 +5,7 @@ import pytest
 
 from core.models import Device, Outlet
 from reports import queries as q
+from sales.models import Sale
 from tests.factories import make_sale, make_shift, make_staff
 
 DAY = date(2026, 11, 19)
@@ -23,9 +24,11 @@ def data(tctx, outlet):
 
 
 def test_summary_excludes_voids(data):
+    Sale.objects.filter(total=30000).update(tax_total=2727)
+    Sale.objects.filter(total=99000).update(tax_total=9000)  # di-void, jadi pajaknya tidak ikut terkumpul
     s = q.summary(q.sales_between(data["outlets"], DAY, DAY))
-    assert s == {"omzet": 57000, "transaksi": 3, "item": 4, "rata_rata": 19000, "diskon": 3000,
-                 "void_jumlah": 1, "void_nilai": 99000}
+    assert s == {"omzet": 57000, "pajak": 2727, "sebelum_pajak": 54273, "transaksi": 3, "item": 4, "rata_rata": 19000,
+                 "diskon": 3000, "void_jumlah": 1, "void_nilai": 99000, "member": 0, "member_persen": 0}
 
 
 @pytest.mark.parametrize("fn", ["by_day", "by_outlet", "by_method", "by_staff", "by_hour"])
@@ -68,6 +71,28 @@ def test_shift_rows_and_stale_warning(tctx, outlet, monkeypatch):
     rows = q.shifts_between([outlet.pk], DAY, DAY)
     assert {r["selisih"] for r in rows} == {-5000, None}
     assert q.stale_shifts([outlet.pk]) == [stale]
+    Device.objects.update(revoked_at=q.now())  # tidak akan pernah ditutup: berhenti memperingatkan, tetap tampil di laporan
+    assert q.stale_shifts([outlet.pk]) == []
+    assert [r["dicabut"] for r in q.shifts_between([outlet.pk], DAY, DAY) if r["tutup"] is None] == [True]
+
+
+def test_shift_compares_phone_and_server_sales(tctx, outlet):
+    """PRD K-30: void di HP tidak dihitung HP, sedangkan void dari dashboard tidak diketahui HP."""
+    andi, budi = make_staff(tctx, outlet), make_staff(tctx, outlet, "Budi")
+    shift = make_shift(outlet, andi)
+    make_sale(shift, 10000)
+    make_sale(shift, 7000, voided=True)
+    later = make_sale(shift, 5000, voided=True)
+    Sale.objects.filter(pk=later.pk).update(voided_on_dashboard=True)
+
+    def row(**reported):
+        type(shift).objects.filter(pk=shift.pk).update(closed_by=budi, **reported)
+        return q.shifts_between([outlet.pk], DAY, DAY)[0]
+    assert row()["cocok"] is None  # app versi lama tidak mengirim angkanya
+    ok = row(reported_count=2, reported_total=15000)
+    assert (ok["cocok"], ok["staf"], ok["penutup"]) == (True, "Andi", "Budi")
+    kurang = row(reported_count=3, reported_total=21000)
+    assert (kurang["cocok"], kurang["hp"], kurang["server"]) == (False, (3, 21000), (2, 15000))
 
 
 def test_device_status_flags_late_sync(tctx, outlet, monkeypatch):

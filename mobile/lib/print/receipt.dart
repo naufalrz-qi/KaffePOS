@@ -33,13 +33,20 @@ List<String> _itemLines(Map<String, dynamic> item, int width) {
   final discount = item['discount'] as int;
   final note = item['note'] as String? ?? '';
   return [
-    ..._wrap(item['name'] as String, width),
+    ..._wrap('${item['name']}${item['is_reward'] == true ? ' (reward)' : ''}', width),
     if (mods.isNotEmpty) ..._wrap('  + ${mods.map((m) => m['name']).join(', ')}', width),
     if (note.isNotEmpty) ..._wrap('  * $note', width),
     _fit('  $qty x ${ribuan(unit)}', ribuan(unit * qty), width),
     if (discount > 0) _fit('  Diskon', ribuan(-discount), width),
   ];
 }
+
+/// Alamat aktivasi kartu di struk member yang baru didaftarkan (PRD K-22); dicetak sebagai QR di bawah [receiptLines].
+String? receiptCardUrl(Map<String, dynamic> sale) => (sale['local'] as Map?)?['card_url'] as String?;
+
+/// Teks di atas QR aktivasi kartu.
+List<String> cardLines(String name, int width) =>
+    _centered(['Kartu stamp $name', 'Scan untuk membuka kartu kamu', 'Sekali pakai, berlaku 7 hari'], width);
 
 /// Struk dari payload `sale.completed`. Pajak memakai `pricing` saat transaksi, bukan setting outlet sekarang.
 List<String> receiptLines(Map<String, dynamic> sale, Snapshot snap, {int width = 32, bool voided = false}) {
@@ -49,9 +56,10 @@ List<String> receiptLines(Map<String, dynamic> sale, Snapshot snap, {int width =
   final rule = '-' * width;
   final staffName = snap.staffById(sale['staff_id'] as String)?.name ?? '-';
   final customer = sale['customer_label'] as String? ?? '';
+  final member = sale['local'] as Map?;
   final created = outletTime(DateTime.parse(sale['created_at'] as String), outlet.timezone);
   return [
-    ..._centered([snap.businessName, outlet.name, outlet.receiptHeader], width),
+    ..._centered([snap.businessName, outlet.name, outlet.receiptHeader, snap.businessContact], width),
     if (voided) _center('*** VOID ***', width),
     rule,
     sale['receipt_no'] as String,
@@ -71,20 +79,27 @@ List<String> receiptLines(Map<String, dynamic> sale, Snapshot snap, {int width =
     if (pay['change'] != null) _fit('Kembali', ribuan(pay['change'] as int), width),
     if (pay['reference'] != null) 'Ref: ${pay['reference']}',
     rule,
+    if (member != null) ...[
+      _fit('Member', '${member['member']}', width),
+      if ((member['stamps'] as int) > 0 && !voided) _fit('Stamp', '+${member['stamps']}', width),
+      rule,
+    ],
     ..._centered([outlet.receiptFooter, snap.businessFooter], width),
+    if (receiptCardUrl(sale) != null && !voided) ...['', ...cardLines('', width)],
   ];
 }
 
-/// Rekap tutup shift (PRD K-05).
+/// Rekap tutup shift (PRD K-05). Kasir = pembuka shift, yang bertanggung jawab atas selisihnya (PRD K-03).
 List<String> shiftRecapLines(ShiftRecap r, Snapshot snap,
-    {required String staffName, required DateTime openedAt, required DateTime closedAt, required int counted, int width = 32}) {
+    {required Shift shift, required String closedBy, required DateTime closedAt, required int counted, int width = 32}) {
   final tz = snap.outlet.timezone;
   final rule = '-' * width;
   return [
     ..._centered(['REKAP SHIFT', snap.outlet.name], width),
     rule,
-    _fit('Kasir', staffName, width),
-    _fit('Buka', tanggalJam(outletTime(openedAt, tz)), width),
+    _fit('Kasir', snap.staffById(shift.staffId)?.name ?? '-', width),
+    _fit('Ditutup oleh', closedBy, width),
+    _fit('Buka', tanggalJam(outletTime(shift.openedAt, tz)), width),
     _fit('Tutup', tanggalJam(outletTime(closedAt, tz)), width),
     _fit('Transaksi', '${r.salesCount}', width),
     _fit('Total penjualan', ribuan(r.salesTotal), width),

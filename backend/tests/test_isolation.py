@@ -9,9 +9,11 @@ from catalog.models import Category, ModifierGroup, ModifierOption, Product
 from core.models import AuditLog, Device, Outlet, Tenant, User, token_hash
 from core.pins import check_pin
 from core.tenancy import tenant_context
+from loyalty.models import Member, StampRule
 from tests.factories import make_sale, make_shift, make_staff
 
-LIST_PAGES = ["outlet_list", "kategori_list", "produk_list", "modifier_list", "opsi_list", "staf_list", "device_list"]
+LIST_PAGES = ["outlet_list", "kategori_list", "produk_list", "modifier_list", "opsi_list", "staf_list", "device_list",
+              "member_list", "stamp"]
 
 
 @pytest.fixture
@@ -29,7 +31,10 @@ def two_tenants(db):
             staff = User.objects.create_user(username=f"{key}-kasir", tenant=tenant, display_name=f"{label} Kasir")
             staff.outlets.add(outlet)
             device = Device.objects.create(outlet=outlet, name=f"{label} HP")
-        made[key] = {"device": device, "objects": {"outlet": outlet, "kategori": category, "modifier": group,
+            member = Member.objects.create(code=f"{key.upper() * 8}", phone=f"+62811111111{len(made)}", username=f"{label} member",
+                                           consent_at=timezone.now(), consent_version="x", stamp_balance=-1)
+            StampRule.objects.create(version=1).reward_products.set([product])
+        made[key] = {"device": device, "member": member, "objects": {"outlet": outlet, "kategori": category, "modifier": group,
                                                    "opsi": option, "produk": product, "staf": staff}}
     made["owner_a"] = User.objects.create_user(username="owner-a", password="rahasia-123", tenant=made["a"]["device"].tenant,
                                                role=User.Role.OWNER, display_name="Owner Alpha")
@@ -44,6 +49,9 @@ def test_dashboard_never_shows_other_tenant(client, two_tenants):
     for prefix, obj in two_tenants["b"]["objects"].items():
         assert client.get(reverse(f"{prefix}_update", args=[obj.pk])).status_code == 404, prefix
     assert client.get(reverse("device_detail", args=[two_tenants["b"]["device"].pk])).status_code == 404
+    assert "RAHASIA" not in client.post(reverse("member_list"), {"cari": "RAHASIA member"}).content.decode().replace('"RAHASIA member"', "")
+    detail = reverse("member_detail", args=[two_tenants["b"]["member"].pk])
+    assert client.get(detail).status_code == client.post(detail, {"card": 1}).status_code == 404
 
 
 def test_api_snapshot_never_contains_other_tenant(client, two_tenants):
@@ -52,6 +60,11 @@ def test_api_snapshot_never_contains_other_tenant(client, two_tenants):
     device.save()
     body = client.get("/api/v1/sync/master?version=0", HTTP_AUTHORIZATION="Bearer token-a").json()
     assert "Alpha Produk" in json.dumps(body) and "RAHASIA" not in json.dumps(body)
+    b = two_tenants["b"]["objects"]["produk"]
+    with tenant_context(b.tenant_id):
+        b.photo = b"foto usaha lain"
+        b.save()
+    assert client.get(f"/api/v1/products/{b.pk}/photo", HTTP_AUTHORIZATION="Bearer token-a").status_code == 404
 
 
 def test_setup_tenant_creates_business_and_owner(db):
@@ -66,14 +79,18 @@ def test_reports_never_show_other_tenant(client, two_tenants):
     with tenant_context(b["device"].tenant_id):
         staff = make_staff(b["device"].tenant, b["objects"]["outlet"], "RAHASIA Kasir")
         shift = make_shift(b["objects"]["outlet"], staff, day=timezone.localdate())
-        make_sale(shift, 55000, items=(("RAHASIA Latte", "RAHASIA Kat", 1),))
+        sale = make_sale(shift, 55000, items=(("RAHASIA Latte", "RAHASIA Kat", 1),))
+        type(sale).objects.filter(pk=sale.pk).update(receipt_no="RAHASIA-1")
         AuditLog.objects.create(action="update", detail="RAHASIA diubah")
         Device.objects.filter(pk=b["device"].pk).update(activated_at=timezone.now(), last_sync_at=timezone.now())
-    paths = ["/", "/laporan/", "/laporan/produk/", "/laporan/shift/", "/laporan/void-diskon/", "/audit/"]
+    paths = ["/", "/laporan/", "/laporan/produk/", "/laporan/shift/", "/laporan/void-diskon/", "/audit/", "/transaksi/",
+             "/transaksi/?struk=HASIA-1"]
     client.force_login(two_tenants["owner_a"])
     for path in paths:
         r = client.get(path)
         assert r.status_code == 200 and "RAHASIA" not in r.content.decode(), path
+    assert client.get(f"/transaksi/{sale.pk}/").status_code == 404
+    assert client.post(f"/transaksi/{sale.pk}/", {"alasan": "coba-coba"}).status_code == 404
     # sanity: data yang sama terlihat oleh owner B
     owner_b = User.objects.create_user(username="owner-b", password="rahasia-123", tenant=b["device"].tenant,
                                        role=User.Role.OWNER, display_name="Owner B")

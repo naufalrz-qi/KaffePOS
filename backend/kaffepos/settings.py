@@ -1,6 +1,12 @@
 """Settings KaffePOS. Rahasia & koneksi dibaca dari environment atau backend/.env."""
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
+
+import pyodbc
+
+from core import crash
+from core.text import ODBC_DECODER
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -13,26 +19,45 @@ if _env_file.exists():  # format KEY=VALUE per baris; utf-8-sig agar BOM dari ed
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+# Kartu member punya alamat sendiri (desain §8.2). Alamat ini tercetak di QR, jadi jangan diganti setelah kartu beredar.
+CARD_BASE_URL = os.environ.get("CARD_BASE_URL", "http://card.localhost:8010").rstrip("/")
+CARD_HOST = urlsplit(CARD_BASE_URL).hostname
+ALLOWED_HOSTS = [*os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(","), CARD_HOST]
+
+if os.environ.get("SENTRY_DSN"):  # laporan error; kosong di dev & test
+    crash.start(os.environ["SENTRY_DSN"])
+
+if not DEBUG:  # produksi: HTTPS diurus Caddy atau Cloudflare Tunnel (folder deploy/), dan Django hanya bisa dicapai lewat sana
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 30 * 24 * 3600
+    # Tanpa ini Django tidak menulis error 500 ke mana pun saat DEBUG mati. Isinya terbaca lewat `docker compose logs web`.
+    LOGGING = {"version": 1, "disable_existing_loggers": False,
+               "handlers": {"stderr": {"class": "logging.StreamHandler"}}, "root": {"handlers": ["stderr"]}}
 
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
+    "django.contrib.messages",
     "django.contrib.staticfiles",
     "core",
     "catalog",
     "sales",
     "dashboard",
     "reports",
+    "loyalty",
+    "card",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "card.middleware.CardHost",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.tenancy.TenantMiddleware",
 ]
@@ -45,6 +70,7 @@ TEMPLATES = [{
     "OPTIONS": {"context_processors": [
         "django.template.context_processors.request",
         "django.contrib.auth.context_processors.auth",
+        "django.contrib.messages.context_processors.messages",
     ]},
 }]
 
@@ -59,7 +85,8 @@ DATABASES = {
         "ATOMIC_REQUESTS": True,
         # Default Driver 18 (produksi). PC dev yang hanya punya Driver 17 mengisi DB_DRIVER di .env.
         "OPTIONS": {"driver": os.environ.get("DB_DRIVER", "ODBC Driver 18 for SQL Server"),
-                    "extra_params": "TrustServerCertificate=yes"},
+                    "extra_params": "TrustServerCertificate=yes",
+                    "setdecoding": [{"sqltype": pyodbc.SQL_WMETADATA, "encoding": ODBC_DECODER}]},  # lihat core/text.py
     }
 }
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "django_cache"}}

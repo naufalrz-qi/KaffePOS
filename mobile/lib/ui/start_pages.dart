@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../app/app_state.dart';
+import '../config.dart';
+import '../crash.dart';
 import '../data/snapshot.dart';
 import '../sync/api.dart';
 import 'sync_status.dart';
@@ -22,6 +25,18 @@ class _ActivationPageState extends State<ActivationPage> {
   var _busy = false;
   String? _error;
 
+  Future<void> _scan() async {
+    final code = await Navigator.of(context).push(MaterialPageRoute<String>(
+        builder: (_) => const ScanCodePage(
+            title: 'Scan QR aktivasi',
+            hint: 'Arahkan kamera ke QR di halaman device pada dashboard.',
+            wrong: 'Itu bukan QR aktivasi $appName.',
+            parse: activationCodeFrom)));
+    if (code == null || !mounted) return;
+    _code.text = code;
+    await _submit();
+  }
+
   Future<void> _submit() async {
     setState(() {
       _busy = true;
@@ -32,7 +47,8 @@ class _ActivationPageState extends State<ActivationPage> {
       await widget.state.activate(_code.text);
     } on ApiError catch (e) {
       error = e.message;
-    } catch (_) {
+    } catch (e, st) {
+      reportError(e, st);
       error = 'Tidak bisa terhubung ke server. Periksa internet lalu coba lagi.';
     }
     if (mounted) {
@@ -53,11 +69,11 @@ class _ActivationPageState extends State<ActivationPage> {
             child: Icon(Icons.local_cafe, size: 48, color: Sky.c700),
           ),
           const SizedBox(height: 12),
-          Text('KaffePOS Kasir',
+          Text(appName,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Sky.c900, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
-          const Text('Minta kode aktivasi ke owner (menu Device di dashboard). Kode berlaku 15 menit, '
+          const Text('Minta kode atau QR aktivasi ke owner (menu Device di dashboard). Kode berlaku 15 menit, '
               'hanya bisa dipakai sekali, dan aktivasi butuh internet.'),
           const SizedBox(height: 16),
           TextField(
@@ -75,6 +91,64 @@ class _ActivationPageState extends State<ActivationPage> {
             icon: const Icon(Icons.link),
             label: Text(_busy ? 'Menghubungi server…' : 'Aktifkan', style: const TextStyle(fontSize: 20)),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            onPressed: _busy ? null : _scan,
+            icon: const Icon(Icons.qr_code_scanner),
+            label: const Text('Scan QR', style: TextStyle(fontSize: 20)),
+          ),
+        ]),
+      );
+}
+
+/// Isi QR di halaman device dashboard = kode 8 karakter apa adanya (Crockford base32, tanpa I, L, O, U).
+String? activationCodeFrom(String? qr) {
+  final code = qr?.trim().toUpperCase() ?? '';
+  return RegExp(r'^[0-9A-HJKMNP-TV-Z]{8}$').hasMatch(code) ? code : null;
+}
+
+/// Kamera untuk QR aktivasi (PRD K-01) & kartu member (K-21). Hasil [parse] dikembalikan lewat Navigator.pop.
+class ScanCodePage extends StatefulWidget {
+  const ScanCodePage({super.key, required this.title, required this.hint, required this.wrong, required this.parse});
+
+  final String title, hint, wrong;
+  final String? Function(String? qr) parse; // null = QR lain
+
+  @override
+  State<ScanCodePage> createState() => _ScanCodePageState();
+}
+
+class _ScanCodePageState extends State<ScanCodePage> {
+  late var _hint = widget.hint;
+  var _done = false; // kamera bisa melapor lagi sebelum halaman ini tertutup
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_done) return;
+    final code = capture.barcodes.map((b) => widget.parse(b.rawValue)).nonNulls.firstOrNull;
+    if (code == null) return setState(() => _hint = widget.wrong);
+    _done = true;
+    Navigator.pop(context, code);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.title)),
+        body: Column(children: [
+          Expanded(
+            child: MobileScanner(
+              onDetect: _onDetect,
+              errorBuilder: (_, error) => EmptyState(
+                  Icons.no_photography_outlined,
+                  error.errorCode == MobileScannerErrorCode.permissionDenied
+                      ? 'Kamera belum diizinkan. Izinkan di pengaturan HP, atau kembali dan ketik saja.'
+                      : 'Kamera tidak bisa dipakai. Kembali dan ketik saja.'),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(_hint, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
+          ),
         ]),
       );
 }
@@ -87,7 +161,7 @@ class DownloadPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('KaffePOS Kasir')),
+        appBar: AppBar(title: const Text(appName)),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),

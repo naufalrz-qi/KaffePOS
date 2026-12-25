@@ -55,6 +55,42 @@ void main() {
     expect((await store.rejected()).single.lastError, 'uji: rejected');
   });
 
+  test('void untuk penjualan yang ditolak server tidak antre selamanya', () async {
+    // Seperti server asli: penjualan yang ditolak tidak tersimpan, jadi void-nya selalu dibalas retry.
+    server.statusFor = (e) => e['type'] == 'sale.completed' ? 'rejected' : 'retry';
+    Future<void> add(String type, String saleId) =>
+        store.db.transaction((tx) => store.addEvent(tx, type, {'sale_id': saleId}, now));
+    await add('sale.completed', 's1');
+    await add('sale.voided', 's1'); // di-void sebelum sync
+    await add('sale.completed', 's2');
+    await add('sale.voided', 's3'); // penjualannya tidak ditolak: tetap antre
+    await engine.sync();
+    expect([for (final e in await store.pendingBatch(9)) e.payload], ['{"sale_id":"s3"}']);
+    await add('sale.voided', 's2'); // di-void setelah penolakan diketahui
+    await engine.sync();
+    expect(await store.pendingCount(), 1);
+    expect([for (final e in await store.rejected()) e.type],
+        ['sale.voided', 'sale.completed', 'sale.voided', 'sale.completed']);
+  });
+
+  test('server dipulihkan dari backup: event yang sudah terkirim dikirim ulang sekali saja', () async {
+    await addEvents(2);
+    await engine.sync();
+    server.snapshot['resend_requested_at'] = '2026-11-19T05:00:00+00:00';
+    server.masterVersion = 1005;
+    await engine.sync(); // tahu ada permintaan
+    expect(await store.pendingCount(), 2);
+    await engine.sync(); // kirim ulang
+    expect([for (final e in server.pushed) (e['data'] as Map)['n']], [0, 1, 0, 1]);
+    server.masterVersion++; // menu berubah lagi: permintaan yang sama tidak diulang
+    await engine.sync();
+    expect(await store.pendingCount(), 0);
+    server.snapshot['resend_requested_at'] = '2026-11-20T05:00:00+00:00';
+    server.masterVersion++;
+    await engine.sync();
+    expect(await store.pendingCount(), 2);
+  });
+
   test('snapshot tidak diunduh ulang jika versinya sama', () async {
     await engine.sync();
     await engine.sync();

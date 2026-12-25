@@ -1,4 +1,5 @@
 import pytest
+from django.core.management import call_command
 from django.utils import timezone
 
 from catalog.models import Category, ModifierGroup, ModifierOption, Product
@@ -55,9 +56,19 @@ def test_snapshot_only_contains_this_outlet(client, tctx, outlet, device, auth):
     assert snap["outlet"]["code"] == "GRB01" and snap["device"]["number"] == device.number
 
 
-def test_unchanged_version_returns_no_snapshot(client, tctx, device, auth):
+def test_unchanged_version_returns_no_snapshot(client, tctx, device, auth, settings):
+    settings.MIN_APP_VERSION = "2.0.0"  # harus sampai ke HP walau data master tidak berubah
     v = Tenant.objects.get(pk=tctx.pk).master_version
     body = client.get(f"/api/v1/sync/master?version={v}", **auth).json()
-    assert body == {"changed": False, "version": v, "server_time": body["server_time"]}
+    assert body == {"changed": False, "version": v, "server_time": body["server_time"], "min_app_version": "2.0.0"}
     device.refresh_from_db()
     assert device.last_sync_at is not None
+
+
+def test_restored_server_asks_phones_to_resend(client, tctx, device, auth):
+    before = client.get("/api/v1/sync/master?version=0", **auth).json()
+    assert before["snapshot"]["resend_requested_at"] is None
+    call_command("request_resend")
+    tctx.save()  # simpan profil usaha biasa tidak menghapus permintaan
+    after = client.get(f"/api/v1/sync/master?version={before['version']}", **auth).json()
+    assert after["snapshot"]["resend_requested_at"] and after["version"] > before["version"] + 1000

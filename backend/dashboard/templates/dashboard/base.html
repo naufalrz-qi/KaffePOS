@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}KaffePOS{% endblock %}</title>
+  <title>{% block title %}Arunika Kaffe{% endblock %}</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.blue.min.css">
+  <style>nav, nav > ul { flex-wrap: wrap }</style>  {# menu tidak keluar layar di HP #}
 </head>
 <body>
 <main class="container">
   {% if user.is_authenticated %}
   <nav>
-    <ul><li><strong>KaffePOS</strong></li></ul>
+    <ul><li><strong>Arunika Kaffe</strong></li></ul>
     <ul>
       <li><a href="{% url 'home' %}">Beranda</a></li>
+      <li><a href="{% url 'transaksi' %}">Transaksi</a></li>
       <li><a href="{% url 'laporan' %}">Laporan</a></li>
       {% if user.role == "OWNER" %}
       <li><details class="dropdown"><summary>Kelola</summary><ul dir="rtl">
@@ -22,6 +24,8 @@
         <li><a href="{% url 'produk_list' %}">Produk</a></li>
         <li><a href="{% url 'modifier_list' %}">Modifier</a></li>
         <li><a href="{% url 'opsi_list' %}">Opsi</a></li>
+        <li><a href="{% url 'member_list' %}">Member</a></li>
+        <li><a href="{% url 'stamp' %}">Stamp</a></li>
         <li><a href="{% url 'staf_list' %}">Staf</a></li>
         <li><a href="{% url 'device_list' %}">Device</a></li>
         <li><a href="{% url 'audit' %}">Audit log</a></li>
@@ -31,6 +35,7 @@
     </ul>
   </nav>
   {% endif %}
+  {% for message in messages %}<p role="status"><mark>{{ message }}</mark></p>{% endfor %}
   {% block content %}{% endblock %}
 </main>
 </body>

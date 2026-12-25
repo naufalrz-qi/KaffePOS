@@ -1,0 +1,9 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<h2>QR kartu {{ member.username }}</h2>
+<p>Minta pelanggan scan QR ini pakai HP-nya, atau kirim link di bawah langsung ke pelanggan. Berlaku {{ days }} hari dan hanya bisa dipakai sekali.</p>
+<p>{{ qr }}</p>
+<p><input readonly value="{{ url }}" aria-label="Link kartu" onclick="this.select()"></p>
+<p><small>QR ini tidak bisa ditampilkan lagi setelah halaman ditutup. Kalau perlu, buat yang baru.</small></p>
+<p><a href="{% url 'member_detail' member.pk %}">Kembali ke member</a></p>
+{% endblock %}

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../data/snapshot.dart';
 import 'theme.dart';
 
 /// Angka uang dari kolom input (kosong = 0).
@@ -62,20 +65,33 @@ class StackedButton extends StatelessWidget {
   }
 }
 
-/// Struk atau rekap dengan huruf monospace di atas "kertas" putih.
+/// Struk atau rekap dengan huruf monospace di atas "kertas" putih. [brand] menambah warna & logo usaha (PRD A-01).
 class ReceiptPaper extends StatelessWidget {
-  const ReceiptPaper(this.lines, {super.key});
+  const ReceiptPaper(this.lines, {super.key, this.brand});
 
   final List<String> lines;
+  final Snapshot? brand;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Center(
           child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(lines.join('\n'), style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+            clipBehavior: Clip.antiAlias,
+            child: IntrinsicWidth(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (brand != null) Container(height: 8, color: Color(brand!.businessColor)),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(children: [
+                    if (brand?.businessLogo != null) ...[
+                      Image.memory(brand!.businessLogo!, height: 72, semanticLabel: 'Logo ${brand!.businessName}'),
+                      const SizedBox(height: 8),
+                    ],
+                    Text(lines.join('\n'), style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+                  ]),
+                ),
+              ]),
             ),
           ),
         ),
@@ -104,6 +120,22 @@ class MoneyField extends StatelessWidget {
         decoration: InputDecoration(labelText: label, prefixText: 'Rp '),
         onChanged: onChanged,
       );
+}
+
+/// Tunggu server sambil menutup layar, supaya tombol tidak ditekan dua kali.
+Future<T> withProgress<T>(BuildContext context, Future<T> work) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final dialog = DialogRoute<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
+  );
+  unawaited(navigator.push(dialog));
+  try {
+    return await work;
+  } finally {
+    navigator.removeRoute(dialog);
+  }
 }
 
 /// Dialog ya/tidak.
@@ -211,5 +243,5 @@ class _PinDialogState extends State<_PinDialog> {
 const _mono = '```'; // tiga backtick: WhatsApp menampilkan teks di antaranya dengan huruf monospace
 
 /// Bagikan teks struk lewat menu share HP, mis. ke WhatsApp (PRD K-13).
-Future<void> shareLines(List<String> lines) =>
-    SharePlus.instance.share(ShareParams(text: '$_mono\n${lines.join('\n')}\n$_mono'));
+Future<void> shareLines(List<String> lines, {String? url}) =>
+    SharePlus.instance.share(ShareParams(text: '$_mono\n${lines.join('\n')}\n$_mono${url == null ? '' : '\n$url'}'));

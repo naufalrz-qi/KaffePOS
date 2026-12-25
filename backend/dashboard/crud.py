@@ -1,5 +1,7 @@
 """Halaman daftar/tambah/ubah generik untuk data master. Semua query lewat manager ber-tenant,
 jadi objek usaha lain otomatis 404 dan tidak muncul di pilihan form."""
+from django.db.models import BinaryField
+from django.forms import ModelForm, modelform_factory
 from django.urls import path, reverse_lazy
 from django.views.generic import CreateView, ListView, UpdateView
 
@@ -18,14 +20,17 @@ def display(obj, field):
 
 
 def crud(model_cls, form_fields, columns, prefix, title, manager="objects", form_cls=None):
+    """form_fields: field dari model. form_cls: form jadi, atau dasar untuk field tambahan jika form_fields diisi."""
     def scoped():
         return getattr(model_cls, manager).all()
+
+    blobs = [f.name for f in model_cls._meta.fields if isinstance(f, BinaryField)]
 
     class List(OwnerRequired, ListView):
         template_name = "dashboard/list.html"
 
         def get_queryset(self):
-            return scoped()
+            return scoped().defer(*blobs)
 
         def get_context_data(self, **kwargs):
             ctx = super().get_context_data(**kwargs)
@@ -38,11 +43,13 @@ def crud(model_cls, form_fields, columns, prefix, title, manager="objects", form
 
     class Edit(OwnerRequired):
         model = model_cls
-        fields = None if form_cls else form_fields
-        form_class = form_cls
         template_name = "dashboard/form.html"
         success_url = reverse_lazy(f"{prefix}_list")
         extra_context = {"title": title}
+
+        def get_form_class(self):
+            # Dirakit per request, karena pilihan field relasi (FK/M2M) mengikuti tenant yang aktif
+            return modelform_factory(model_cls, form_cls or ModelForm, form_fields) if form_fields else form_cls
 
         def get_queryset(self):
             return scoped()

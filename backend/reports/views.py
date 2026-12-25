@@ -1,18 +1,23 @@
 from datetime import datetime, time, timedelta
 
+from django import forms
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
+from django.shortcuts import redirect
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views import View
-from django.views.generic import ListView, TemplateView
+from django.views.generic import DetailView, ListView, TemplateView
 
 from core.models import AuditLog, User
 from dashboard.views import OwnerRequired
+from sales.models import Sale
+from sales.shifts import void_sale
 
 from . import queries as q
 from .excel import build_workbook
-from .filters import ReportFilter, allowed_outlets, default_dates, presets
+from .filters import ReportFilter, TransactionFilter, allowed_outlets, default_dates, presets
 
 TABS = [("laporan", "Penjualan"), ("laporan_produk", "Produk"), ("laporan_shift", "Shift"),
         ("laporan_void", "Void & diskon")]
@@ -23,11 +28,12 @@ class ReportAccess(LoginRequiredMixin, UserPassesTestMixin):
         return self.request.user.role in (User.Role.OWNER, User.Role.MANAGER)
 
 
-def _filter(request):
+def _filter(request, form_cls=ReportFilter):
     data = request.GET.copy()
+    data.pop("page", None)
     for k, v in default_dates().items():
         data.setdefault(k, v)
-    return data, ReportFilter(data, user=request.user)
+    return data, form_cls(data, user=request.user)
 
 
 class Beranda(ReportAccess, TemplateView):
@@ -79,6 +85,54 @@ class Excel(ReportAccess, View):
         response = HttpResponse(body, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         response["Content-Disposition"] = f'attachment; filename="laporan-{c["dari"]}_{c["sampai"]}.xlsx"'
         return response
+
+
+class Transaksi(ReportAccess, ListView):
+    """Daftar transaksi (PRD W-07)."""
+    template_name = "reports/transaksi.html"
+    paginate_by = 50
+
+    def get_queryset(self):
+        self.query, self.form = _filter(self.request, TransactionFilter)
+        if not self.form.is_valid():
+            return Sale.objects.none()
+        c = self.form.cleaned_data
+        return q.transactions(self.form.outlet_ids, c["dari"], c["sampai"], c["staf"], c["struk"], c["tinjau"])
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(form=self.form, query=self.query.urlencode(),
+                                        presets=presets(timezone.localdate()), **kwargs)
+
+
+class VoidForm(forms.Form):
+    alasan = forms.CharField(label="Alasan void", max_length=120)
+
+
+class TransaksiDetail(ReportAccess, DetailView):
+    template_name = "reports/transaksi_detail.html"
+
+    def get_queryset(self):
+        return (Sale.objects.filter(outlet__in=allowed_outlets(self.request.user))
+                .select_related("outlet", "device", "shift", "staff", "member", "discount_approved_by", "voided_by",
+                                "void_approved_by").defer("outlet__qris_image"))
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(**{
+            "sale": self.object, "items": self.object.items.prefetch_related("modifiers").order_by("pk"),
+            "payments": self.object.payments.order_by("pk"), "form": VoidForm(),
+            "is_owner": self.request.user.role == User.Role.OWNER} | kwargs)
+
+    def post(self, request, pk):
+        """Void oleh owner. Penjualan yang sudah di-void, atau shift-nya masih berjalan, dibiarkan apa adanya."""
+        if request.user.role != User.Role.OWNER:
+            raise PermissionDenied
+        sale = self.object = self.get_object()
+        if sale.voidable:
+            form = VoidForm(request.POST)
+            if not form.is_valid():
+                return self.render_to_response(self.get_context_data(form=form))
+            void_sale(sale, by=request.user, at=timezone.now(), reason=form.cleaned_data["alasan"])
+        return redirect("transaksi_detail", pk=pk)
 
 
 def _start_of(day):

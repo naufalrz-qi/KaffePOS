@@ -1,13 +1,21 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kasir/app/app_state.dart';
+import 'package:kasir/core/format.dart';
+import 'package:kasir/data/sales_store.dart';
 import 'package:kasir/data/snapshot.dart';
 import 'package:kasir/sync/api.dart';
+import 'package:kasir/ui/cart_page.dart';
 import 'package:kasir/ui/payment_page.dart';
 import 'package:kasir/ui/pos_page.dart';
 import 'package:kasir/ui/shift_pages.dart';
 import 'package:kasir/ui/start_pages.dart';
 import 'package:kasir/ui/theme.dart';
+import 'package:kasir/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'fixtures.dart';
 
@@ -20,6 +28,15 @@ Future<AppState> _state(WidgetTester tester) async {
 }
 
 Widget _app(Widget home) => MaterialApp(theme: kasirTheme(), home: home);
+
+/// Tunggu operasi SQLite sungguhan (di luar waktu palsu widget test) sampai [finder] muncul.
+Future<void> _waitFor(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  expect(finder, findsOneWidget);
+}
 
 void main() {
   testWidgets('layar buka shift & bayar tidak membuka keyboard sendiri (tombol utama tidak tertutup)', (tester) async {
@@ -46,6 +63,27 @@ void main() {
     expect(find.widgetWithText(Badge, '2'), findsOneWidget);
   });
 
+  testWidgets('diskon persen dari dialog ikut turun saat qty dikurangi', (tester) async {
+    final state = await _state(tester);
+    state.staff = state.snapshot!.staff[1]; // manager: tidak perlu PIN persetujuan
+    state.cart.add(state.snapshot!.products[1], const [], qty: 2); // 30.000
+    await tester.pumpWidget(_app(CartPage(state)));
+
+    await tester.tap(find.text('Diskon transaksi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Persen'));
+    await tester.enterText(find.byType(TextField).first, '50');
+    await tester.enterText(find.byType(TextField).last, 'promo');
+    await tester.pump();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bayar ${rp(15000)}'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.remove));
+    await tester.pump();
+    expect(find.text('Bayar ${rp(7500)}'), findsOneWidget); // dulu jadi gratis
+  });
+
   testWidgets('metode bayar dipilih lewat kotak berikon', (tester) async {
     final state = await _state(tester);
     state.cart.add(state.snapshot!.products[1], const []);
@@ -56,6 +94,103 @@ void main() {
     await tester.pump();
     expect(find.text('Uang diterima'), findsNothing);
     expect(find.text('Sudah dibayar'), findsOneWidget);
+  });
+
+  testWidgets('tutup shift: kas seharusnya & selisih baru tampil setelah hitungan dikonfirmasi', (tester) async {
+    final state = await _state(tester);
+    await tester.runAsync(() async {
+      await state.store.saveSnapshot(1, snapshotJson());
+      await state.openShift(100000);
+    });
+    state.staff = state.snapshot!.staff[1]; // ditutup staf lain
+    await tester.pumpWidget(_app(CloseShiftPage(state)));
+    await tester.enterText(find.byType(TextField), '95000');
+    await tester.pump();
+    await tester.tap(find.text('Tutup shift').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(rp(95000)), findsOneWidget); // dialog: hanya angka yang dihitung kasir
+    expect(find.textContaining(rp(100000)), findsNothing);
+    expect(find.textContaining(rp(-5000)), findsNothing);
+
+    await tester.tap(find.text('Ya'));
+    await _waitFor(tester, find.text('Shift ditutup'));
+    final recap = tester.widget<ReceiptPaper>(find.byType(ReceiptPaper)).lines.join('\n');
+    expect(recap, allOf(contains(RegExp(r'Kas seharusnya +100\.000')), contains(RegExp(r'Selisih +-5\.000'))));
+    expect(recap, allOf(contains(RegExp(r'Kasir +Andi')), contains(RegExp(r'Ditutup oleh +Bu Sari'))));
+  });
+
+  testWidgets('shift > 24 jam: menu diganti ajakan tutup shift, kecuali keranjang masih terisi', (tester) async {
+    final state = await _state(tester);
+    Shift openedAgo(Duration d) => Shift(
+        {'id': 's1', 'staff_id': 'u-kasir', 'opened_at': isoUtc(DateTime.now().subtract(d)), 'opening_cash': 0});
+    state.shift = openedAgo(const Duration(hours: 23));
+    await tester.pumpWidget(_app(PosPage(state)));
+    expect(find.text('Americano'), findsOneWidget);
+
+    // Batasnya terlewati saat menu sedang tampil: ketukan pertama tidak masuk keranjang.
+    state.shift = openedAgo(const Duration(hours: 25));
+    await tester.tap(find.text('Americano'));
+    await tester.pump();
+    expect(state.cart.isEmpty, isTrue);
+    expect(find.text('Americano'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Tutup shift'), findsOneWidget);
+
+    state.cart.add(state.snapshot!.products[1], const []);
+    await tester.pump();
+    expect(find.text('Americano'), findsOneWidget);
+  });
+
+  testWidgets('tile menu memakai foto kalau sudah terunduh', (tester) async {
+    final state = await _state(tester);
+    final json = snapshotJson();
+    for (final p in json['products'] as List) {
+      p['photo'] = 'hash-${p['id']}';
+    }
+    state.snapshot = Snapshot(2, json);
+    state.photos['hash-p-americano'] = base64.decode(logoPng);
+    await tester.pumpWidget(_app(PosPage(state)));
+    expect(find.byType(Image), findsOneWidget); // es kopi belum terunduh: tetap teks
+    expect(find.text('Es Kopi Susu'), findsOneWidget);
+    expect(find.text(rp(15000)), findsOneWidget);
+  });
+
+  testWidgets('scan QR aktivasi: QR lain diabaikan, kode yang benar langsung dipakai', (tester) async {
+    expect(activationCodeFrom(' k7f3x9qa '), 'K7F3X9QA');
+    for (final wrong in [null, '', 'K7F3X9Q', 'K7F3X9QAB', 'K7F3X9QO', 'https://x.id']) {
+      expect(activationCodeFrom(wrong), isNull);
+    }
+
+    // Kamera tidak ada di test; izin yang ditolak harus dijelaskan.
+    const scanner = 'dev.steenbakker.mobile_scanner/scanner';
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('$scanner/method'), (call) async => switch (call.method) { 'state' => 0, 'request' => false, _ => null });
+    final state = await _state(tester);
+    await tester.pumpWidget(_app(ActivationPage(state)));
+    await tester.tap(find.text('Scan QR'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Kamera belum diizinkan'), findsOneWidget);
+
+    void detect(String qr) =>
+        tester.widget<MobileScanner>(find.byType(MobileScanner)).onDetect!(BarcodeCapture(barcodes: [Barcode(rawValue: qr)]));
+    detect('https://x.id');
+    await tester.pump();
+    expect(find.textContaining('bukan QR aktivasi'), findsOneWidget);
+    final onDetect = tester.widget<MobileScanner>(find.byType(MobileScanner)).onDetect!;
+    for (var i = 0; i < 2; i++) {
+      onDetect(const BarcodeCapture(barcodes: [Barcode(rawValue: 'K7F3X9QA')])); // kamera melapor dua kali
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivationPage), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'K7F3X9QA'), findsOneWidget);
+  });
+
+  testWidgets('struk di layar memakai logo usaha', (tester) async {
+    final json = snapshotJson();
+    (json['business'] as Map)['logo'] = logoPng;
+    await tester.pumpWidget(_app(Scaffold(body: ReceiptPaper(const ['struk'], brand: Snapshot(1, json)))));
+    expect(find.bySemanticsLabel('Logo Kopi Uji'), findsOneWidget);
+    await tester.pumpWidget(_app(const Scaffold(body: ReceiptPaper(['rekap shift']))));
+    expect(find.byType(Image), findsNothing);
   });
 
   testWidgets('baris tiga tombol berikon tetap muat di layar 360 dp', (tester) async {

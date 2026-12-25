@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -51,10 +52,27 @@ class Store {
 
   Future<int> snapshotVersion() async => Sqflite.firstIntValue(await db.rawQuery('SELECT version FROM master_snapshot')) ?? 0;
 
-  /// Ganti snapshot master secara utuh (desain §6.2).
-  Future<void> saveSnapshot(int version, Map<String, dynamic> snapshot) => db.insert(
-      'master_snapshot', {'id': 1, 'version': version, 'json': jsonEncode(snapshot)},
-      conflictAlgorithm: ConflictAlgorithm.replace);
+  /// Ganti snapshot master secara utuh (desain §6.2). `resend_requested_at` yang baru berarti server dipulihkan dari
+  /// backup: semua event yang masih disimpan (7 hari) antre lagi. Bukan hanya yang dibuat sesudah backup, karena HP
+  /// yang sempat offline bisa mengirim event lama sesudah backup. Yang ternyata masih ada di server dilewati di sana.
+  Future<void> saveSnapshot(int version, Map<String, dynamic> snapshot) => db.transaction((tx) async {
+        await tx.insert('master_snapshot', {'id': 1, 'version': version, 'json': jsonEncode(snapshot)},
+            conflictAlgorithm: ConflictAlgorithm.replace);
+        final resend = snapshot['resend_requested_at'];
+        final done = await tx.query('meta', where: "key = 'resend_applied' AND value = ?", whereArgs: ['$resend']);
+        if (resend == null || done.isNotEmpty) return;
+        await tx.update('outbox', {'status': 'PENDING'}, where: "status = 'SENT'");
+        await tx.insert('meta', {'key': 'resend_applied', 'value': resend}, conflictAlgorithm: ConflictAlgorithm.replace);
+      });
+
+  /// Foto menu: hash → JPEG (PRD M-03).
+  Future<Map<String, Uint8List>> photos() async =>
+      {for (final r in await db.query('photos')) r['hash'] as String: r['bytes'] as Uint8List};
+
+  Future<void> savePhoto(String hash, Uint8List bytes) =>
+      db.insert('photos', {'hash': hash, 'bytes': bytes}, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<void> deletePhoto(String hash) => db.delete('photos', where: 'hash = ?', whereArgs: [hash]);
 
   /// Masukkan event ke outbox. Selalu dipanggil di dalam transaksi yang sama dengan perubahan datanya.
   Future<void> addEvent(DatabaseExecutor tx, String type, Map<String, Object?> data, DateTime now) => tx.insert(
@@ -72,7 +90,8 @@ class Store {
   Future<List<OutboxRow>> rejected() async =>
       [for (final r in await db.query('outbox', where: "status = 'REJECTED'", orderBy: 'seq DESC')) OutboxRow(r)];
 
-  /// Terapkan hasil POST /sync/push (desain §5): ok/duplicate → SENT, rejected → REJECTED, retry → tetap antre.
+  /// Terapkan hasil POST /sync/push (desain §5): ok/duplicate → SENT, rejected → REJECTED, retry → tetap antre,
+  /// kecuali void yang penjualannya sudah ditolak.
   Future<void> applyResults(List<dynamic> results) => db.transaction((tx) async {
         for (final r in results.cast<Map<String, dynamic>>()) {
           switch (r['status']) {
@@ -86,11 +105,28 @@ class Store {
                   'UPDATE outbox SET attempts = attempts + 1, last_error = ? WHERE event_id = ?', [r['reason'], r['id']]);
           }
         }
+        await _rejectOrphanVoids(tx);
       });
+
+  /// Penjualan yang ditolak tidak pernah ada di server, jadi void-nya dibalas retry terus. Tanpa ini HP selamanya
+  /// punya data pending dan tidak bisa di-reset.
+  Future<void> _rejectOrphanVoids(Transaction tx) async {
+    Future<Map<int, Object?>> saleIds(String type, String status) async => {
+          for (final r in await tx.query('outbox',
+              columns: ['seq', 'payload'], where: 'status = ? AND type = ?', whereArgs: [status, type]))
+            r['seq'] as int: (jsonDecode(r['payload'] as String) as Map)['sale_id'],
+        };
+    final rejected = (await saleIds('sale.completed', 'REJECTED')).values.toSet();
+    if (rejected.isEmpty) return;
+    for (final MapEntry(key: seq, value: saleId) in (await saleIds('sale.voided', 'PENDING')).entries) {
+      if (!rejected.contains(saleId)) continue;
+      await tx.update('outbox', {'status': 'REJECTED', 'last_error': 'sale_rejected'}, where: 'seq = ?', whereArgs: [seq]);
+    }
+  }
 
   /// Hapus semua data lokal (reset device, PRD K-28).
   Future<void> wipe() => db.transaction((tx) async {
-        for (final table in ['meta', 'master_snapshot', 'shifts', 'cash_movements', 'sales', 'outbox', 'receipt_seq']) {
+        for (final table in ['meta', 'master_snapshot', 'shifts', 'cash_movements', 'sales', 'outbox', 'receipt_seq', 'photos']) {
           await tx.delete(table);
         }
       });

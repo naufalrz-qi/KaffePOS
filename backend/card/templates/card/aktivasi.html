@@ -1,0 +1,14 @@
+{% extends "card/base.html" %}
+{% block content %}
+<h1>Kartu stamp {{ member.username }}</h1>
+<div class="box">
+  <p>{{ summary }}</p>
+  <details><summary>Baca syarat &amp; kebijakan privasi lengkap</summary>{% include "card/_privasi.html" %}</details>
+</div>
+<form method="post">{% csrf_token %}
+  <label><input type="checkbox" name="setuju" value="1" required>
+    <span>Saya sudah membaca dan setuju. Kalau umur saya di bawah 18 tahun, orang tua atau wali saya sudah mengizinkan.</span></label>
+  <button>Buka kartu saya</button>
+</form>
+{% if not member.self_consent_at %}<form method="post" onsubmit="return confirm('Hapus username, no HP, dan stamp kamu? Tidak bisa dibatalkan.')">{% csrf_token %}<button name="tolak" value="1" class="plain">Tidak setuju, hapus data saya</button></form>{% endif %}
+{% endblock %}

@@ -71,5 +71,6 @@ class PrinterSettings extends ChangeNotifier {
     }
   }
 
-  Future<String?> printLines(List<String> lines) => printBytes(escposText(lines));
+  Future<String?> printLines(List<String> lines, {Uint8List? logo, String? qr}) async =>
+      printBytes([if (logo != null) ...await escposLogo(logo), ...escposText(lines, qr: qr)]);
 }

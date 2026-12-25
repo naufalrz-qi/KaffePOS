@@ -6,10 +6,11 @@ import '../data/snapshot.dart';
 
 /// Pilih opsi modifier sesuai aturan grup, qty, dan catatan (PRD K-07). Pop dengan [CartLine].
 class ModifierSheet extends StatefulWidget {
-  const ModifierSheet({super.key, required this.product, required this.groups});
+  const ModifierSheet({super.key, required this.product, required this.groups, this.isReward = false});
 
   final Product product;
   final List<ModGroup> groups;
+  final bool isReward; // selalu 1 item
 
   @override
   State<ModifierSheet> createState() => _ModifierSheetState();
@@ -65,9 +66,11 @@ class _ModifierSheetState extends State<ModifierSheet> {
         ],
         TextField(controller: _note, maxLength: 120, decoration: const InputDecoration(labelText: 'Catatan (opsional)')),
         Row(children: [
-          IconButton.filledTonal(onPressed: _qty > 1 ? () => setState(() => _qty--) : null, icon: const Icon(Icons.remove)),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('$_qty', style: const TextStyle(fontSize: 24))),
-          IconButton.filledTonal(onPressed: () => setState(() => _qty++), icon: const Icon(Icons.add)),
+          if (!widget.isReward) ...[
+            IconButton.filledTonal(onPressed: _qty > 1 ? () => setState(() => _qty--) : null, icon: const Icon(Icons.remove)),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('$_qty', style: const TextStyle(fontSize: 24))),
+            IconButton.filledTonal(onPressed: () => setState(() => _qty++), icon: const Icon(Icons.add)),
+          ],
           const Spacer(),
           FilledButton(
             onPressed: missing.isEmpty ? _done : null,

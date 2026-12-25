@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/app_state.dart';
 import '../core/format.dart';
 import '../print/receipt.dart';
+import 'member_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -29,7 +30,7 @@ class _SuccessPageState extends State<SuccessPage> {
   }
 
   Future<void> _print() async {
-    final error = await widget.state.printer.printLines(_lines);
+    final error = await widget.state.printer.printLines(_lines, logo: widget.state.snapshot!.businessLogo, qr: receiptCardUrl(widget.sale));
     if (error != null && mounted) snack(context, error);
   }
 
@@ -37,6 +38,8 @@ class _SuccessPageState extends State<SuccessPage> {
   Widget build(BuildContext context) {
     final sale = widget.sale;
     final pay = (sale['payments'] as List).first as Map<String, dynamic>;
+    final member = sale['local'] as Map?;
+    final cardUrl = receiptCardUrl(sale);
     final text = Theme.of(context).textTheme;
     const strong = TextStyle(color: Sky.c900, fontWeight: FontWeight.bold);
     // Halaman tanpa AppBar: tanpa ini ikon status bar tetap putih (warisan header biru) dan hilang di latar terang.
@@ -75,14 +78,28 @@ class _SuccessPageState extends State<SuccessPage> {
                   child: Text('Kembalian ${rp(pay['change'] as int)}', style: text.headlineSmall?.copyWith(color: Sky.c800)),
                 ),
               ],
+              if (member != null) ...[
+                const SizedBox(height: 12),
+                Text((member['stamps'] as int) > 0 ? '${member['member']} · +${member['stamps']} stamp' : '${member['member']}',
+                    style: text.titleMedium?.copyWith(color: Sky.c800)),
+              ],
               const Spacer(),
+              if (cardUrl != null) ...[
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => CardQrPage(widget.state, cardUrl, '${member!['member']}'))),
+                  icon: const Icon(Icons.qr_code_2),
+                  label: const Text('QR kartu member'),
+                ),
+                const SizedBox(height: 12),
+              ],
               Row(children: [
                 Expanded(
                     child: OutlinedButton.icon(onPressed: _print, icon: const Icon(Icons.print_outlined), label: const Text('Cetak'))),
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
-                      onPressed: () => shareLines(_lines), icon: const Icon(Icons.share), label: const Text('Bagikan')),
+                      onPressed: () => shareLines(_lines, url: receiptCardUrl(widget.sale)), icon: const Icon(Icons.share), label: const Text('Bagikan')),
                 ),
               ]),
               const SizedBox(height: 12),

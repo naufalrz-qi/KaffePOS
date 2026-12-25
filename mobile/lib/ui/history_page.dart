@@ -22,14 +22,16 @@ class HistoryPage extends StatelessWidget {
           builder: (context, _) => FutureBuilder<List<SaleRow>>(
             future: state.history(),
             builder: (context, result) {
-              if (result.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-              final rows = result.data ?? const <SaleRow>[];
+              final rows = result.data; // saat dimuat ulang tetap berisi data lama, jadi daftarnya tidak berkedip
+              if (rows == null) return const Center(child: CircularProgressIndicator());
               if (rows.isEmpty) return const EmptyState(Icons.receipt_long, 'Belum ada transaksi');
               final tz = state.snapshot!.outlet.timezone;
               final error = Theme.of(context).colorScheme.error;
-              return ListView(children: [
-                for (final s in rows)
-                  ListTile(
+              return ListView.builder(
+                itemCount: rows.length,
+                itemBuilder: (context, i) {
+                  final s = rows[i];
+                  return ListTile(
                     leading: CircleAvatar(
                       backgroundColor: Sky.c100,
                       foregroundColor: Sky.c700,
@@ -40,8 +42,9 @@ class HistoryPage extends StatelessWidget {
                     trailing: Text(s.voided ? 'VOID' : ribuan(s.total),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: s.voided ? error : null)),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SaleDetailPage(state, s))),
-                  ),
-              ]);
+                  );
+                },
+              );
             },
           ),
         ),
@@ -57,19 +60,21 @@ class SaleDetailPage extends StatelessWidget {
 
   List<String> get lines => receiptLines(sale.payload, state.snapshot!, width: state.printer.width, voided: sale.voided);
 
+  String? get _cardUrl => sale.voided ? null : receiptCardUrl(sale.payload);
+
   @override
   Widget build(BuildContext context) {
     final canVoid = !sale.voided && sale.shiftId == state.shift?.id;
     return Scaffold(
       appBar: AppBar(title: Text(sale.receiptNo)),
-      body: ReceiptPaper(lines),
+      body: ReceiptPaper(lines, brand: state.snapshot),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(children: [
             Expanded(child: StackedButton(icon: Icons.print_outlined, label: 'Cetak', onPressed: () => _print(context))),
             const SizedBox(width: 8),
-            Expanded(child: StackedButton(icon: Icons.share, label: 'Bagikan', onPressed: () => shareLines(lines))),
+            Expanded(child: StackedButton(icon: Icons.share, label: 'Bagikan', onPressed: () => shareLines(lines, url: _cardUrl))),
             if (canVoid) ...[
               const SizedBox(width: 8),
               Expanded(child: StackedButton(icon: Icons.block, label: 'Void', onPressed: () => _void(context))),
@@ -81,7 +86,7 @@ class SaleDetailPage extends StatelessWidget {
   }
 
   Future<void> _print(BuildContext context) async {
-    final error = await state.printer.printLines(lines);
+    final error = await state.printer.printLines(lines, logo: state.snapshot!.businessLogo, qr: _cardUrl);
     if (context.mounted) snack(context, error ?? 'Struk dicetak ulang');
   }
 

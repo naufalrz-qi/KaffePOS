@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
@@ -6,11 +8,13 @@ import '../core/format.dart';
 import '../data/snapshot.dart';
 import 'cart_page.dart';
 import 'history_page.dart';
+import 'member_page.dart';
 import 'modifier_sheet.dart';
 import 'printer_page.dart';
 import 'shift_pages.dart';
 import 'sync_status.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// Layar jualan (PRD K-06): kategori, pencarian, grid menu bertombol besar, dan bar keranjang.
 class PosPage extends StatefulWidget {
@@ -32,6 +36,7 @@ class _PosPageState extends State<PosPage> {
 
   /// Produk tanpa grup wajib masuk keranjang dengan 1 ketukan; tekan lama untuk memilih opsi.
   Future<void> _add(Product product, {bool chooseOptions = false}) async {
+    if (state.mustCloseShift) return setState(() {}); // batas 24 jam terlewati saat menu masih tampil
     final groups = state.snapshot!.groupsOf(product);
     if (!chooseOptions && !groups.any((g) => g.required)) {
       state.cart.add(product, const []);
@@ -47,6 +52,7 @@ class _PosPageState extends State<PosPage> {
 
   List<(IconData, String, VoidCallback)> _menuItems() => [
         (Icons.receipt_long, 'Riwayat transaksi', () => _open(HistoryPage(state))),
+        if (state.stampRule != null) (Icons.loyalty_outlined, 'Member', () => _open(MemberPage(state))),
         (Icons.swap_vert, 'Kas masuk / keluar', () => askCashMove(context, state)),
         (Icons.lock_clock, 'Tutup shift', () => _open(CloseShiftPage(state))),
         (Icons.print_outlined, 'Printer', () => _open(PrinterPage(state))),
@@ -105,6 +111,7 @@ class _PosPageState extends State<PosPage> {
           child: ListenableBuilder(
             listenable: state.cart,
             builder: (context, _) {
+              if (state.mustCloseShift) return _closeShiftNotice();
               final inCart = <String, int>{};
               for (final l in state.cart.lines) {
                 inCart[l.product.id] = (inCart[l.product.id] ?? 0) + l.qty;
@@ -118,7 +125,10 @@ class _PosPageState extends State<PosPage> {
                 children: [
                   for (final p in products)
                     _ProductTile(p,
-                        qty: inCart[p.id] ?? 0, onTap: () => _add(p), onLongPress: () => _add(p, chooseOptions: true)),
+                        photo: state.photos[p.photo],
+                        qty: inCart[p.id] ?? 0,
+                        onTap: () => _add(p),
+                        onLongPress: () => _add(p, chooseOptions: true)),
                 ],
               );
             },
@@ -128,6 +138,15 @@ class _PosPageState extends State<PosPage> {
       ]),
     );
   }
+
+  Widget _closeShiftNotice() => Center(
+        child: SingleChildScrollView(
+          child: Column(children: [
+            const EmptyState(Icons.lock_clock, 'Shift ini sudah terbuka lebih dari 24 jam.\nTutup dulu sebelum transaksi baru.'),
+            FilledButton(onPressed: () => _open(CloseShiftPage(state)), child: const Text('Tutup shift')),
+          ]),
+        ),
+      );
 
   Widget _cartBar(BuildContext context) {
     final cart = state.cart;
@@ -146,6 +165,7 @@ class _PosPageState extends State<PosPage> {
               Icon(Icons.shopping_bag_outlined, color: on),
               const SizedBox(width: 8),
               Text('${cart.itemCount} item', style: TextStyle(fontSize: 18, color: on)),
+              if (cart.member != null) ...[const SizedBox(width: 8), Icon(Icons.loyalty, color: on, semanticLabel: 'Ada member')],
               const Spacer(),
               Text(rp(cart.totals(state.snapshot!.outlet).total),
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: on)),
@@ -160,9 +180,10 @@ class _PosPageState extends State<PosPage> {
 
 /// Tile menu. Lencana jumlah menandai produk yang sudah di keranjang, jadi kasir langsung tahu ketukannya tercatat.
 class _ProductTile extends StatelessWidget {
-  const _ProductTile(this.product, {required this.qty, required this.onTap, required this.onLongPress});
+  const _ProductTile(this.product, {this.photo, required this.qty, required this.onTap, required this.onLongPress});
 
   final Product product;
+  final Uint8List? photo;
   final int qty;
   final VoidCallback onTap, onLongPress;
 
@@ -180,20 +201,22 @@ class _ProductTile extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         child: Stack(children: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (photo != null)
+              Expanded(child: Image.memory(photo!, fit: BoxFit.cover, cacheWidth: 480, excludeFromSemantics: true)),
+            Padding(
+              padding: EdgeInsets.all(photo == null ? 8 : 4),
+              child: Column(children: [
                 Text(product.name,
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
+                if (photo == null) const SizedBox(height: 4),
                 Text(rp(product.price), style: const TextStyle(color: Sky.c700, fontWeight: FontWeight.w600)),
               ]),
             ),
-          ),
+          ]),
           if (picked)
             Positioned(
               top: 6,

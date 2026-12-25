@@ -30,14 +30,57 @@ Run pertama mengunduh `sqlite3.dll` untuk test, jadi butuh internet.
    flutter run
    ```
 
-## Build APK
-```powershell
-flutter build apk --release --dart-define=API_BASE=https://app.<domain>/api/v1
-```
+## Rilis APK
+
+### Sekali saja: kunci rilis
+Android hanya menerima update yang ditandatangani kunci yang sama. **Kunci atau password hilang = app di semua HP harus dihapus
+dan dipasang ulang** (data yang belum terkirim ikut hilang), dan pendaftaran di Android harus diulang.
+
+1. Buat kuncinya di luar folder repo (repo ini public). Password-nya ditanyakan:
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -keystore D:\Kunci\kaffepos-rilis.p12 -alias kaffepos -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Arunika Solutions"
+   ```
+2. Simpan file `.p12` di dua tempat selain PC ini (mis. Google Drive dan flashdisk), dan password-nya di password manager.
+3. Buat `android/key.properties` (tidak masuk git; pakai garis miring `/`):
+   ```
+   storeFile=D:/Kunci/kaffepos-rilis.p12
+   storePassword=<password>
+   ```
+4. Buat `rilis.json` di folder ini (tidak masuk git). `SENTRY_DSN` boleh `""` kalau belum punya akun Sentry:
+   ```json
+   {"API_BASE": "https://kaffe.dearunika.my.id/api/v1", "SENTRY_DSN": "https://…@….ingest.sentry.io/…"}
+   ```
+
+### Setiap rilis
+1. Naikkan `version` di `pubspec.yaml`, termasuk angka setelah `+`, dan samakan `appVersion` di `lib/config.dart`.
+2. Build:
+   ```powershell
+   flutter build apk --release --target-platform android-arm,android-arm64 --dart-define-from-file=rilis.json
+   ```
+3. Pasang `build/app/outputs/flutter-apk/app-release.apk` di satu HP dulu **di atas versi lama** (jangan dihapus dulu), jual 1 transaksi,
+   dan pastikan masuk dashboard. Baru bagikan ke HP lain.
+4. Simpan APK itu bersama `build/app/outputs/mapping/release/mapping.txt` (untuk membaca laporan crash dari bagian Kotlin).
 
 Catatan:
 - Build rilis hanya mengizinkan HTTPS.
-- Keystore rilis dan URL produksi disiapkan di M5. Sampai saat itu, APK rilis ditandatangani kunci debug, sehingga update APK harus dibangun di PC yang sama.
+- App lama di HP uji (nama paket `id.kaffepos.kasir`) tidak tertimpa, tapi jadi app terpisah dengan data sendiri. Tutup shift dan sync
+  dulu, hapus app lama, pasang yang baru, lalu aktivasi dengan device baru dari dashboard (yang lama dicabut).
+- App dari `flutter run` memakai kunci debug. Sync dulu dan hapus app-nya sebelum memasang APK rilis pertama.
+
+### Sekali saja: daftar ke Android
+Google mewajibkan app Android terdaftar atas nama developer yang terverifikasi. Di Indonesia, sejak 30 September 2026 aturan ini
+baru berlaku untuk app dari toko tertentu, jadi APK yang dipasang langsung belum kena. Mulai 2027 berlaku untuk semua app.
+
+1. Daftar di <https://android.google.com/developerconsole>, pilih *full distribution* (US$25, verifikasi identitas).
+   Nama developernya Arunika Solutions (PRD Q9). Kalau itu sudah badan usaha resmi: daftar sebagai organisasi, butuh nomor D-U-N-S
+   (gratis, bisa sampai 28 hari) dan website terverifikasi. Kalau belum: daftar perorangan dengan nama sesuai KTP.
+2. Daftarkan app **Arunika Kaffe** dengan nama paket `arunika.kaffe` (tidak bisa diganti setelah app dipakai) dan sidik jari SHA-256 dari kunci rilis:
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore D:\Kunci\kaffepos-rilis.p12 -alias kaffepos
+   ```
+
+Sumber: [panduan](https://developer.android.com/developer-verification/guides),
+[tanya jawab](https://developer.android.com/developer-verification/guides/faq).
 
 ## Printer
 Daftar printer yang sudah diuji ada di `docs/printer.md`.

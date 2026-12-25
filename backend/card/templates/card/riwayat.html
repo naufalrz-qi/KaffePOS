@@ -1,0 +1,9 @@
+{% extends "card/base.html" %}
+{% block content %}
+<h1>Riwayat stamp</h1>
+<div class="box"><ul class="rows" style="margin:0">
+{% for e in entries %}<li><span>{{ e.get_kind_display }}<br><small>{{ e.business_date|date:"j M Y" }}{% if e.outlet %} · {{ e.outlet.name }}{% endif %}</small></span><b>{% if e.qty > 0 %}+{% endif %}{{ e.qty }}</b></li>
+{% empty %}<li>Belum ada stamp.</li>{% endfor %}
+</ul></div>
+<nav><a href="{% url 'card' key %}">Kembali ke kartu</a></nav>
+{% endblock %}

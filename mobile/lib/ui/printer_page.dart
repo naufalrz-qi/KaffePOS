@@ -6,7 +6,7 @@ import '../print/escpos.dart';
 import '../print/printer.dart';
 import 'widgets.dart';
 
-/// Pilih printer yang sudah di-pair, lebar kertas, cetak otomatis, dan cetak tes (spike §13).
+/// Pilih printer yang sudah di-pair, lebar kertas, cetak otomatis, dan lembar uji (docs/printer.md).
 class PrinterPage extends StatefulWidget {
   const PrinterPage(this.state, {super.key});
 
@@ -39,14 +39,9 @@ class _PrinterPageState extends State<PrinterPage> {
   }
 
   Future<void> _testPrint() async {
-    final lines = [
-      'KaffePOS - cetak tes',
-      '-' * printer.width,
-      'Lebar ${printer.width} kolom',
-      '1234567890' * (printer.width ~/ 10),
-      'QR di atas harus bisa di-scan HP.',
-    ];
-    final error = await printer.printBytes([...escposQr('KP1:K7F3X9QA'), ...escposText(lines)]);
+    final logo = widget.state.snapshot?.businessLogo;
+    final error = await printer.printBytes(
+        escposTestPage(printer.width, logo: logo == null ? const [] : await escposLogo(logo)));
     if (mounted) snack(context, error ?? 'Terkirim ke printer');
   }
 

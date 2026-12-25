@@ -31,6 +31,26 @@ def test_new_manager_requires_password(owner_client):
     assert r.status_code == 200 and "butuh password" in r.content.decode()
 
 
+def test_username_and_email_never_point_to_two_accounts(owner_client, owner):
+    owner.email = "pemilik@kopi.id"
+    owner.save()
+    base = {"display_name": "Andi", "role": "CASHIER", "is_active": "on", "pin": "123456"}
+    for clash in ({"username": "andi", "email": "Pemilik@kopi.id"}, {"username": "pemilik@kopi.id"},
+                  {"username": "andi", "email": "owner"}):
+        assert owner_client.post("/staf/baru/", base | clash).status_code == 200, clash
+    assert owner_client.post("/staf/baru/", base | {"username": "andi", "email": "Andi@Kopi.id"}).status_code == 302
+    andi = User.objects.get(username="andi")
+    assert andi.email == "andi@kopi.id"
+    again = base | {"username": "andi", "email": "andi@kopi.id", "pin": ""}
+    assert owner_client.post(f"/staf/{andi.pk}/", again).status_code == 302  # datanya sendiri bukan bentrok
+
+
+def test_void_pin_default_follows_outlet_type(owner_client, outlet):
+    """PRD K-14: default aktif untuk outlet tetap. Outlet yang sudah ada tidak diubah diam-diam."""
+    assert "void_needs_manager.checked" in owner_client.get("/outlet/baru/").content.decode()
+    assert "void_needs_manager.checked" not in owner_client.get(f"/outlet/{outlet.pk}/").content.decode()
+
+
 def test_staff_list_hides_other_tenants(owner_client):
     other = Tenant.objects.create(name="Usaha Lain")
     User.objects.create_user(username="orang-lain", tenant=other, display_name="Orang Lain")
@@ -41,7 +61,8 @@ def test_staff_list_hides_other_tenants(owner_client):
 def test_device_shows_activation_code_and_can_be_revoked(owner_client, outlet):
     r = owner_client.post("/device/baru/", {"name": "HP Gerobak 1", "outlet": outlet.pk})
     device = Device.objects.get(name="HP Gerobak 1")
-    assert r.status_code == 302 and device.activation_code in owner_client.get(r.url).content.decode()
+    html = owner_client.get(r.url).content.decode()
+    assert r.status_code == 302 and device.activation_code in html and "<svg" in html  # teks dan QR
     owner_client.post(f"/device/{device.pk}/", {"revoke": "1"})
     device.refresh_from_db()
     assert device.revoked_at is not None

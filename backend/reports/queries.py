@@ -33,11 +33,14 @@ def sales_today(outlets):
 
 
 def summary(sales):
-    done = _completed(sales).aggregate(omzet=Sum("total"), transaksi=Count("id"), diskon=Sum("discount_total"))
+    done = _completed(sales).aggregate(omzet=Sum("total"), transaksi=Count("id"), diskon=Sum("discount_total"),
+                                       pajak=Sum("tax_total"), member=Count("member"))
     item = SaleItem.objects.filter(sale__in=_completed(sales)).aggregate(n=Sum("qty"))["n"] or 0
     void = sales.filter(status=Sale.Status.VOIDED).aggregate(n=Count("id"), v=Sum("total"))
-    omzet, n = done["omzet"] or 0, done["transaksi"]
-    return {"omzet": omzet, "transaksi": n, "item": item, "rata_rata": (omzet * 2 + n) // (2 * n) if n else 0,
+    omzet, n, pajak = done["omzet"] or 0, done["transaksi"], done["pajak"] or 0
+    return {"omzet": omzet, "pajak": pajak, "sebelum_pajak": omzet - pajak,
+            "transaksi": n, "item": item, "rata_rata": (omzet * 2 + n) // (2 * n) if n else 0,
+            "member": done["member"], "member_persen": done["member"] * 100 // n if n else 0,  # target pilot PRD G4
             "diskon": done["diskon"] or 0, "void_jumlah": void["n"], "void_nilai": void["v"] or 0}
 
 
@@ -102,24 +105,48 @@ def shifts_between(outlet_ids, dari, sampai, staff=None):
     shifts = Shift.objects.filter(outlet_id__in=outlet_ids, business_date__range=(dari, sampai))
     if staff:
         shifts = shifts.filter(staff=staff)
+    # Penjualan yang diterima server, dibandingkan dengan angka HP saat shift ditutup (PRD K-30). HP tidak tahu
+    # void dari dashboard, jadi penjualan itu tetap dihitung.
+    seen_by_phone = Q(status=Sale.Status.COMPLETED) | Q(voided_on_dashboard=True)
+    received = {r["shift_id"]: (r["n"], r["total"]) for r in
+                Sale.objects.filter(seen_by_phone, shift__in=shifts).values("shift_id")
+                .annotate(n=Count("id"), total=Sum("total"))}
     rows = []
-    for s in shifts.select_related("outlet", "staff").order_by("-opened_at"):
+    for s in (shifts.select_related("outlet", "staff", "closed_by", "device").defer("outlet__qris_image")
+              .order_by("-opened_at")):
         selisih = s.counted_cash - s.expected_cash if s.closed_at and s.counted_cash is not None \
             and s.expected_cash is not None else None
+        hp, server = (s.reported_count, s.reported_total), received.get(s.pk, (0, 0))
         rows.append({"outlet": s.outlet.name, "staf": s.staff.display_name, "buka": s.opened_at,
+                     "penutup": s.closed_by.display_name if s.closed_by else "-",
                      "tutup": s.closed_at, "modal": s.opening_cash, "seharusnya": s.expected_cash,
-                     "fisik": s.counted_cash, "selisih": selisih,
+                     "fisik": s.counted_cash, "selisih": selisih, "hp": hp, "server": server,
+                     "cocok": None if None in hp else hp == server,  # None: app versi lama, atau belum ditutup
+                     "dicabut": s.closed_at is None and s.device.revoked_at is not None,
                      "lama": s.closed_at is None and now() - s.opened_at > STALE})
     return rows
 
 
 def stale_shifts(outlet_ids):
-    return list(Shift.objects.filter(outlet_id__in=outlet_ids, closed_at__isnull=True,
+    """Shift di HP yang sudah dicabut tidak akan pernah ditutup, jadi tidak diperingatkan terus-menerus."""
+    return list(Shift.objects.filter(outlet_id__in=outlet_ids, closed_at__isnull=True, device__revoked_at__isnull=True,
                                      opened_at__lt=now() - STALE).select_related("outlet", "staff"))
 
 
+def transactions(outlet_ids, dari, sampai, staf=None, struk="", tinjau=False):
+    """Daftar transaksi (PRD W-07). Pencarian struk tidak dibatasi tanggal."""
+    sales = Sale.objects.filter(outlet_id__in=outlet_ids)
+    # ponytail: icontains memindai seluruh index receipt_no; ganti ke startswith kalau transaksi sudah jutaan
+    sales = sales.filter(receipt_no__icontains=struk) if struk else sales.filter(business_date__range=(dari, sampai))
+    if staf:
+        sales = sales.filter(staff=staf)
+    if tinjau:
+        sales = sales.exclude(flags="")
+    return sales.select_related("outlet", "staff").defer("outlet__qris_image").order_by("-created_at")
+
+
 def voids(sales):
-    return [{"struk": s.receipt_no, "waktu": s.voided_at, "nilai": s.total, "alasan": s.void_reason,
+    return [{"pk": s.pk, "struk": s.receipt_no, "waktu": s.voided_at, "nilai": s.total, "alasan": s.void_reason,
              "oleh": s.voided_by.display_name if s.voided_by else "-",
              "disetujui": s.void_approved_by.display_name if s.void_approved_by else "-"}
             for s in sales.filter(status=Sale.Status.VOIDED)
@@ -127,7 +154,8 @@ def voids(sales):
 
 
 def discounts(sales):
-    return [{"struk": s.receipt_no, "waktu": s.created_at, "nilai": s.discount_total, "alasan": s.discount_reason,
+    return [{"pk": s.pk, "struk": s.receipt_no, "waktu": s.created_at, "nilai": s.discount_total,
+             "alasan": s.discount_reason,
              "oleh": s.staff.display_name,
              "disetujui": s.discount_approved_by.display_name if s.discount_approved_by else "-"}
             for s in _completed(sales).filter(discount_total__gt=0)

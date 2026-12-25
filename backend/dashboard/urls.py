@@ -6,7 +6,7 @@ from core.models import Outlet, User
 
 from . import views
 from .crud import crud
-from .forms import OutletForm, StaffForm
+from .forms import OutletForm, ProductForm, StaffForm
 
 urlpatterns = [
     path("login/", views.Login.as_view(), name="login"),
@@ -18,8 +18,9 @@ urlpatterns = [
           "modifier", "Grup Modifier"),
     *crud(ModifierOption, ["group", "name", "price_delta", "sort", "is_active"],
           ["group", "name", "price_delta", "is_active"], "opsi", "Opsi Modifier"),
-    *crud(Product, ["category", "name", "price", "earns_stamp", "modifier_groups", "available_outlets",
-                    "sort", "is_active"], ["name", "category", "price", "is_active"], "produk", "Produk"),
+    *crud(Product, ["category", "name", "price", "photo", "earns_stamp", "modifier_groups", "available_outlets",
+                    "sort", "is_active"], ["name", "category", "price", "is_active"], "produk", "Produk",
+          form_cls=ProductForm),
     *crud(User, None, ["display_name", "username", "role", "is_active"], "staf", "Staf",
           manager="in_tenant", form_cls=StaffForm),
     path("device/", views.DeviceList.as_view(), name="device_list"),

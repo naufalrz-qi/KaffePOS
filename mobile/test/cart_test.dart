@@ -44,6 +44,21 @@ void main() {
     expect(percentOf(15500, 333), 516);
   });
 
+  test('diskon persen dihitung ulang saat isi keranjang berubah', () {
+    final cart = Cart()..add(americano, const [], qty: 10); // 150.000
+    final line = cart.lines.single;
+    cart.setOrderDiscount(75000, 'promo', bp: 5000);
+    cart.setQty(line, 5);
+    expect([cart.subtotal, cart.orderDiscount], [75000, 37500]);
+    cart.setLineDiscount(line, 15000, 'promo', bp: 2000);
+    expect([line.discount, cart.subtotal, cart.orderDiscount], [15000, 60000, 30000]);
+    cart.setQty(line, 10);
+    expect([line.discount, cart.subtotal, cart.orderDiscount], [30000, 120000, 60000]);
+    cart.setQty(line, 0);
+    cart.add(americano, const []);
+    expect(cart.orderDiscount, 0, reason: 'keranjang dikosongkan: diskon lama tidak ikut ke transaksi baru');
+  });
+
   test('grup wajib dan nominal cepat', () {
     expect(missingRequired([ukuran], {}), ['Ukuran']);
     expect(missingRequired([ukuran], {ukuran.id: {large.id}}), isEmpty);
@@ -59,7 +74,7 @@ void main() {
     final p = cart.salePayload(snap: snap, shiftId: 's1', staffId: 'u-kasir', now: DateTime.utc(2026, 11, 19, 3, 15),
         payment: {'method': 'CASH', 'tendered': 50000, 'change': 6000, 'reference': null});
     expect(p.keys.toSet(), {
-      'sale_id', 'shift_id', 'staff_id', 'created_at', 'customer_label', 'member', 'pricing', 'items',
+      'sale_id', 'shift_id', 'staff_id', 'created_at', 'duration_s', 'customer_label', 'member', 'pricing', 'items',
       'order_discount', 'discount_reason', 'discount_approved_by_id', 'subtotal', 'tax_total', 'rounding', 'total', 'payments',
     });
     expect([p['subtotal'], p['tax_total'], p['rounding'], p['total']], [46000, 4000, 0, 44000]);
@@ -76,6 +91,32 @@ void main() {
       {'option_id': 'm-large', 'group_name': 'Ukuran', 'name': 'Large', 'price_delta': 5000},
     ]);
     expect(p['payments'], [allOf(containsPair('method', 'CASH'), containsPair('amount', 44000), containsPair('change', 6000))]);
+  });
+
+  test('durasi transaksi dihitung dari item pertama, dan mulai lagi saat keranjang dikosongkan', () {
+    var clock = DateTime.utc(2026, 11, 19, 3);
+    final cart = Cart(() => clock);
+    int duration() => cart.salePayload(snap: snap, shiftId: 's1', staffId: 'u-kasir', now: clock,
+        payment: {'method': 'QRIS', 'tendered': null, 'change': null, 'reference': null})['duration_s'] as int;
+    void wait(int seconds) => clock = clock.add(Duration(seconds: seconds));
+
+    cart.add(americano, const []);
+    wait(10);
+    cart.add(esKopi, [large]);
+    wait(15);
+    expect(duration(), 25);
+    for (final line in [...cart.lines]) {
+      cart.setQty(line, 0);
+    }
+    wait(60);
+    cart.add(americano, const []);
+    wait(5);
+    expect(duration(), 5, reason: 'semua baris dihapus');
+    cart.clear();
+    wait(60);
+    cart.add(americano, const []);
+    wait(7);
+    expect(duration(), 7, reason: 'transaksi selesai atau ganti staf');
   });
 
   test('tanpa diskon: discount_reason null', () {

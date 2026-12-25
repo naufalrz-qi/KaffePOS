@@ -2,8 +2,9 @@
 from django.db import models
 
 from .models import AuditLog
+from .text import clip
 
-SECRET_FIELDS = {"pin", "new_password", "password", "qris"}
+SECRET_FIELDS = {"pin", "new_password", "password", "qris", "logo", "photo"}  # rahasia, atau berupa gambar
 
 
 def rupiah(n: int) -> str:
@@ -15,7 +16,7 @@ def record(action, obj=None, detail="", actor=None, device=None):
         action=action, actor=actor, device=device,
         object_type=obj._meta.model_name if obj is not None else "",
         object_id=str(obj.pk) if obj is not None else "",
-        detail=detail[:500])
+        detail=clip(detail, 500))
 
 
 def _show(value):

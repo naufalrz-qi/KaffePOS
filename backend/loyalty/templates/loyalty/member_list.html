@@ -1,0 +1,17 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<h2>Member</h2>
+<form method="post" role="search">{% csrf_token %}
+  <input type="search" name="cari" value="{{ term }}" maxlength="40" placeholder="Username, no HP, 4 digit terakhir, atau kode kartu" aria-label="Cari member">
+  <button type="submit">Cari</button>
+</form>
+{% if minus and not query %}<p><mark>{{ minus }} member saldonya minus</mark> karena transaksinya dibatalkan setelah stamp ditukar. <a href="?minus=1">Tinjau</a></p>{% endif %}
+{% if query or term %}<p><a href="{% url 'member_list' %}">Tampilkan semua member</a></p>{% endif %}
+<div class="overflow-auto"><table><thead><tr><th>Username</th><th>No HP</th><th>Stamp</th><th>Transaksi terakhir</th><th>Kartu</th></tr></thead><tbody>
+{% for m in object_list %}<tr><td><a href="{% url 'member_detail' m.pk %}">{{ m.username }}</a>{% if m.is_blocked %} <mark>Diblokir</mark>{% endif %}</td><td>{{ m.phone }}</td>
+<td>{% if m.stamp_balance < 0 %}<mark>{{ m.stamp_balance }}</mark>{% else %}{{ m.stamp_balance }}{% endif %}</td><td>{{ m.last_activity_at|date:"d/m/y" }}</td>
+<td>{% if m.card_activated_at %}Aktif{% else %}Belum dibuka{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5">{% if term %}Tidak ada yang cocok.{% else %}Belum ada member.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "reports/_pages.html" %}
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "card/base.html" %}
+{% block head %}
+  <link rel="manifest" href="{% url 'card_manifest' key %}">
+  <link rel="apple-touch-icon" href="{% url 'card_icon' tenant.pk 180 %}">
+  <meta name="apple-mobile-web-app-title" content="{{ tenant.name }}">
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="who"><strong>{{ member.username }}</strong><span class="code">{{ member.code }}</span></div>
+  <div class="qr" role="img" aria-label="QR member {{ member.code }}">{{ qr }}</div>
+  {% if member.is_blocked %}<p class="ready">Kartu ini sedang diblokir. Tanyakan ke kasir.</p>
+  {% elif per %}
+  {% if rewards %}<p class="ready"><strong>{{ rewards }} menu gratis siap ditukar!</strong><br>Bilang ke kasir sebelum bayar. Pilihannya: {% for p in choices %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  <p style="margin:14px 0 0"><strong>{{ filled }} dari {{ per }} stamp</strong><br>{{ left }} stamp lagi untuk 1 menu gratis{% if rewards %} berikutnya{% endif %}</p>
+  <ul class="slots" aria-hidden="true">{% for on in slots %}<li{% if on %} class="on"{% endif %}></li>{% endfor %}</ul>
+  {% endif %}
+  {% if member.stamp_balance < 0 %}<p class="ready">Saldo kamu {{ member.stamp_balance }} stamp karena ada transaksi yang dibatalkan.</p>{% endif %}
+  {% if expires %}<p style="margin:12px 0 0"><small>Stamp hangus {{ expires|date:"j F Y" }} kalau tidak ada transaksi sampai tanggal itu.</small></p>{% endif %}
+</div>
+<p class="muted">Tunjukkan QR ini ke kasir setiap beli. Diperbarui {{ now|date:"j M, H:i" }} WIB.</p>
+<div class="box install">
+  <h2>Simpan kartu di layar utama</h2>
+  <p>Biar tidak perlu scan QR lagi:</p>
+  <p><strong>iPhone</strong> (Safari): ketuk tombol Bagikan, lalu "Tambah ke Layar Utama".<br>
+     <strong>Android</strong> (Chrome): ketuk menu ⋮, lalu "Tambahkan ke layar utama".</p>
+  <p class="muted">Menunya tidak ada? Buka halaman ini di Safari atau Chrome dulu. Alamat halaman ini khusus untuk kartu kamu, jadi jangan dibagikan.</p>
+</div>
+<nav><a href="{% url 'card_history' key %}">Riwayat stamp</a><a href="{% url 'card_privacy' %}">Privasi</a><a href="{% url 'card_delete' key %}">Hapus data saya</a></nav>
+<script>
+  if ("serviceWorker" in navigator) {
+    // Kunjungan pertama belum lewat service worker, jadi salinannya diambil begitu ia aktif.
+    if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", () => fetch(location.href));
+    navigator.serviceWorker.register("{% url 'card_sw' %}");
+  }
+  // Stamp baru tampil saat kartu dibuka lagi, tanpa perlu dimuat ulang sendiri.
+  const opened = Date.now();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - opened > 20000) location.reload() });
+</script>
+{% endblock %}

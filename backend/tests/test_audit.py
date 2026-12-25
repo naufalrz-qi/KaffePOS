@@ -15,7 +15,8 @@ def test_record_stores_object_and_actor(tctx, owner):
 
 def test_record_truncates_long_detail(tctx):
     record(AuditLog.Action.UPDATE, detail="x" * 900)
-    assert len(AuditLog.objects.get().detail) == 500
+    record(AuditLog.Action.UPDATE, detail="\U0001F600" * 400)  # 800 unit untuk nvarchar(500)
+    assert {len(d) for d in AuditLog.objects.values_list("detail", flat=True)} == {500, 250}
 
 
 class ProductForm(forms.ModelForm):

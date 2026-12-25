@@ -10,14 +10,19 @@ const serverTime = '2026-11-19T03:00:00.000Z';
 http.Response _json(Object body, int status) =>
     http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json; charset=utf-8'});
 
-/// Server palsu untuk /device/activate, /sync/push, dan /sync/master (kontrak desain §5).
+/// Server palsu untuk /device/activate, /sync/push, /sync/master, dan /products/{id}/photo (kontrak desain §5).
 class FakeServer {
   int masterVersion = 5;
+  String minAppVersion = '1.0.0';
   Map<String, dynamic> snapshot = snapshotJson();
+  Map<String, List<int>> photos = {}; // id produk → isi foto
   String Function(Map<String, dynamic> event) statusFor = (_) => 'ok';
   int? failStatus;
   bool offline = false;
   int snapshotsSent = 0;
+  Map<String, Map<String, dynamic>> members = {}; // no HP → jawaban lookup
+  String? redeemError;
+  final redeemed = <String>[];
   final pushed = <Map<String, dynamic>>[];
   final pushBatchSizes = <int>[];
   final pendingAfter = <int>[];
@@ -58,9 +63,25 @@ class FakeServer {
         'master_version': masterVersion,
       }, 200);
     }
+    if (path.endsWith('/members/lookup')) {
+      final member = members[(jsonDecode(request.body) as Map)['phone']];
+      return _json({'found': member != null, 'member': member}, 200);
+    }
+    if (path.endsWith('/loyalty/redeem')) {
+      if (redeemError != null) return _json({'error': 'insufficient_stamps', 'message': redeemError}, 409);
+      redeemed.add((jsonDecode(request.body) as Map)['sale_id'] as String);
+      return _json({'ok': true, 'stamps_used': 10, 'stamp_balance': 2}, 200);
+    }
+    if (path.endsWith('/photo')) {
+      final bytes = photos[request.url.pathSegments.reversed.elementAt(1)];
+      return bytes == null
+          ? _json({'error': 'not_found', 'message': 'Foto produk tidak ada'}, 404)
+          : http.Response.bytes(bytes, 200, headers: {'content-type': 'image/jpeg'});
+    }
     final version = int.parse(request.url.queryParameters['version']!);
-    if (version == masterVersion) return _json({'changed': false, 'version': version, 'server_time': serverTime}, 200);
+    final body = {'version': masterVersion, 'server_time': serverTime, 'min_app_version': minAppVersion};
+    if (version == masterVersion) return _json({...body, 'changed': false}, 200);
     snapshotsSent++;
-    return _json({'changed': true, 'version': masterVersion, 'server_time': serverTime, 'snapshot': snapshot}, 200);
+    return _json({...body, 'changed': true, 'snapshot': snapshot}, 200);
   });
 }

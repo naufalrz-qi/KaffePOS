@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../app/app_state.dart';
 import '../core/cart.dart';
 import '../core/format.dart';
+import '../data/snapshot.dart';
+import 'member_page.dart';
+import 'modifier_sheet.dart';
 import 'payment_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -18,7 +21,7 @@ class CartPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: cart,
+        listenable: Listenable.merge([cart, state]),
         builder: (context, _) {
           final outlet = state.snapshot!.outlet;
           final t = cart.totals(outlet);
@@ -27,7 +30,7 @@ class CartPage extends StatelessWidget {
             body: ListView(children: [
               for (final l in cart.lines)
                 ListTile(
-                  title: Text(l.product.name),
+                  title: Text(l.isReward ? '${l.product.name} (reward)' : l.product.name),
                   subtitle: Text([
                     if (l.options.isNotEmpty) l.options.map((o) => o.name).join(', '),
                     if (l.note.isNotEmpty) 'Catatan: ${l.note}',
@@ -39,12 +42,13 @@ class CartPage extends StatelessWidget {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(onPressed: () => cart.setQty(l, l.qty - 1), icon: const Icon(Icons.remove)),
                       Text('${l.qty}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      IconButton(onPressed: () => cart.setQty(l, l.qty + 1), icon: const Icon(Icons.add)),
+                      IconButton(onPressed: l.isReward ? null : () => cart.setQty(l, l.qty + 1), icon: const Icon(Icons.add)),
                     ]),
                   ),
                   onTap: () => _lineActions(context, l),
                 ),
               const Divider(),
+              if (state.stampRule != null) ..._member(context),
               ListTile(
                 leading: const Icon(Icons.person_outline),
                 title: Text(cart.customerLabel.isEmpty ? 'Nama pelanggan / no. antrean' : cart.customerLabel),
@@ -79,9 +83,7 @@ class CartPage extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                  onPressed: cart.isEmpty
-                      ? null
-                      : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PaymentPage(state))),
+                  onPressed: cart.isEmpty ? null : () => _pay(context),
                   icon: const Icon(Icons.payments_outlined),
                   label: Text('Bayar ${rp(t.total)}', style: const TextStyle(fontSize: 20)),
                 ),
@@ -90,6 +92,73 @@ class CartPage extends StatelessWidget {
           );
         },
       );
+
+  /// Member, perkiraan stamp, dan tukar reward (PRD K-21, K-23, K-24).
+  List<Widget> _member(BuildContext context) {
+    final member = cart.member, rule = state.stampRule!;
+    if (member == null) {
+      return [
+        ListTile(
+          leading: const Icon(Icons.loyalty_outlined),
+          title: const Text('Member'),
+          subtitle: const Text('Scan kartu, cari no HP, atau daftar baru'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemberPage(state))),
+        ),
+      ];
+    }
+    final stamps = cart.stampsFor(rule);
+    return [
+      ListTile(
+        leading: const Icon(Icons.loyalty),
+        title: Text(member.label),
+        subtitle: Text([
+          if (member.blocked) 'Kartu diblokir: tidak dapat stamp' else '+$stamps stamp',
+          if (member.balance != null) 'saldo ${member.balance}' else 'saldo dihitung setelah online',
+        ].join(' · ')),
+        trailing: IconButton(tooltip: 'Lepas member', onPressed: () => cart.setMember(null), icon: const Icon(Icons.close)),
+      ),
+      if (member.rewards > 0 && cart.reward == null)
+        ListTile(
+          leading: const Icon(Icons.redeem),
+          title: const Text('Tukar 1 reward'),
+          subtitle: Text(state.online ? 'Potong ${rule.perReward} stamp, 1 menu gratis' : 'Butuh internet'),
+          enabled: state.online,
+          onTap: () => _pickReward(context),
+        ),
+    ];
+  }
+
+  Future<void> _pickReward(BuildContext context) async {
+    final snap = state.snapshot!;
+    final product = await showModalBottomSheet<Product>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          for (final p in state.rewardProducts) ListTile(title: Text(p.name), onTap: () => Navigator.pop(ctx, p)),
+          if (state.rewardProducts.isEmpty) const ListTile(title: Text('Tidak ada menu reward yang dijual di outlet ini.')),
+        ]),
+      ),
+    );
+    if (product == null || !context.mounted) return;
+    final groups = snap.groupsOf(product);
+    if (groups.isEmpty) return cart.addReward(product, const []);
+    final line = await showModalBottomSheet<CartLine>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => ModifierSheet(product: product, groups: groups, isReward: true),
+    );
+    if (line != null) cart.addReward(line.product, line.options, note: line.note);
+  }
+
+  /// Stamp dipotong sebelum pelanggan membayar, supaya total yang dibayar tidak berubah lagi.
+  Future<void> _pay(BuildContext context) async {
+    if (cart.reward != null) {
+      final error = await withProgress(context, state.redeemReward());
+      if (!context.mounted) return;
+      if (error != null) return snack(context, error);
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PaymentPage(state)));
+  }
 
   Widget _amount(String label, int value, {bool bold = false}) {
     final style = TextStyle(fontSize: bold ? 22 : 16, fontWeight: bold ? FontWeight.bold : null);
@@ -138,18 +207,18 @@ class CartPage extends StatelessWidget {
     }
     final result = await askDiscount(context, line?.gross ?? cart.subtotal);
     if (result == null) return;
-    final (amount, reason) = result;
+    final (amount, bp, reason) = result;
     if (line == null) {
-      cart.setOrderDiscount(amount, reason, approvedBy: approvedBy);
+      cart.setOrderDiscount(amount, reason, bp: bp, approvedBy: approvedBy);
     } else {
-      cart.setLineDiscount(line, amount, reason, approvedBy: approvedBy);
+      cart.setLineDiscount(line, amount, reason, bp: bp, approvedBy: approvedBy);
     }
   }
 }
 
-/// Dialog diskon nominal atau persen dari [basis], wajib alasan. Mengembalikan (nominal, alasan).
-Future<(int, String)?> askDiscount(BuildContext context, int basis) =>
-    showDialog<(int, String)>(context: context, builder: (_) => _DiscountDialog(basis));
+/// Dialog diskon nominal atau persen dari [basis], wajib alasan. Mengembalikan (nominal, basis poin jika persen, alasan).
+Future<(int, int?, String)?> askDiscount(BuildContext context, int basis) =>
+    showDialog<(int, int?, String)>(context: context, builder: (_) => _DiscountDialog(basis));
 
 class _DiscountDialog extends StatefulWidget {
   const _DiscountDialog(this.basis);
@@ -165,9 +234,11 @@ class _DiscountDialogState extends State<_DiscountDialog> {
   final _reason = TextEditingController();
   var _percent = false;
 
+  int? get _bp => _percent ? parseMoney(_value.text) * 100 : null;
+
   int get _amount {
-    final v = parseMoney(_value.text);
-    final amount = _percent ? percentOf(widget.basis, v * 100) : v;
+    final bp = _bp;
+    final amount = bp == null ? parseMoney(_value.text) : percentOf(widget.basis, bp);
     return amount > widget.basis ? widget.basis : amount;
   }
 
@@ -202,7 +273,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
           FilledButton(
-            onPressed: _reason.text.trim().isEmpty ? null : () => Navigator.pop(context, (_amount, _reason.text.trim())),
+            onPressed: _reason.text.trim().isEmpty ? null : () => Navigator.pop(context, (_amount, _bp, _reason.text.trim())),
             child: const Text('Simpan'),
           ),
         ],

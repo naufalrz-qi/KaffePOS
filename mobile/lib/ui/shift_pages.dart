@@ -2,9 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
 import '../core/format.dart';
-import '../data/sales_store.dart';
 import '../print/receipt.dart';
-import 'theme.dart';
 import 'widgets.dart';
 
 /// Kas masuk/keluar selama shift, mis. beli es batu (PRD K-04).
@@ -62,7 +60,8 @@ class _CashMoveDialogState extends State<_CashMoveDialog> {
   }
 }
 
-/// Tutup shift: kas fisik vs kas seharusnya (PRD K-05). Bisa saat offline.
+/// Tutup shift (PRD K-05): kasir hanya memasukkan uang fisik. Kas seharusnya & selisih baru tampil di rekap,
+/// setelah hitungannya tidak bisa diubah lagi. Bisa saat offline.
 class CloseShiftPage extends StatefulWidget {
   const CloseShiftPage(this.state, {super.key});
 
@@ -74,76 +73,39 @@ class CloseShiftPage extends StatefulWidget {
 
 class _CloseShiftPageState extends State<CloseShiftPage> {
   final _counted = TextEditingController();
-  late final Future<ShiftRecap> _recap = widget.state.recap();
   var _busy = false;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<ShiftRecap>(
-        future: _recap,
-        builder: (context, result) {
-          final r = result.data;
-          if (r == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-          final counted = parseMoney(_counted.text);
-          return Scaffold(
-            appBar: AppBar(title: const Text('Tutup shift')),
-            body: ListView(padding: const EdgeInsets.all(16), children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(children: [
-                    _row('Modal awal', r.openingCash),
-                    _row('Penjualan tunai', r.cashSales),
-                    _row('Kas masuk', r.cashIn),
-                    _row('Kas keluar', -r.cashOut),
-                    const Divider(),
-                    _row('Kas seharusnya', r.expected, bold: true),
-                  ]),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text('${r.salesCount} transaksi · total ${rp(r.salesTotal)}', style: const TextStyle(color: Sky.c700)),
-              const SizedBox(height: 16),
-              MoneyField(controller: _counted, label: 'Uang fisik dihitung', onChanged: (_) => setState(() {})),
-              const SizedBox(height: 8),
-              if (_counted.text.isNotEmpty)
-                Text('Selisih ${rp(counted - r.expected)}',
-                    style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: counted == r.expected ? Colors.green.shade800 : Theme.of(context).colorScheme.error)),
-            ]),
-            bottomNavigationBar: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                  onPressed: _busy || _counted.text.isEmpty ? null : () => _close(r, counted),
-                  icon: const Icon(Icons.lock_clock),
-                  label: const Text('Tutup shift', style: TextStyle(fontSize: 20)),
-                ),
-              ),
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Tutup shift')),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          const Text('Hitung semua uang tunai di laci, termasuk modal awal. Kas seharusnya dan selisihnya tampil '
+              'setelah shift ditutup.', style: TextStyle(fontSize: 16)),
+          const SizedBox(height: 16),
+          MoneyField(controller: _counted, label: 'Uang fisik dihitung', onChanged: (_) => setState(() {})),
+        ]),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+              onPressed: _busy || _counted.text.isEmpty ? null : _close,
+              icon: const Icon(Icons.lock_clock),
+              label: const Text('Tutup shift', style: TextStyle(fontSize: 20)),
             ),
-          );
-        },
+          ),
+        ),
       );
 
-  Widget _row(String label, int value, {bool bold = false}) {
-    final style = TextStyle(fontSize: 16, fontWeight: bold ? FontWeight.bold : null);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(children: [Text(label, style: style), const Spacer(), Text(ribuan(value), style: style)]),
-    );
-  }
-
-  Future<void> _close(ShiftRecap r, int counted) async {
+  Future<void> _close() async {
+    final counted = parseMoney(_counted.text);
     final ok = await confirm(context, 'Tutup shift?',
-        'Kas fisik ${rp(counted)}, selisih ${rp(counted - r.expected)}. Shift yang sudah ditutup tidak bisa dibuka lagi.');
+        'Uang fisik ${rp(counted)}. Setelah ditutup, angka ini tidak bisa diubah dan shift tidak bisa dibuka lagi.');
     if (!ok || !mounted) return;
     setState(() => _busy = true);
     final state = widget.state;
-    final lines = shiftRecapLines(r, state.snapshot!,
-        staffName: state.staff!.name, openedAt: state.shift!.openedAt, closedAt: state.now(), counted: counted,
-        width: state.printer.width);
+    final lines = shiftRecapLines(await state.recap(), state.snapshot!,
+        shift: state.shift!, closedBy: state.staff!.name, closedAt: state.now(), counted: counted, width: state.printer.width);
     await state.closeShift(counted);
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => ShiftClosedPage(state, lines)));

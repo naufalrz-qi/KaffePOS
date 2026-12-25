@@ -1,0 +1,13 @@
+{% extends "dashboard/base.html" %}{% load rupiah %}
+{% block content %}
+<h2>Transaksi</h2>
+{% include "reports/_filter.html" %}
+<p><small>Berisi data sampai sync terakhir tiap HP.</small></p>
+<div class="overflow-auto"><table><thead><tr><th>No struk</th><th>Waktu (WIB)</th><th>Outlet</th><th>Kasir</th><th>Total</th><th>Status</th><th>Perlu ditinjau</th></tr></thead><tbody>
+{% for s in object_list %}<tr><td><a href="{% url 'transaksi_detail' s.pk %}">{{ s.receipt_no }}</a></td><td>{{ s.created_at|date:"d/m/y H:i" }}</td>
+<td>{{ s.outlet.name }}</td><td>{{ s.staff.display_name }}</td><td>{{ s.total|rupiah }}</td>
+<td>{{ s.get_status_display }}</td><td>{% for label in s.flag_labels %}<mark>{{ label }}</mark> {% endfor %}</td></tr>
+{% empty %}<tr><td colspan="7">Belum ada data.</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "reports/_pages.html" %}
+{% endblock %}

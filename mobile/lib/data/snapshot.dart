@@ -55,11 +55,13 @@ class Product {
         name = j['name'] as String,
         price = j['price'] as int,
         earnsStamp = j['earns_stamp'] == true,
+        photo = j['photo'] as String?,
         groupIds = (j['modifier_group_ids'] as List).cast<String>();
 
   final String id, categoryId, name;
   final int price;
   final bool earnsStamp;
+  final String? photo; // hash isi foto; byte-nya diunduh terpisah (PRD M-03)
   final List<String> groupIds;
 }
 
@@ -89,12 +91,28 @@ class Outlet {
       {'tax_enabled': taxEnabled, 'tax_rate_bp': taxRateBp, 'tax_inclusive': taxInclusive, 'rounding_unit': roundingUnit};
 }
 
+/// Aturan stamp (PRD L-01) dan teks persetujuan yang dibacakan kasir (PRD K-22).
+class StampRule {
+  StampRule(Map<String, dynamic> j)
+      : perReward = j['stamps_per_reward'] as int,
+        dailyCap = j['daily_cap'] as int,
+        rewardIds = {...(j['reward_product_ids'] as List).cast<String>()},
+        termsVersion = j['terms_version'] as String,
+        termsSummary = j['terms_summary'] as String;
+
+  final int perReward, dailyCap;
+  final Set<String> rewardIds;
+  final String termsVersion, termsSummary;
+}
+
 /// Snapshot master data dari GET /sync/master (desain §5). Diganti utuh saat versinya berubah.
 class Snapshot {
   Snapshot(this.version, Map<String, dynamic> j)
-      : minAppVersion = j['min_app_version'] as String? ?? '0.0.0',
-        businessName = (j['business'] as Map)['name'] as String,
+      : businessName = (j['business'] as Map)['name'] as String,
         businessFooter = (j['business'] as Map)['receipt_footer'] as String? ?? '',
+        businessContact = (j['business'] as Map)['contact'] as String? ?? '',
+        businessColor = int.parse('ff${((j['business'] as Map)['color'] as String? ?? '#6f4e37').substring(1)}', radix: 16),
+        businessLogo = switch ((j['business'] as Map)['logo']) { final String s => base64.decode(s), _ => null },
         outlet = Outlet(j['outlet'] as Map<String, dynamic>),
         deviceNo = (j['device'] as Map)['number'] as int,
         staff = [for (final s in (j['staff'] as List).cast<Map<String, dynamic>>()) Staff(s)],
@@ -103,18 +121,24 @@ class Snapshot {
         groups = {
           for (final g in (j['modifier_groups'] as List).cast<Map<String, dynamic>>()) g['id'] as String: ModGroup(g),
         },
-        paymentMethods = (j['payment_methods'] as List).cast<String>();
+        paymentMethods = (j['payment_methods'] as List).cast<String>(),
+        cardBaseUrl = j['card_base_url'] as String? ?? '',
+        stampRule = switch (j['stamp_rule']) { final Map<String, dynamic> r => StampRule(r), _ => null };
 
   factory Snapshot.parse(int version, String json) => Snapshot(version, jsonDecode(json) as Map<String, dynamic>);
 
   final int version, deviceNo;
-  final String minAppVersion, businessName, businessFooter;
+  final String businessName, businessFooter, businessContact;
+  final int businessColor; // ARGB
+  final Uint8List? businessLogo;
   final Outlet outlet;
   final List<Staff> staff;
   final List<MenuCategory> categories;
   final List<Product> products;
   final Map<String, ModGroup> groups;
   final List<String> paymentMethods;
+  final String cardBaseUrl;
+  final StampRule? stampRule; // null = program stamp belum dimulai: app tidak menampilkan apa pun soal member
 
   Staff? staffById(String id) {
     for (final s in staff) {

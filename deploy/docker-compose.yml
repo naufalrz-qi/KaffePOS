@@ -1,0 +1,111 @@
+# Server KaffePOS (docs/DESAIN-TEKNIS.md §10). Cara pakai: deploy/README.md.
+name: kaffepos
+
+x-common: &common
+  restart: unless-stopped
+  logging:  # tanpa batas ini, log bisa memenuhi disk
+    options: {max-size: 10m, max-file: "5"}
+
+x-app: &app
+  build:
+    context: ../backend
+    args: {ACCEPT_EULA: "${ACCEPT_EULA}"}
+  environment:
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?isi di .env, lihat .env.example}
+    DJANGO_ALLOWED_HOSTS: ${DOMAIN:?isi di .env, lihat .env.example},localhost
+    CARD_BASE_URL: https://${CARD_DOMAIN:?isi di .env, lihat .env.example}
+    DB_HOST: db
+    DB_PASSWORD: ${DB_PASSWORD}
+    SENTRY_DSN: ${SENTRY_DSN:-}
+    MIN_APP_VERSION: ${MIN_APP_VERSION:-1.0.0}
+
+services:
+  db:
+    <<: *common
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?isi di .env, lihat .env.example}
+      MSSQL_PID: Express
+      MSSQL_MEMORY_LIMIT_MB: 2048
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?isi di .env, lihat .env.example}
+      SQLCMDPASSWORD: ${MSSQL_SA_PASSWORD}
+      TZ: Asia/Jakarta
+    volumes: ["db:/var/opt/mssql"]
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-C", "-U", "sa", "-Q", "SELECT 1"]
+      interval: 10s
+      retries: 12
+      start_period: 30s
+
+  db-init:  # membuat database & login aplikasi; aman dijalankan berulang
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      SQLCMDPASSWORD: ${MSSQL_SA_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD:?isi di .env, lihat .env.example}
+    volumes: ["./init.sql:/init.sql:ro"]
+    entrypoint: ["/opt/mssql-tools18/bin/sqlcmd", "-C", "-b", "-S", "db", "-U", "sa", "-i", "/init.sql"]
+
+  web:
+    <<: [*common, *app]
+    depends_on:
+      db-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import Request, urlopen; urlopen(Request('http://localhost:8000/login/', headers={'X-Forwarded-Proto': 'https'}), timeout=5)"]
+      interval: 30s
+      start_period: 60s
+
+  jobs:  # sekali sehari, dan begitu server menyala: stamp hangus, reward yatim, hapus data member lama. Aman diulang.
+    <<: [*common, *app]
+    init: true
+    depends_on:
+      web: {condition: service_healthy}
+    command: ["sh", "-c", "while true; do python manage.py daily_jobs && sleep 86400 || sleep 600; done"]
+
+  backup:  # tiap hari mulai jam 02:00: backup, uji restore, salin ke luar server
+    <<: *common
+    build:
+      dockerfile_inline: |
+        FROM mcr.microsoft.com/mssql/server:2025-latest
+        COPY --from=rclone/rclone:1 /usr/local/bin/rclone /usr/local/bin/
+    user: root
+    init: true
+    depends_on:
+      db-init: {condition: service_completed_successfully}
+    environment:
+      SQLCMDPASSWORD: ${MSSQL_SA_PASSWORD}
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      RCLONE_CONFIG: /rclone/rclone.conf
+      TZ: Asia/Jakarta
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - db:/var/opt/mssql
+      - ./backup:/backup
+      - ./rclone:/rclone
+    entrypoint: ["bash", "/backup.sh"]
+    command: loop
+
+  caddy:  # untuk VPS dengan IP publik
+    <<: *common
+    image: caddy:2
+    profiles: [caddy]
+    depends_on: [web]
+    environment: {DOMAIN: "${DOMAIN}", CARD_DOMAIN: "${CARD_DOMAIN}"}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+  cloudflared:  # untuk server sendiri
+    <<: *common
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    depends_on: [web]
+    environment: {TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}"}
+    command: tunnel --no-autoupdate run
+
+volumes:
+  db:
+  caddy:

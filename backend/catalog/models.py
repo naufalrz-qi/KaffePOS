@@ -1,4 +1,5 @@
 import uuid
+from hashlib import sha256
 
 from django.db import models
 
@@ -52,6 +53,8 @@ class Product(TenantScoped):
     category = models.ForeignKey(Category, on_delete=models.PROTECT, verbose_name="Kategori")
     name = models.CharField("Nama", max_length=80)
     price = models.PositiveIntegerField("Harga")
+    photo = models.BinaryField("Foto", null=True, blank=True, editable=True)
+    photo_hash = models.CharField(max_length=16, blank=True, editable=False)  # penanda bagi HP: foto berubah atau tidak
     earns_stamp = models.BooleanField("Dapat stamp", default=True)
     modifier_groups = models.ManyToManyField(ModifierGroup, blank=True, related_name="+", verbose_name="Grup modifier")
     available_outlets = models.ManyToManyField(
@@ -62,6 +65,10 @@ class Product(TenantScoped):
 
     class Meta:
         ordering = ["sort", "name"]
+
+    def save(self, *args, **kwargs):
+        self.photo_hash = sha256(self.photo).hexdigest()[:16] if self.photo else ""
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

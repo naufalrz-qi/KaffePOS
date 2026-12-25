@@ -1,0 +1,8 @@
+{% extends "card/base.html" %}
+{% block content %}
+<h1>Hapus data kamu?</h1>
+<div class="box"><p>Username dan no HP kamu dihapus, dan {% if member.stamp_balance > 0 %}{{ member.stamp_balance }} stamp kamu hangus{% else %}kartunya tidak bisa dibuka lagi{% endif %}. Ini tidak bisa dibatalkan.</p>
+<p>Catatan transaksinya tetap ada untuk pembukuan usaha, tapi tidak lagi terhubung ke kamu.</p></div>
+<form method="post">{% csrf_token %}<button class="danger">Hapus data saya</button></form>
+<nav><a href="{% url 'card' key %}">Batal, kembali ke kartu</a></nav>
+{% endblock %}

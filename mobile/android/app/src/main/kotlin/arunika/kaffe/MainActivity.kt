@@ -1,4 +1,4 @@
-package id.kaffepos.kasir
+package arunika.kaffe
 
 import android.Manifest
 import android.annotation.SuppressLint

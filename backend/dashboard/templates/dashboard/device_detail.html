@@ -5,10 +5,11 @@
 {% if object.revoked_at %}
   <p><mark>Dicabut {{ object.revoked_at|date:"d M Y H:i" }}</mark></p>
 {% elif object.activated_at %}
-  <p>Aktif sejak {{ object.activated_at|date:"d M Y H:i" }} · sync terakhir {{ object.last_sync_at|date:"d M Y H:i"|default:"-" }} · data menunggu {{ object.pending_count }}</p>
+  <p>Aktif sejak {{ object.activated_at|date:"d M Y H:i" }} · sync terakhir {{ object.last_sync_at|date:"d M Y H:i"|default:"-" }} · data menunggu saat sync terakhir: {{ object.pending_count }}</p>
 {% else %}
   <p>Kode aktivasi: <strong style="font-size: 2rem; letter-spacing: .2em">{{ object.activation_code }}</strong></p>
-  <p>Berlaku sampai {{ object.activation_expires_at|date:"H:i" }}. Masukkan kode ini di app kasir.</p>
+  <p>{{ qr }}</p>
+  <p>Berlaku sampai {{ object.activation_expires_at|date:"H:i" }}. Scan QR ini di app kasir, atau ketik kodenya.</p>
   <form method="post">{% csrf_token %}<button name="new_code" value="1">Buat kode baru</button></form>
 {% endif %}
 {% if not object.revoked_at %}

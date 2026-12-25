@@ -1,22 +1,29 @@
 """Proses event outbox dari HP (desain §5).
 
 Setiap event idempotent lewat kunci entitasnya. Penjualan tidak pernah ditolak karena aturan bisnis:
-`Reject` hanya untuk data rusak/akses salah, `Retry` untuk ketergantungan yang belum diterima.
+`Reject` hanya untuk data rusak/akses salah, `Retry` untuk ketergantungan yang belum diterima. Error lain juga
+dibalas "retry": data tetap di HP dan event lain di batch yang sama tetap jalan.
 """
+import logging
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db import transaction
 from django.utils import timezone
-from pydantic import AwareDatetime, BaseModel, Field, ValidationError
+from pydantic import AfterValidator, AwareDatetime, BaseModel, BeforeValidator, Field, StringConstraints, ValidationError
 
 from core.audit import record, rupiah
-from core.models import AuditLog, User
+from core.models import AuditLog, User, token_hash
+from core.text import clip
+from loyalty import members, stamps
+from loyalty.models import CardActivation
 from sales.models import CashMovement, Payment, Sale, SaleItem, SaleItemModifier, Shift
+from sales.shifts import expected_cash, recount, void_sale
 from sales.totals import compute_totals
+
+logger = logging.getLogger(__name__)
 
 
 class Retry(Exception):
@@ -25,6 +32,16 @@ class Retry(Exception):
 
 class Reject(Exception):
     pass
+
+
+def text(limit: int):
+    """Teks dari HP dipotong, tidak ditolak: batas di HP menghitung satu emoji sebagai 1 karakter, kolomnya tidak."""
+    return Annotated[str, AfterValidator(lambda s: clip(s, limit))]
+
+
+# Data ukur (PRD K-30). Nilai yang tidak masuk akal, mis. durasi minus karena jam HP berubah, dibuang;
+# event-nya tetap diterima. Versi app lama tidak mengirimnya.
+Metric = Annotated[int | None, BeforeValidator(lambda v: v if type(v) is int and 0 <= v < 2**31 else None)]
 
 
 def local_time(dt: datetime, tz: str) -> datetime:
@@ -54,15 +71,6 @@ def shift_for(device, shift_id):
     return shift
 
 
-def expected_cash(shift) -> int:
-    """Modal + tunai dari penjualan yang tidak di-void + kas masuk − kas keluar (desain §7.5)."""
-    cash_sales = (Payment.objects
-                  .filter(sale__shift=shift, sale__status=Sale.Status.COMPLETED, method=Payment.Method.CASH)
-                  .aggregate(total=Sum("amount"))["total"] or 0)
-    moves = dict(shift.cash_movements.values_list("direction").annotate(total=Sum("amount")))
-    return shift.opening_cash + cash_sales + moves.get("IN", 0) - moves.get("OUT", 0)
-
-
 class ShiftOpened(BaseModel):
     shift_id: UUID
     staff_id: UUID
@@ -88,16 +96,17 @@ class CashMoved(BaseModel):
     at: AwareDatetime
     direction: Literal["IN", "OUT"]
     amount: int = Field(gt=0)
-    note: str = Field("", max_length=120)
+    note: text(120) = ""
 
 
 def cash_moved(device, data):
     d = CashMoved.model_validate(data)
     if CashMovement.objects.filter(pk=d.id).exists():
         return "duplicate"
-    CashMovement.objects.create(id=d.id, shift=shift_for(device, d.shift_id),
-                                staff=staff_for(device, d.staff_id), at=d.at,
+    shift = shift_for(device, d.shift_id)
+    CashMovement.objects.create(id=d.id, shift=shift, staff=staff_for(device, d.staff_id), at=d.at,
                                 direction=d.direction, amount=d.amount, note=d.note)
+    recount(shift)
     return "ok"
 
 
@@ -106,6 +115,8 @@ class ShiftClosed(BaseModel):
     staff_id: UUID
     closed_at: AwareDatetime
     counted_cash: int = Field(ge=0)
+    sales_count: Metric = None
+    sales_total: Metric = None
 
 
 def shift_closed(device, data):
@@ -113,31 +124,32 @@ def shift_closed(device, data):
     shift = shift_for(device, d.shift_id)
     if shift.closed_at:
         return "duplicate"
-    staff_for(device, d.staff_id)
-    shift.closed_at, shift.counted_cash = d.closed_at, d.counted_cash
+    shift.closed_at, shift.closed_by, shift.counted_cash = d.closed_at, staff_for(device, d.staff_id), d.counted_cash
+    shift.reported_count, shift.reported_total = d.sales_count, d.sales_total
     shift.expected_cash = expected_cash(shift)
-    shift.save(update_fields=["closed_at", "counted_cash", "expected_cash"])
+    shift.save(update_fields=["closed_at", "closed_by", "counted_cash", "reported_count", "reported_total",
+                              "expected_cash"])
     return "ok"
 
 
 class ModifierIn(BaseModel):
     option_id: UUID
-    group_name: str = Field(max_length=40)
-    name: str = Field(max_length=40)
+    group_name: text(40)
+    name: text(40)
     price_delta: int = Field(ge=0)
 
 
 class ItemIn(BaseModel):
     id: UUID
     product_id: UUID
-    name: str = Field(max_length=80)
-    category_name: str = Field("", max_length=60)
+    name: text(80)
+    category_name: text(60) = ""
     qty: int = Field(gt=0)
     unit_price: int = Field(ge=0)  # item reward dikirim dengan unit_price 0
     discount: int = Field(0, ge=0)
     earns_stamp: bool = False
     is_reward: bool = False
-    note: str = Field("", max_length=120)
+    note: text(120) = ""
     modifiers: list[ModifierIn] = []
 
 
@@ -147,7 +159,7 @@ class PaymentIn(BaseModel):
     amount: int = Field(ge=0)
     tendered: int | None = Field(None, ge=0)
     change: int | None = Field(None, ge=0)
-    reference: str | None = Field(None, max_length=60)
+    reference: text(60) | None = None
 
 
 class PricingIn(BaseModel):
@@ -158,28 +170,30 @@ class PricingIn(BaseModel):
 
 
 class MemberRefIn(BaseModel):
-    code: str | None = Field(None, max_length=40)
-    phone: str | None = Field(None, max_length=40)
+    code: text(40) | None = None
+    phone: text(40) | None = None
 
 
 class SaleCompleted(BaseModel):
     sale_id: UUID
     shift_id: UUID
     staff_id: UUID
-    receipt_no: str = Field(max_length=40)
+    receipt_no: text(40)
     created_at: AwareDatetime
-    customer_label: str = Field("", max_length=40)
+    customer_label: text(40) = ""
     member: MemberRefIn | None = None
     pricing: PricingIn
     items: list[ItemIn] = Field(min_length=1)
     order_discount: int = Field(0, ge=0)
-    discount_reason: str | None = Field(None, max_length=120)
+    discount_reason: text(120) | None = None
     discount_approved_by_id: UUID | None = None
     subtotal: int
     tax_total: int
     rounding: int
     total: int
     payments: list[PaymentIn] = Field(min_length=1)
+    duration_s: Metric = None
+    online: bool | None = None
 
 
 def sale_completed(device, data):
@@ -199,16 +213,20 @@ def sale_completed(device, data):
     approver = approver_for(device, d.discount_approved_by_id)
     if d.discount_approved_by_id and approver is None:
         flags.append("unknown_approver")  # metadata sekunder: penjualan tetap diterima
+    member = members.find(d.member.code, d.member.phone) if d.member else None
+    if d.member and member is None:
+        flags.append("member_unknown")
     sale = Sale.objects.create(
         id=d.sale_id, outlet_id=device.outlet_id, device=device, shift=shift,
         staff=staff, discount_approved_by=approver, receipt_no=d.receipt_no, created_at=d.created_at,
         business_date=shift.business_date,
         local_hour=local_time(d.created_at, device.outlet.timezone).hour,
-        customer_label=d.customer_label,
-        member_ref=(d.member.code or d.member.phone or "") if d.member else "",
+        customer_label=d.customer_label, member=member,
+        # No HP yang tidak terdaftar tidak punya persetujuan, jadi tidak disimpan utuh (PRD K-22).
+        member_ref=(d.member.code or members.mask(d.member.phone or "")) if d.member and not member else "",
         subtotal=d.subtotal, discount_total=sum(i.discount for i in d.items) + d.order_discount,
         discount_reason=d.discount_reason or "", tax_total=d.tax_total, rounding=d.rounding,
-        total=d.total, flags=",".join(flags), **d.pricing.model_dump())
+        total=d.total, flags=",".join(flags), duration_s=d.duration_s, online=d.online, **d.pricing.model_dump())
     for i in d.items:
         modifiers_total = sum(m.price_delta for m in i.modifiers)
         item = SaleItem.objects.create(
@@ -222,6 +240,10 @@ def sale_completed(device, data):
     for p in d.payments:
         Payment.objects.create(id=p.id, sale=sale, method=p.method, amount=p.amount, tendered=p.tendered,
                                change_amount=p.change, reference=p.reference or "")
+    recount(shift)
+    extra = stamps.settle(sale, d.items)
+    if extra:
+        sale.add_flags(*extra)
     if sale.discount_total > 0:
         approved = f", disetujui {approver.display_name}" if approver else ""
         record(AuditLog.Action.DISCOUNT, sale, actor=staff, device=device,
@@ -234,7 +256,7 @@ class SaleVoided(BaseModel):
     staff_id: UUID
     approved_by_id: UUID | None = None
     voided_at: AwareDatetime
-    reason: str = Field(min_length=1, max_length=120)
+    reason: text(120) = Field(min_length=1)
 
 
 def sale_voided(device, data):
@@ -244,17 +266,63 @@ def sale_voided(device, data):
         raise Retry("sale_unknown")
     if sale.device_id != device.id:
         raise Reject("forbidden")
-    if sale.status == Sale.Status.VOIDED:
+    approver = approver_for(device, d.approved_by_id)
+    if not void_sale(sale, by=staff_for(device, d.staff_id), at=d.voided_at, reason=d.reason, approver=approver,
+                     device=device):
         return "duplicate"
-    sale.status, sale.voided_at, sale.void_reason = Sale.Status.VOIDED, d.voided_at, d.reason
-    sale.voided_by = staff_for(device, d.staff_id)
-    sale.void_approved_by = approver_for(device, d.approved_by_id)
-    if d.approved_by_id and sale.void_approved_by is None:
-        sale.flags = ",".join(filter(None, [sale.flags, "unknown_approver"]))
-    sale.save(update_fields=["status", "voided_at", "void_reason", "voided_by", "void_approved_by", "flags"])
-    approved = f", disetujui {sale.void_approved_by.display_name}" if sale.void_approved_by else ""
-    record(AuditLog.Action.VOID, sale, actor=sale.voided_by, device=device,
-           detail=f"{sale.receipt_no}: {rupiah(sale.total)} ({sale.void_reason}){approved}")
+    if d.approved_by_id and approver is None:
+        sale.add_flags("unknown_approver")
+    return "ok"
+
+
+class MemberRegistered(BaseModel):
+    phone: str
+    username: Annotated[text(30), StringConstraints(strip_whitespace=True, min_length=1)]
+    registered_at: AwareDatetime
+    consent_version: str = Field(min_length=1, max_length=20)  # versi teks yang dibacakan kasir
+    activation_token: str = Field(min_length=32, max_length=100)
+
+
+def member_registered(device, data):
+    d = MemberRegistered.model_validate(data)
+    phone = members.normalize_phone(d.phone)
+    if phone is None:
+        raise Reject("invalid_payload: phone")
+    if CardActivation.objects.filter(token_hash=token_hash(d.activation_token)).exists():
+        return "duplicate"
+    members.register(phone=phone, username=d.username, at=d.registered_at, consent_version=d.consent_version,
+                     token=d.activation_token)
+    return "ok"
+
+
+class CardIssued(BaseModel):
+    member_code: str
+    staff_id: UUID
+    issued_at: AwareDatetime
+    activation_token: str = Field(min_length=32, max_length=100)
+
+
+def card_issued(device, data):
+    d = CardIssued.model_validate(data)
+    if CardActivation.objects.filter(token_hash=token_hash(d.activation_token)).exists():
+        return "duplicate"
+    member = members.find(code=d.member_code)
+    if member is None:
+        raise Reject("member_unknown")
+    members.issue_card(member, d.activation_token, CardActivation.Source.POS)
+    record(AuditLog.Action.CARD_ISSUE, member, member.code, actor=staff_for(device, d.staff_id), device=device)
+    return "ok"
+
+
+class RedeemCancelled(BaseModel):
+    sale_id: UUID
+
+
+def redeem_cancelled(device, data):
+    """Stamp sudah dipotong, tapi transaksinya tidak jadi. Tanpa event ini baru kembali 7 hari lagi (daily_jobs)."""
+    d = RedeemCancelled.model_validate(data)
+    if not Sale.objects.filter(pk=d.sale_id).exists():
+        stamps.reverse(stamps.Kind.REDEEM, d.sale_id, "Transaksi tidak jadi")
     return "ok"
 
 
@@ -264,23 +332,27 @@ HANDLERS = {
     "sale.completed": sale_completed,
     "sale.voided": sale_voided,
     "shift.closed": shift_closed,
+    "member.registered": member_registered,
+    "card.issued": card_issued,
+    "redeem.cancelled": redeem_cancelled,
 }
 
 
 def process_event(device, event_id, type_, data) -> dict:
     result = {"id": str(event_id)}
-    handler = HANDLERS.get(type_)
-    if handler is None:
-        return result | {"status": "rejected", "reason": f"unknown_type: {type_}"}
     try:
+        if type_ not in HANDLERS:
+            raise Reject(f"unknown_type: {type_}")
         with transaction.atomic():  # savepoint per event: satu event gagal tidak membatalkan event lain
-            return result | {"status": handler(device, data)}
+            return result | {"status": HANDLERS[type_](device, data)}
     except Retry as e:
         return result | {"status": "retry", "reason": str(e)}
-    except Reject as e:
-        return result | {"status": "rejected", "reason": str(e)}
-    except ValidationError as e:
-        field = ".".join(str(part) for part in e.errors()[0]["loc"])
-        return result | {"status": "rejected", "reason": f"invalid_payload: {field}"}
-    except IntegrityError:  # event yang sama sedang diproses request lain (sync foreground & background)
-        return result | {"status": "duplicate"}
+    except (Reject, ValidationError) as e:
+        reason = str(e) if isinstance(e, Reject) else "invalid_payload: " + ".".join(str(p) for p in e.errors()[0]["loc"])
+        logger.error("Event %r %s ditolak: %r", type_, event_id, reason)  # tidak wajar, dan tidak akan masuk laporan
+        return result | {"status": "rejected", "reason": reason}
+    except Exception:  # termasuk event sama yang sedang diproses request lain: belum tentu tersimpan, jadi bukan "duplicate"
+        if transaction.get_rollback():  # database membatalkan seluruh push (mis. deadlock): event sebelumnya ikut hilang
+            raise
+        logger.exception("Event %s %s gagal disimpan", type_, event_id)
+        return result | {"status": "retry", "reason": "server_error"}

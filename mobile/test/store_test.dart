@@ -1,5 +1,10 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kasir/data/db.dart';
 import 'package:kasir/data/store.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fixtures.dart';
 
@@ -30,6 +35,39 @@ void main() {
     expect(snap.categoryName('c1'), 'Kopi');
     expect(snap.outlet.pricing, {'tax_enabled': false, 'tax_rate_bp': 1000, 'tax_inclusive': false, 'rounding_unit': 0});
     expect(snap.outlet.qrisImage, isNull);
+  });
+
+  test('profil usaha & foto dibaca; snapshot dari server lama tanpa field itu tetap bisa dibuka', () async {
+    final json = snapshotJson();
+    (json['business'] as Map)['logo'] = logoPng;
+    (json['products'] as List).first['photo'] = 'aaaa';
+    await store.saveSnapshot(1, json);
+    final snap = (await store.loadSnapshot())!;
+    expect([snap.businessContact, snap.businessColor, snap.businessLogo!.length], ['WA 0800-1111-2222', 0xFF0A7D55, 79]);
+    expect([for (final p in snap.products) p.photo], ['aaaa', null]);
+
+    (json['business'] as Map).removeWhere((key, _) => ['contact', 'color', 'logo'].contains(key));
+    (json['products'] as List).first.remove('photo');
+    await store.saveSnapshot(2, json);
+    final old = (await store.loadSnapshot())!;
+    expect([old.businessContact, old.businessLogo, old.products.first.photo], ['', null, null]);
+  });
+
+  test('database versi 1 naik ke versi 2 tanpa kehilangan data', () async {
+    final dir = Directory.systemTemp.createTempSync('kasir_uji');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/kasir.db';
+    final v1 = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(version: 1, onCreate: (db, _) => db.execute(
+            'CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')));
+    await v1.insert('meta', {'key': 'x', 'value': '1'});
+    await v1.close();
+
+    final v2 = Store(await openDb(path, factory: databaseFactoryFfi));
+    expect(await v2.meta('x'), '1');
+    await v2.savePhoto('aaaa', Uint8List.fromList([1, 2, 3]));
+    expect(await v2.photos(), {'aaaa': [1, 2, 3]});
+    await v2.db.close();
   });
 
   test('outbox urut dan hasil push diterapkan', () async {

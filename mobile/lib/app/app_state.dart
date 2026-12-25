@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config.dart';
 import '../core/cart.dart';
 import '../core/format.dart';
+import '../core/member.dart';
 import '../core/pin.dart';
 import '../data/db.dart';
 import '../data/sales_store.dart';
@@ -66,13 +68,14 @@ class AppState extends ChangeNotifier {
   final SyncEngine engine;
   final bool autoSync;
   final DateTime Function() _clock;
-  final cart = Cart();
+  late final cart = Cart(_clock)..addListener(_releaseIfDropped);
   late final printer = PrinterSettings(store);
 
   bool activated = false;
   Snapshot? snapshot;
   Staff? staff;
   Shift? shift;
+  Map<String, Uint8List> photos = {}; // foto menu: hash → JPEG
 
   bool online = false;
   bool revoked = false;
@@ -81,12 +84,15 @@ class AppState extends ChangeNotifier {
   DateTime? lastSyncAt;
   DateTime? oldestPending;
   int clockSkewMs = 0;
+  String minAppVersion = '0.0.0';
 
   DateTime now() => _clock().toUtc();
 
   Future<void> init() async {
     api.token = await tokens.read();
     activated = api.token != null;
+    photos = await store.photos();
+    await store.releaseRedeem(now()); // app mati setelah stamp dipotong, sebelum transaksinya tersimpan
     await load();
   }
 
@@ -99,6 +105,7 @@ class AppState extends ChangeNotifier {
     oldestPending = DateTime.tryParse(await store.oldestPendingAt() ?? '');
     lastSyncAt = DateTime.tryParse(await store.meta('last_sync_at') ?? '');
     clockSkewMs = int.tryParse(await store.meta('clock_skew_ms') ?? '') ?? 0;
+    minAppVersion = await store.meta('min_app_version') ?? '0.0.0';
     revoked = await store.meta('revoked') != null;
     notifyListeners();
   }
@@ -106,7 +113,10 @@ class AppState extends ChangeNotifier {
   // ---- Peringatan (PRD K-27..K-29) & izin
   bool get clockWarning => clockSkewMs.abs() > const Duration(minutes: 5).inMilliseconds;
   bool get stalePending => oldestPending != null && now().difference(oldestPending!) > const Duration(hours: 24);
-  bool get needsUpdate => snapshot != null && compareVersions(appVersion, snapshot!.minAppVersion) < 0;
+  bool get needsUpdate => compareVersions(appVersion, minAppVersion) < 0;
+  /// Shift > 24 jam wajib ditutup sebelum transaksi baru (PRD K-05); keranjang yang sudah terisi boleh diselesaikan.
+  bool get mustCloseShift =>
+      cart.isEmpty && shift != null && now().difference(shift!.openedAt) > const Duration(hours: 24);
   bool get discountNeedsApproval => !staff!.canDiscount && !staff!.isManager;
   bool get voidNeedsApproval => snapshot!.outlet.voidNeedsManager && !staff!.isManager;
 
@@ -196,7 +206,10 @@ class AppState extends ChangeNotifier {
   /// Simpan penjualan ke SQLite (commit) SEBELUM layar "Berhasil" dan struk (PRD K-11).
   Future<Map<String, dynamic>> checkout(Map<String, Object?> payment) async {
     final snap = snapshot!;
-    final sale = cart.salePayload(snap: snap, shiftId: shift!.id, staffId: staff!.id, now: now(), payment: payment);
+    final sale = {
+      ...cart.salePayload(snap: snap, shiftId: shift!.id, staffId: staff!.id, now: now(), payment: payment),
+      'online': online, // data ukur pilot (PRD K-30)
+    };
     final saved = await store.saveSale(sale,
         outletCode: snap.outlet.code, deviceNo: snap.deviceNo, timezone: snap.outlet.timezone, now: now());
     cart.clear();
@@ -211,6 +224,81 @@ class AppState extends ChangeNotifier {
 
   Future<List<SaleRow>> history() => store.history();
 
+  // ---- Member & stamp (PRD K-21..K-25)
+  StampRule? get stampRule => snapshot?.stampRule;
+
+  /// Produk yang bisa ditukar dan memang dijual di outlet ini.
+  List<Product> get rewardProducts =>
+      [for (final p in snapshot!.products) if (stampRule?.rewardIds.contains(p.id) ?? false) p];
+
+  /// Cari member; null = tidak terdaftar. Tanpa internet hasilnya hanya kode/no HP itu sendiri, yang dicocokkan
+  /// server saat sync.
+  Future<Member?> findMember({String? code, String? phone}) async {
+    try {
+      final found = await api.lookup(code: code, phone: phone);
+      online = true;
+      return found;
+    } catch (e) {
+      debugPrint('cari member gagal: ${e.runtimeType}');
+      return Member(code: code, phone: phone);
+    }
+  }
+
+  /// Simpan pendaftaran (juga offline) dan pasang membernya. Dipanggil hanya setelah kasir mencentang persetujuan.
+  Future<Member> registerMember(String phone, String username) async {
+    final token = newActivationToken();
+    await store.addMemberEvent('member.registered', {
+      'phone': phone, 'username': username, 'registered_at': isoUtc(now()),
+      'consent_version': stampRule!.termsVersion, 'activation_token': token,
+    }, now());
+    final member = Member(phone: phone, username: username, cardUrl: _cardUrl(token));
+    cart.setMember(member);
+    await _afterWrite();
+    return member;
+  }
+
+  /// QR kartu baru untuk pelanggan yang ganti HP (PRD K-25). Kartu lamanya mati begitu event ini sampai di server.
+  Future<Member> reissueCard(Member member) async {
+    final token = newActivationToken();
+    await store.addMemberEvent('card.issued', {
+      'member_code': member.code, 'staff_id': staff!.id, 'issued_at': isoUtc(now()), 'activation_token': token,
+    }, now());
+    final updated = member.withCard(_cardUrl(token));
+    if (cart.member?.code == member.code) cart.refreshMember(updated);
+    await _afterWrite();
+    return updated;
+  }
+
+  String _cardUrl(String token) => '${snapshot!.cardBaseUrl}/a/$token';
+
+  /// Potong stamp untuk item reward di keranjang, SEBELUM pelanggan membayar (PRD K-24). Aman diulang.
+  /// Mengembalikan pesan kesalahan, atau null jika boleh lanjut ke pembayaran.
+  Future<String?> redeemReward() async {
+    final reward = cart.reward, member = cart.member;
+    if (reward == null) return null;
+    final saleId = _redeemOpen = cart.saleId;
+    await store.setMeta('redeem_open', saleId); // dicatat dulu: jawaban server bisa hilang di jalan
+    try {
+      final balance = await api.redeem(saleId, member!.code!, reward.product.id);
+      cart.refreshMember(Member(code: member.code, phone: member.phone, username: member.username, balance: balance,
+          cardUrl: member.cardUrl));
+      return null;
+    } on ApiError catch (e) {
+      return e.status == 409 ? e.message : 'Server sedang bermasalah. Coba lagi, atau hapus reward-nya.';
+    } catch (_) {
+      return 'Tukar reward butuh internet. Coba lagi, atau hapus reward-nya.';
+    }
+  }
+
+  String? _redeemOpen;
+
+  /// Keranjang berganti transaksi (tersimpan, dikosongkan, ganti member) padahal stamp-nya sudah dipotong.
+  void _releaseIfDropped() {
+    if (_redeemOpen == null || _redeemOpen == cart.saleId) return;
+    _redeemOpen = null;
+    unawaited(store.releaseRedeem(now()).then((_) => _afterWrite()));
+  }
+
   // ---- Sync (PRD K-26)
   Future<void> _afterWrite() async {
     await load();
@@ -222,7 +310,37 @@ class AppState extends ChangeNotifier {
     final outcome = await engine.sync();
     if (outcome != SyncOutcome.busy) online = outcome == SyncOutcome.ok;
     await load();
+    if (outcome == SyncOutcome.ok) unawaited(refreshPhotos());
     return outcome;
+  }
+
+  Future<void>? _photoJob;
+
+  /// Samakan foto menu di HP dengan snapshot (PRD M-03). Di luar sync() supaya internet lambat tidak menahan
+  /// pengiriman transaksi; yang gagal dicoba lagi setelah sync berikutnya.
+  Future<void> refreshPhotos() => _photoJob ??= _refreshPhotos().whenComplete(() => _photoJob = null);
+
+  Future<void> _refreshPhotos() async {
+    final wanted = {for (final p in snapshot?.products ?? const <Product>[]) if (p.photo != null) p.photo!: p.id};
+    try {
+      for (final hash in photos.keys.toSet().difference(wanted.keys.toSet())) {
+        await store.deletePhoto(hash);
+        photos.remove(hash);
+      }
+      for (final MapEntry(key: hash, value: productId) in wanted.entries) {
+        if (photos.containsKey(hash)) continue;
+        try {
+          final bytes = await api.photo(productId);
+          await store.savePhoto(hash, bytes);
+          photos[hash] = bytes;
+          notifyListeners();
+        } on ApiError catch (e) {
+          if (e.status != 404) rethrow; // 404: fotonya baru dihapus owner; snapshot berikutnya sudah tanpa foto
+        }
+      }
+    } catch (e) {
+      debugPrint('foto menu gagal: $e');
+    }
   }
 
   /// Pemicu sync selama app terbuka (PRD K-26): tiap 5 menit, saat jaringan kembali, saat app dibuka lagi.
@@ -251,6 +369,7 @@ class AppState extends ChangeNotifier {
     await store.wipe();
     activated = false;
     snapshot = null;
+    photos = {};
     staff = null;
     online = false;
     cart.clear();

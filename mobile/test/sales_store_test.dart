@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kasir/core/format.dart';
 import 'package:kasir/core/ids.dart';
@@ -69,7 +71,25 @@ void main() {
     expect(await store.openShift(), isNull);
     final last = (await store.pendingBatch(100)).last.toEvent();
     expect(last['type'], 'shift.closed');
-    expect(last['data'], {'shift_id': shift.id, 'staff_id': 'u-kasir', 'closed_at': '2026-11-19T03:00:00.000Z', 'counted_cash': 103000});
+    expect(last['data'], {
+      'shift_id': shift.id, 'staff_id': 'u-kasir', 'closed_at': '2026-11-19T03:00:00.000Z', 'counted_cash': 103000,
+      'sales_count': 1, 'sales_total': 15000, // void tidak dihitung
+    });
+  });
+
+  test('riwayat tidak dipotong, terbaru di atas (PRD K-15)', () async {
+    final batch = store.db.batch();
+    for (var i = 0; i < 600; i++) {
+      final s = sale(shift.id, total: i, at: t0.add(Duration(minutes: i)));
+      batch.insert('sales', {
+        'id': s['sale_id'], 'shift_id': shift.id, 'receipt_no': 'R$i', 'created_at': s['created_at'], 'total': i,
+        'status': 'COMPLETED', 'payload': jsonEncode(s),
+      });
+    }
+    await batch.commit(noResult: true);
+    final rows = await store.history();
+    expect([rows.length, rows.first.total, rows.last.total], [600, 599, 0]);
+    expect((rows.last.payload['payments'] as List).single['method'], 'CASH');
   });
 
   test('bersihkan data terkirim > 7 hari; shift terbuka & data belum terkirim tetap ada', () async {

@@ -17,11 +17,5 @@
 <td>{{ log.get_action_display }}</td><td>{{ log.object_type|default:"-" }}</td><td>{{ log.detail }}</td></tr>
 {% empty %}<tr><td colspan="5">Belum ada data.</td></tr>{% endfor %}
 </tbody></table></div>
-{% if page_obj.has_other_pages %}
-<nav><ul>
-  {% if page_obj.has_previous %}<li><a href="?{{ query }}&amp;page={{ page_obj.previous_page_number }}">Sebelumnya</a></li>{% endif %}
-  <li>Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</li>
-  {% if page_obj.has_next %}<li><a href="?{{ query }}&amp;page={{ page_obj.next_page_number }}">Berikutnya</a></li>{% endif %}
-</ul></nav>
-{% endif %}
+{% include "reports/_pages.html" %}
 {% endblock %}

@@ -13,10 +13,15 @@ Future<Store> memoryStore() async {
   return Store(await openDb(inMemoryDatabasePath, singleInstance: false, factory: databaseFactoryFfi));
 }
 
+/// PNG 10×2 piksel: baris 1 = 9 hitam + 1 putih, baris 2 transparan.
+const logoPng =
+    'iVBORw0KGgoAAAANSUhEUgAAAAoAAAACCAYAAABhYU3QAAAAFklEQVR4nGNkYGD4z0AA/P9PUAkCAADR0gP+flYiwQAAAABJRU5ErkJggg==';
+
 /// Snapshot master seperti keluaran GET /sync/master (backend/api/snapshot.py).
-Map<String, dynamic> snapshotJson({bool taxEnabled = false, bool voidNeedsManager = false, String minAppVersion = '1.0.0'}) => {
-      'min_app_version': minAppVersion,
-      'business': {'name': 'Kopi Uji', 'receipt_footer': 'IG @kopiuji'},
+Map<String, dynamic> snapshotJson({bool taxEnabled = false, bool voidNeedsManager = false}) => {
+      'business': {
+        'name': 'Kopi Uji', 'receipt_footer': 'IG @kopiuji', 'contact': 'WA 0800-1111-2222', 'color': '#0a7d55', 'logo': null,
+      },
       'outlet': {
         'id': 'o1', 'code': 'GRB01', 'name': 'Gerobak Sudirman', 'type': 'MOBILE', 'timezone': 'Asia/Jakarta',
         'tax_enabled': taxEnabled, 'tax_rate_bp': 1000, 'tax_inclusive': false, 'rounding_unit': 0,
@@ -33,9 +38,9 @@ Map<String, dynamic> snapshotJson({bool taxEnabled = false, bool voidNeedsManage
       ],
       'products': [
         {'id': 'p-eskopi', 'category_id': 'c1', 'name': 'Es Kopi Susu', 'price': 18000, 'earns_stamp': true,
-         'sort': 1, 'modifier_group_ids': ['g-ukuran']},
+         'sort': 1, 'photo': null, 'modifier_group_ids': ['g-ukuran']},
         {'id': 'p-americano', 'category_id': 'c1', 'name': 'Americano', 'price': 15000, 'earns_stamp': true,
-         'sort': 2, 'modifier_group_ids': <String>[]},
+         'sort': 2, 'photo': null, 'modifier_group_ids': <String>[]},
       ],
       'modifier_groups': [
         {'id': 'g-ukuran', 'name': 'Ukuran', 'required': true, 'multi': false, 'sort': 1, 'options': [
@@ -44,5 +49,15 @@ Map<String, dynamic> snapshotJson({bool taxEnabled = false, bool voidNeedsManage
         ]},
       ],
       'payment_methods': ['CASH', 'QRIS', 'TRANSFER', 'EWALLET'],
+      'card_base_url': 'https://card.uji',
       'stamp_rule': null,
+    };
+
+/// Snapshot dengan program stamp yang sudah dimulai: 10 stamp = 1 Americano atau Es Kopi Susu.
+Map<String, dynamic> stampSnapshot() => {
+      ...snapshotJson(),
+      'stamp_rule': {
+        'version': 1, 'stamps_per_reward': 10, 'daily_cap': 10, 'reward_product_ids': ['p-americano', 'p-eskopi', 'p-lain'],
+        'terms_version': 'v1', 'terms_summary': 'Ringkasan uji',
+      },
     };

@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import F
 from django.utils import timezone
@@ -27,16 +28,22 @@ class Tenant(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
     name = models.CharField("Nama usaha", max_length=120)
+    logo = models.BinaryField("Logo", null=True, blank=True, editable=True)
+    primary_color = models.CharField("Warna utama", max_length=7, default="#6f4e37",
+                                     validators=[RegexValidator(r"^#[0-9a-fA-F]{6}\Z", "Format warna: #RRGGBB.")])
+    contact = models.CharField("Kontak", max_length=200, blank=True,
+                               help_text="Alamat, no HP, atau akun media sosial. Tampil di struk.")
     receipt_footer = models.CharField("Footer struk", max_length=200, blank=True)
     payment_methods = models.CharField("Metode pembayaran aktif", max_length=60,
                                        default="CASH,QRIS,TRANSFER,EWALLET")
     master_version = models.BigIntegerField(default=1, editable=False)
     next_device_no = models.PositiveIntegerField(default=1, editable=False)
+    resend_requested_at = models.DateTimeField(null=True, editable=False)  # manage.py request_resend
 
-    COUNTERS = ("master_version", "next_device_no")
+    COUNTERS = ("master_version", "next_device_no", "resend_requested_at")
 
     def save(self, *args, **kwargs):
-        # Counter hanya boleh berubah lewat UPDATE atomik (F()); save() biasa tidak boleh menimpanya
+        # Kolom ini hanya boleh berubah lewat UPDATE atomik; save() biasa tidak boleh menimpanya
         # dengan nilai basi dari memori.
         if not self._state.adding and kwargs.get("update_fields") is None:
             kwargs["update_fields"] = [f.name for f in self._meta.concrete_fields
@@ -147,6 +154,10 @@ class AuditLog(TenantScoped):
         DEVICE_REVOKE = "device_revoke", "Device dicabut"
         VOID = "void", "Void"
         DISCOUNT = "discount", "Diskon"
+        STAMP_ADJUST = "stamp_adjust", "Koreksi stamp"
+        CARD_ISSUE = "card_issue", "QR kartu baru"
+        MEMBER_BLOCK = "member_block", "Blokir member"
+        MEMBER_DELETE = "member_delete", "Member dihapus"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
     at = models.DateTimeField(default=timezone.now)

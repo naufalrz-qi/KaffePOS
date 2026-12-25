@@ -42,13 +42,16 @@ class SaleRow {
         createdAt = DateTime.parse(r['created_at'] as String),
         total = r['total'] as int,
         voided = r['status'] == 'VOIDED',
-        payload = jsonDecode(r['payload'] as String) as Map<String, dynamic>;
+        _json = r['payload'] as String;
 
   final String id, shiftId, receiptNo;
   final DateTime createdAt;
   final int total;
   final bool voided;
-  final Map<String, dynamic> payload;
+  final String _json;
+
+  /// Dibaca saat dipakai saja: riwayat 7 hari bisa ribuan baris, yang tampil di layar cuma belasan.
+  late final payload = jsonDecode(_json) as Map<String, dynamic>;
 }
 
 /// Operasi transaksi. Setiap perubahan + event outbox-nya ditulis dalam SATU transaksi SQLite (desain §6.2).
@@ -101,8 +104,21 @@ extension SalesStore on Store {
           'status': 'COMPLETED',
           'payload': jsonEncode(full),
         });
-        await addEvent(tx, 'sale.completed', full, now);
+        await addEvent(tx, 'sale.completed', {...full}..remove('local'), now);
         return full;
+      });
+
+  /// Pendaftaran member (PRD K-22) & terbit ulang kartu (PRD K-25): hanya lewat outbox, tidak ada daftar member di HP.
+  Future<void> addMemberEvent(String type, Map<String, Object?> data, DateTime now) => addEvent(db, type, data, now);
+
+  /// Stamp yang sudah (atau mungkin sudah) dipotong server untuk transaksi yang tidak jadi disimpan: minta dikembalikan.
+  Future<void> releaseRedeem(DateTime now) => db.transaction((tx) async {
+        final open = await tx.query('meta', where: "key = 'redeem_open'");
+        if (open.isEmpty) return;
+        final saleId = open.single['value'];
+        final sold = await tx.query('sales', columns: ['id'], where: 'id = ?', whereArgs: [saleId]);
+        if (sold.isEmpty) await addEvent(tx, 'redeem.cancelled', {'sale_id': saleId}, now);
+        await tx.delete('meta', where: "key = 'redeem_open'");
       });
 
   Future<void> voidSale({
@@ -140,16 +156,22 @@ extension SalesStore on Store {
         salesCount: sales.length, salesTotal: salesTotal);
   }
 
+  /// Jumlah & total penjualan versi HP ikut dikirim supaya server bisa mencocokkannya (PRD K-30).
   Future<void> closeShift({required Shift shift, required String staffId, required int countedCash, required DateTime now}) =>
       db.transaction((tx) async {
+        final sold = (await tx.rawQuery(
+                "SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS total FROM sales WHERE shift_id = ? AND status = 'COMPLETED'",
+                [shift.id]))
+            .single;
         await tx.update('shifts', {'closed_at': isoUtc(now), 'counted_cash': countedCash}, where: 'id = ?', whereArgs: [shift.id]);
-        await addEvent(tx, 'shift.closed',
-            {'shift_id': shift.id, 'staff_id': staffId, 'closed_at': isoUtc(now), 'counted_cash': countedCash}, now);
+        await addEvent(tx, 'shift.closed', {
+          'shift_id': shift.id, 'staff_id': staffId, 'closed_at': isoUtc(now), 'counted_cash': countedCash,
+          'sales_count': sold['n'], 'sales_total': sold['total'],
+        }, now);
       });
 
-  /// Riwayat di HP (PRD K-15): isi tabel `sales` = shift berjalan + 7 hari terakhir.
-  Future<List<SaleRow>> history() async =>
-      [for (final r in await db.query('sales', orderBy: 'created_at DESC', limit: 500)) SaleRow(r)];
+  /// Riwayat di HP (PRD K-15): seluruh isi tabel `sales` = shift berjalan + 7 hari terakhir (lihat [cleanup]).
+  Future<List<SaleRow>> history() async => [for (final r in await db.query('sales', orderBy: 'created_at DESC')) SaleRow(r)];
 
   /// Hapus data terkirim yang lebih tua dari 7 hari (desain §6.2). Penjualan shift yang masih terbuka
   /// dan event yang belum terkirim tidak pernah dihapus.

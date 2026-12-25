@@ -2,8 +2,10 @@ import json
 import uuid
 
 import pytest
+from django.db import DatabaseError, connection
 from django.utils import timezone
 
+from api.push import HANDLERS
 from core.models import Device, User
 from sales.models import CashMovement, Sale, Shift
 
@@ -113,7 +115,7 @@ def test_sale_is_stored_once_with_snapshot(client, auth, kasir):
     assert push(client, auth, shift_opened(sid, kasir), sale_event(sale_id, sid, kasir))[0] == ["ok", "ok"]
     assert push(client, auth, sale_event(sale_id, sid, kasir))[0] == ["duplicate"]
     sale = Sale.objects.get(pk=sale_id)
-    assert (sale.total, sale.flags, sale.local_hour, sale.member_ref) == (46000, "", 10, "+6281234567890")
+    assert (sale.total, sale.flags, sale.local_hour, sale.member_ref) == (46000, "member_unknown", 10, "…7890")
     item = sale.items.get()
     assert (item.line_total, item.modifiers.get().name) == (46000, "Large")
     assert sale.payments.get().change_amount == 4000
@@ -122,13 +124,13 @@ def test_sale_is_stored_once_with_snapshot(client, auth, kasir):
 def test_wrong_total_is_accepted_and_flagged(client, auth, kasir):
     sid, sale_id = uuid.uuid4(), uuid.uuid4()
     push(client, auth, shift_opened(sid, kasir), sale_event(sale_id, sid, kasir, total=40000))
-    assert Sale.objects.get(pk=sale_id).flags == "total_mismatch"
+    assert Sale.objects.get(pk=sale_id).flags == "total_mismatch,member_unknown"
 
 
 def test_duplicate_receipt_number_is_flagged(client, auth, kasir):
     sid, first, second = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     push(client, auth, shift_opened(sid, kasir), sale_event(first, sid, kasir), sale_event(second, sid, kasir))
-    assert Sale.objects.get(pk=second).flags == "duplicate_receipt_no"
+    assert Sale.objects.get(pk=second).flags == "duplicate_receipt_no,member_unknown"
 
 
 def test_void_is_idempotent_and_excluded_from_expected_cash(client, auth, kasir):
@@ -207,3 +209,81 @@ def test_void_is_audited_once(client, auth, kasir):
     push(client, auth, sale_voided(sale_id, kasir))
     log = AuditLog.objects.get(action="void")
     assert log.actor == kasir and "salah input" in log.detail and log.object_id == str(sale_id)
+
+
+@pytest.mark.parametrize("label", ["x" * 39 + "\U0001F600", "x" * 41, "\U0001F468\u200D\U0001F469\u200D\U0001F467" * 40],
+                         ids=["emoji di tepi", "41 huruf", "emoji gabungan"])
+def test_long_text_from_phone_is_clipped_not_rejected(client, auth, kasir, label):
+    """HP menghitung satu emoji sebagai 1 karakter, nvarchar(40) menghitungnya 2 unit atau lebih."""
+    sid, sale_id = uuid.uuid4(), uuid.uuid4()
+    _, ev = sale_event(sale_id, sid, kasir)
+    ev["customer_label"] = label
+    ev["discount_reason"] = ev["items"][0]["note"] = ev["payments"][0]["reference"] = label * 4
+    _, void = sale_voided(sale_id, kasir)
+    void["reason"] = label * 4
+    statuses, _ = push(client, auth, shift_opened(sid, kasir), ("sale.completed", ev), ("sale.voided", void))
+    assert statuses == ["ok", "ok", "ok"]
+    stored = Sale.objects.get(pk=sale_id).customer_label
+    assert label.startswith(stored) and len(stored.encode("utf-16-le")) // 2 in (39, 40)
+
+
+def test_failed_event_is_retried_and_does_not_block_the_batch(client, auth, kasir, device):
+    """Gagal simpan bukan "duplicate" (HP akan menganggapnya terkirim) dan tidak menahan event lain."""
+    sid, first, clash, broken, last = (uuid.uuid4() for _ in range(5))
+    events = {pk: sale_event(pk, sid, kasir, receipt=f"R-{n}") for n, pk in enumerate((first, clash, broken, last))}
+    events[clash][1]["payments"][0]["id"] = events[first][1]["payments"][0]["id"]  # bentrok primary key
+    events[broken][1]["items"][0]["qty"] = 3_000_000_000  # di luar kolom int
+    statuses, _ = push(client, auth, shift_opened(sid, kasir), *events.values())
+    assert statuses == ["ok", "ok", "retry", "retry", "ok"]
+    assert set(Sale.objects.values_list("pk", flat=True)) == {first, last}
+    device.refresh_from_db()
+    assert device.pending_count == 2  # yang harus dikirim ulang tetap terlihat di dashboard
+
+
+def test_shift_close_records_closer_and_phone_totals(client, auth, kasir, tctx):
+    budi = User.objects.create_user(username="budi", tenant=tctx, display_name="Budi")
+    sid, sale_id = uuid.uuid4(), uuid.uuid4()
+    kind, ev = shift_closed(sid, budi, counted=146000)
+    push(client, auth, shift_opened(sid, kasir), sale_event(sale_id, sid, kasir),
+         (kind, ev | {"sales_count": 1, "sales_total": 46000}))
+    shift = Shift.objects.get(pk=sid)
+    assert (shift.staff, shift.closed_by, shift.reported_count, shift.reported_total) == (kasir, budi, 1, 46000)
+
+
+def test_events_after_close_recount_expected_cash(client, auth, kasir):
+    """Event yang sempat gagal bisa baru diterima setelah shift ditutup; kas seharusnya harus ikut berubah."""
+    sid, sale_id = uuid.uuid4(), uuid.uuid4()
+    push(client, auth, shift_opened(sid, kasir, cash=100000), shift_closed(sid, kasir, counted=146000))
+
+    def after(event):
+        assert push(client, auth, event)[0] == ["ok"]
+        return Shift.objects.get(pk=sid).expected_cash
+    assert after(sale_event(sale_id, sid, kasir)) == 146000
+    assert after(cash_moved(sid, kasir, 15000)) == 131000
+    assert after(sale_voided(sale_id, kasir)) == 85000
+
+
+@pytest.mark.parametrize("sent, stored", [
+    ({"duration_s": 24, "online": False}, (24, False)),
+    ({}, (None, None)),  # app versi lama
+    ({"duration_s": -90, "online": True}, (None, True)),  # jam HP dimundurkan di tengah transaksi
+    ({"duration_s": 10**12, "online": None}, (None, None)),
+])
+def test_pilot_metrics_never_reject_a_sale(client, auth, kasir, sent, stored):
+    sid, sale_id = uuid.uuid4(), uuid.uuid4()
+    kind, ev = sale_event(sale_id, sid, kasir)
+    assert push(client, auth, shift_opened(sid, kasir), (kind, ev | sent))[0] == ["ok", "ok"]
+    assert Sale.objects.values_list("duration_s", "online").get() == stored
+
+
+@pytest.mark.django_db(transaction=True)
+def test_aborted_transaction_fails_the_whole_push(client, auth, kasir, monkeypatch):
+    """Deadlock membatalkan semua event di push itu, jadi tidak boleh ada yang dijawab "ok"."""
+    def deadlock(device, data):
+        connection.cursor().execute("ROLLBACK")  # yang dilakukan SQL Server ke korban deadlock
+        raise DatabaseError("deadlock")
+    monkeypatch.setitem(HANDLERS, "uji.deadlock", deadlock)
+    sid = uuid.uuid4()
+    with pytest.raises(DatabaseError, match="deadlock"):
+        push(client, auth, shift_opened(sid, kasir), ("uji.deadlock", {}))
+    assert not Shift.objects.filter(pk=sid).exists()

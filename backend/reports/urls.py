@@ -4,6 +4,8 @@ from . import views
 
 urlpatterns = [
     path("", views.Beranda.as_view(), name="home"),
+    path("transaksi/", views.Transaksi.as_view(), name="transaksi"),
+    path("transaksi/<uuid:pk>/", views.TransaksiDetail.as_view(), name="transaksi_detail"),
     path("laporan/", views.Laporan.as_view(tab="laporan"), name="laporan"),
     path("laporan/produk/", views.Laporan.as_view(tab="laporan_produk"), name="laporan_produk"),
     path("laporan/shift/", views.Laporan.as_view(tab="laporan_shift"), name="laporan_shift"),
