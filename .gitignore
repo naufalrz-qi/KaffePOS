@@ -8,3 +8,5 @@ deploy/.env
 deploy/backup/
 deploy/rclone/
 mobile/rilis.json
+.claude/launch.json
+.claude/settings.local.json
