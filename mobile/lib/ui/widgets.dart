@@ -30,11 +30,31 @@ class EmptyState extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 64, color: Sky.c500),
+            Icon(icon, size: 64, color: Warna.garisIsian),
             const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: Sky.c800)),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: Warna.teksRedup)),
           ]),
         ),
+      );
+}
+
+/// Tombol aksi utama setinggi 56 dp dan selebar tempatnya. Cukup satu per layar.
+class TombolUtama extends StatelessWidget {
+  const TombolUtama({super.key, required this.icon, required this.label, required this.onPressed});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(56),
+          textStyle: Theme.of(context).textTheme.titleLarge,
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
       );
 }
 

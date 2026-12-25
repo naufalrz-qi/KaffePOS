@@ -14,6 +14,30 @@ abstract final class Sky {
   static const c950 = Color(0xFF082F49);
 }
 
+/// Warna app kasir, dinamai menurut fungsinya (docs/RENCANA-UI.md bagian 2).
+/// Kontras tiap pasangan latar dan teks diperiksa di test/theme_test.dart.
+abstract final class Warna {
+  static const latar = Color(0xFFF1F5F9);
+  static const permukaan = Color(0xFFFFFFFF);
+  static const garis = Color(0xFFCBD5E1); // hiasan saja, terlalu pucat untuk teks
+  static const garisIsian = Color(0xFF64748B);
+  static const teks = Color(0xFF0F172A);
+  static const teksRedup = Color(0xFF475569);
+  static const aksen = Color(0xFF0369A1);
+  static const aksenLembut = Color(0xFFE0F2FE);
+  static const diAksenLembut = Color(0xFF075985);
+  static const peringatan = Color(0xFFFEF3C7);
+  static const diPeringatan = Color(0xFF78350F);
+  static const bahaya = Color(0xFFFEE2E2);
+  static const diBahaya = Color(0xFF991B1B);
+  static const sukses = Color(0xFFDCFCE7);
+  static const diSukses = Color(0xFF166534);
+}
+
+/// Durasi gerak buatan sendiri. Nol kalau "hapus animasi" aktif di pengaturan HP.
+Duration durasiGerak(BuildContext context, Duration normal) =>
+    MediaQuery.disableAnimationsOf(context) ? Duration.zero : normal;
+
 /// Tema app kasir. Ukuran tombol besar tetap diatur di halaman masing-masing.
 ThemeData kasirTheme() {
   const rounded = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14)));

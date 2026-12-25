@@ -21,4 +21,42 @@ void main() {
     // Judul AppBar tebal 20sp termasuk teks besar, cukup 3:1.
     expect(contrast(theme.appBarTheme.foregroundColor!, theme.appBarTheme.backgroundColor!), greaterThanOrEqualTo(3));
   });
+
+  const pasanganTeks = {
+    'teks di latar': (Warna.teks, Warna.latar),
+    'teks di permukaan': (Warna.teks, Warna.permukaan),
+    'teks redup di latar': (Warna.teksRedup, Warna.latar),
+    'teks redup di permukaan': (Warna.teksRedup, Warna.permukaan),
+    'aksen di latar': (Warna.aksen, Warna.latar),
+    'aksen di permukaan': (Warna.aksen, Warna.permukaan),
+    'putih di aksen': (Colors.white, Warna.aksen),
+    'aksen lembut': (Warna.diAksenLembut, Warna.aksenLembut),
+    'peringatan': (Warna.diPeringatan, Warna.peringatan),
+    'bahaya': (Warna.diBahaya, Warna.bahaya),
+    'bahaya di latar': (Warna.diBahaya, Warna.latar),
+    'sukses': (Warna.diSukses, Warna.sukses),
+  };
+  for (final MapEntry(key: nama, value: (teks, latar)) in pasanganTeks.entries) {
+    test('$nama terbaca di bawah matahari (kontras WCAG AA, PRD §12)', () {
+      expect(contrast(teks, latar), greaterThanOrEqualTo(4.5));
+    });
+  }
+
+  test('tepi kolom isian terlihat (kontras WCAG 1.4.11)', () {
+    expect(contrast(Warna.garisIsian, Warna.permukaan), greaterThanOrEqualTo(3));
+  });
+
+  testWidgets('durasi gerak jadi nol saat animasi dimatikan di pengaturan HP', (tester) async {
+    for (final (mati, hasil) in [(false, 150), (true, 0)]) {
+      late Duration durasi;
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(disableAnimations: mati),
+        child: Builder(builder: (context) {
+          durasi = durasiGerak(context, const Duration(milliseconds: 150));
+          return const SizedBox();
+        }),
+      ));
+      expect(durasi.inMilliseconds, hasil);
+    }
+  });
 }

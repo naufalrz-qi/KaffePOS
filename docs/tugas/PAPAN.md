@@ -4,7 +4,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 1
 
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
-| T01 | Nama warna baru, durasi gerak, dan tombol utama siap dipakai | A | - | Siap |
+| T01 | Nama warna baru, durasi gerak, dan tombol utama siap dipakai | A | - | Selesai |
 | T02 | Layar keranjang, member, dan pembayaran memakai warna dan tombol baru | A | T01 | Siap |
 | T03 | Layar jualan, riwayat, dan bar status sync memakai warna baru | A | T01 | Siap |
 | T04 | Layar aktivasi, login, shift, dan Berhasil memakai warna dan tombol baru | A | T01 | Siap |
