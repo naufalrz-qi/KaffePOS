@@ -87,11 +87,10 @@ class _CloseShiftPageState extends State<CloseShiftPage> {
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            child: TombolUtama(
+              icon: Icons.lock_clock,
+              label: 'Tutup shift',
               onPressed: _busy || _counted.text.isEmpty ? null : _close,
-              icon: const Icon(Icons.lock_clock),
-              label: const Text('Tutup shift', style: TextStyle(fontSize: 20)),
             ),
           ),
         ),

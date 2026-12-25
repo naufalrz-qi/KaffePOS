@@ -65,13 +65,13 @@ class _ActivationPageState extends State<ActivationPage> {
         body: ListView(padding: const EdgeInsets.all(24), children: [
           const CircleAvatar(
             radius: 44,
-            backgroundColor: Sky.c100,
-            child: Icon(Icons.local_cafe, size: 48, color: Sky.c700),
+            backgroundColor: Warna.aksenLembut,
+            child: Icon(Icons.local_cafe, size: 48, color: Warna.aksen),
           ),
           const SizedBox(height: 12),
           Text(appName,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Sky.c900, fontWeight: FontWeight.bold)),
+              style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 16),
           const Text('Minta kode atau QR aktivasi ke owner (menu Device di dashboard). Kode berlaku 15 menit, '
               'hanya bisa dipakai sekali, dan aktivasi butuh internet.'),
@@ -85,18 +85,16 @@ class _ActivationPageState extends State<ActivationPage> {
             decoration: InputDecoration(labelText: 'Kode aktivasi', errorText: _error),
           ),
           const SizedBox(height: 8),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          TombolUtama(
+            icon: Icons.link,
+            label: _busy ? 'Menghubungi server…' : 'Aktifkan',
             onPressed: _busy ? null : _submit,
-            icon: const Icon(Icons.link),
-            label: Text(_busy ? 'Menghubungi server…' : 'Aktifkan', style: const TextStyle(fontSize: 20)),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
             onPressed: _busy ? null : _scan,
             icon: const Icon(Icons.qr_code_scanner),
-            label: const Text('Scan QR', style: TextStyle(fontSize: 20)),
+            label: const Text('Scan QR'),
           ),
         ]),
       );
@@ -167,7 +165,7 @@ class DownloadPage extends StatelessWidget {
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(state.revoked ? Icons.block : Icons.cloud_download_outlined,
-                  size: 72, color: state.revoked ? Theme.of(context).colorScheme.error : Sky.c600),
+                  size: 72, color: state.revoked ? Warna.diBahaya : Warna.aksen),
               const SizedBox(height: 16),
               Text(state.revoked ? 'Device ini sudah dicabut owner.' : 'Data menu belum terunduh. Pastikan ada internet.',
                   textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
@@ -202,15 +200,15 @@ class _StaffCard extends StatelessWidget {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               CircleAvatar(
                 radius: 24,
-                backgroundColor: Sky.c200,
-                foregroundColor: Sky.c900,
+                backgroundColor: Warna.aksenLembut,
+                foregroundColor: Warna.diAksenLembut,
                 child: Text(staff.name.isEmpty ? '?' : staff.name[0].toUpperCase(),
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 8),
               Text(staff.name,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-              Text(_roleLabels[staff.role] ?? staff.role, style: const TextStyle(color: Sky.c700)),
+              Text(_roleLabels[staff.role] ?? staff.role, style: const TextStyle(color: Warna.teksRedup)),
             ]),
           ),
         ),
@@ -301,9 +299,7 @@ class _OpenShiftPageState extends State<OpenShiftPage> {
     final state = widget.state;
     return Scaffold(
       appBar: AppBar(title: Text('Halo, ${state.staff!.name}'), actions: [
-        // Warna TextButton bawaan (biru tua) tidak terbaca di header biru.
         TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: Theme.of(context).appBarTheme.foregroundColor),
           onPressed: state.logout,
           icon: const Icon(Icons.switch_account),
           label: const Text('Ganti staf'),
@@ -313,7 +309,7 @@ class _OpenShiftPageState extends State<OpenShiftPage> {
           itemBuilder: (_) => const [
             PopupMenuItem(
               value: 'reset',
-              child: Row(children: [Icon(Icons.phonelink_erase, color: Sky.c700), SizedBox(width: 12), Text('Reset device')]),
+              child: Row(children: [Icon(Icons.phonelink_erase, color: Warna.teksRedup), SizedBox(width: 12), Text('Reset device')]),
             ),
           ],
         ),
@@ -340,11 +336,10 @@ class _OpenShiftPageState extends State<OpenShiftPage> {
         // Tanpa autofocus: halaman ini juga dibangun di belakang rekap tutup shift, dan keyboard tidak boleh muncul di sana.
         MoneyField(controller: _cash, label: 'Modal awal'),
         const SizedBox(height: 16),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+        TombolUtama(
+          icon: Icons.play_arrow,
+          label: 'Buka shift',
           onPressed: _busy || state.needsUpdate ? null : _open,
-          icon: const Icon(Icons.play_arrow),
-          label: const Text('Buka shift', style: TextStyle(fontSize: 20)),
         ),
       ]),
       bottomNavigationBar: SafeArea(child: SyncStatusBar(state)),

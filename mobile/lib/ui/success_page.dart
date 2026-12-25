@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
@@ -41,76 +40,74 @@ class _SuccessPageState extends State<SuccessPage> {
     final member = sale['local'] as Map?;
     final cardUrl = receiptCardUrl(sale);
     final text = Theme.of(context).textTheme;
-    const strong = TextStyle(color: Sky.c900, fontWeight: FontWeight.bold);
-    // Halaman tanpa AppBar: tanpa ini ikon status bar tetap putih (warisan header biru) dan hilang di latar terang.
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
-      ),
-      child: Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(children: [
-              const Spacer(),
-              const CircleAvatar(
-                radius: 52,
-                backgroundColor: Sky.c100,
-                child: CircleAvatar(
-                  radius: 38,
-                  backgroundColor: Sky.c600,
-                  foregroundColor: Colors.white,
-                  child: Icon(Icons.check_rounded, size: 48),
+    // Tanpa AppBar, ikon status bar tetap gelap: mengikuti header terang di layar sebelumnya.
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(children: [
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  child: Column(children: [
+                    const CircleAvatar(
+                      radius: 52,
+                      backgroundColor: Warna.sukses,
+                      child: CircleAvatar(
+                        radius: 38,
+                        backgroundColor: Warna.diSukses,
+                        foregroundColor: Colors.white,
+                        child: Icon(Icons.check_rounded, size: 48),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text('Berhasil', style: text.headlineMedium),
+                    Text(sale['receipt_no'] as String, style: const TextStyle(color: Warna.teksRedup)),
+                    const SizedBox(height: 16),
+                    Text(rp(sale['total'] as int), style: text.displaySmall),
+                    if (pay['change'] != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: const BoxDecoration(color: Warna.aksenLembut, borderRadius: BorderRadius.all(Radius.circular(999))),
+                        child: Text('Kembalian ${rp(pay['change'] as int)}', style: text.headlineSmall?.copyWith(color: Warna.diAksenLembut)),
+                      ),
+                    ],
+                    if (member != null) ...[
+                      const SizedBox(height: 12),
+                      Text((member['stamps'] as int) > 0 ? '${member['member']} · +${member['stamps']} stamp' : '${member['member']}',
+                          style: text.titleMedium?.copyWith(color: Warna.teksRedup)),
+                    ],
+                  ]),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text('Berhasil', style: text.headlineMedium?.merge(strong)),
-              Text(sale['receipt_no'] as String, style: const TextStyle(color: Sky.c700)),
-              const SizedBox(height: 16),
-              Text(rp(sale['total'] as int), style: text.displaySmall?.merge(strong)),
-              if (pay['change'] != null) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: const BoxDecoration(color: Sky.c100, borderRadius: BorderRadius.all(Radius.circular(999))),
-                  child: Text('Kembalian ${rp(pay['change'] as int)}', style: text.headlineSmall?.copyWith(color: Sky.c800)),
-                ),
-              ],
-              if (member != null) ...[
-                const SizedBox(height: 12),
-                Text((member['stamps'] as int) > 0 ? '${member['member']} · +${member['stamps']} stamp' : '${member['member']}',
-                    style: text.titleMedium?.copyWith(color: Sky.c800)),
-              ],
-              const Spacer(),
-              if (cardUrl != null) ...[
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => CardQrPage(widget.state, cardUrl, '${member!['member']}'))),
-                  icon: const Icon(Icons.qr_code_2),
-                  label: const Text('QR kartu member'),
-                ),
-                const SizedBox(height: 12),
-              ],
-              Row(children: [
-                Expanded(
-                    child: OutlinedButton.icon(onPressed: _print, icon: const Icon(Icons.print_outlined), label: const Text('Cetak'))),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                      onPressed: () => shareLines(_lines, url: receiptCardUrl(widget.sale)), icon: const Icon(Icons.share), label: const Text('Bagikan')),
-                ),
-              ]),
+            ),
+            const SizedBox(height: 12),
+            if (cardUrl != null) ...[
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => CardQrPage(widget.state, cardUrl, '${member!['member']}'))),
+                icon: const Icon(Icons.qr_code_2),
+                label: const Text('QR kartu member'),
+              ),
               const SizedBox(height: 12),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.add),
-                label: const Text('Transaksi baru', style: TextStyle(fontSize: 20)),
+            ],
+            Row(children: [
+              Expanded(
+                  child: OutlinedButton.icon(onPressed: _print, icon: const Icon(Icons.print_outlined), label: const Text('Cetak'))),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                    onPressed: () => shareLines(_lines, url: receiptCardUrl(widget.sale)), icon: const Icon(Icons.share), label: const Text('Bagikan')),
               ),
             ]),
-          ),
+            const SizedBox(height: 12),
+            TombolUtama(
+              icon: Icons.add,
+              label: 'Transaksi baru',
+              onPressed: () => Navigator.pop(context),
+            ),
+          ]),
         ),
       ),
     );
