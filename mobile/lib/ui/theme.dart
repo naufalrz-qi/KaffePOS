@@ -1,19 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Palet biru langit (skala "sky" Tailwind). Teks putih hanya di atas [c600] ke atas;
-/// biru yang lebih muda kontrasnya terlalu rendah untuk dibaca di bawah matahari (PRD §12).
-abstract final class Sky {
-  static const c50 = Color(0xFFF0F9FF);
-  static const c100 = Color(0xFFE0F2FE);
-  static const c200 = Color(0xFFBAE6FD);
-  static const c500 = Color(0xFF0EA5E9);
-  static const c600 = Color(0xFF0284C7);
-  static const c700 = Color(0xFF0369A1);
-  static const c800 = Color(0xFF075985);
-  static const c900 = Color(0xFF0C4A6E);
-  static const c950 = Color(0xFF082F49);
-}
-
 /// Warna app kasir, dinamai menurut fungsinya (docs/RENCANA-UI.md bagian 2).
 /// Kontras tiap pasangan latar dan teks diperiksa di test/theme_test.dart.
 abstract final class Warna {
@@ -38,47 +24,84 @@ abstract final class Warna {
 Duration durasiGerak(BuildContext context, Duration normal) =>
     MediaQuery.disableAnimationsOf(context) ? Duration.zero : normal;
 
-/// Tema app kasir. Ukuran tombol besar tetap diatur di halaman masing-masing.
+/// Angka selebar sama, supaya nominal tidak bergoyang saat berubah.
+TextStyle _huruf(double ukuran, [FontWeight? tebal]) =>
+    TextStyle(fontSize: ukuran, fontWeight: tebal, fontFeatures: const [FontFeature.tabularFigures()]);
+
+/// Tema app kasir. Lima ukuran huruf: 14 keterangan, 16 isi, 20 judul, 28 angka penting, 40 angka terbesar.
 ThemeData kasirTheme() {
-  const rounded = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14)));
+  const bentuk = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12)));
+  const tinggiTombol = Size(64, 48);
+  final huruf = TextTheme(
+    displayLarge: _huruf(40, FontWeight.w700),
+    displayMedium: _huruf(40, FontWeight.w700),
+    displaySmall: _huruf(40, FontWeight.w700),
+    headlineLarge: _huruf(28, FontWeight.w700),
+    headlineMedium: _huruf(28, FontWeight.w700),
+    headlineSmall: _huruf(28, FontWeight.w700),
+    titleLarge: _huruf(20, FontWeight.w600),
+    titleMedium: _huruf(16, FontWeight.w600),
+    titleSmall: _huruf(14, FontWeight.w600),
+    bodyLarge: _huruf(16),
+    bodyMedium: _huruf(14),
+    bodySmall: _huruf(14),
+    labelLarge: _huruf(16, FontWeight.w600),
+    labelMedium: _huruf(14),
+    labelSmall: _huruf(14),
+  );
   return ThemeData(
     colorScheme: ColorScheme.fromSeed(
-      seedColor: Sky.c500,
-      primary: Sky.c700,
+      seedColor: Warna.aksen,
+      primary: Warna.aksen,
       onPrimary: Colors.white,
-      primaryContainer: Sky.c100,
-      onPrimaryContainer: Sky.c900,
-      secondaryContainer: Sky.c200,
-      onSecondaryContainer: Sky.c900,
-      onSurface: Sky.c950,
+      primaryContainer: Warna.aksenLembut,
+      onPrimaryContainer: Warna.diAksenLembut,
+      secondaryContainer: Warna.aksenLembut,
+      onSecondaryContainer: Warna.diAksenLembut,
+      error: Warna.diBahaya,
+      onError: Colors.white,
+      errorContainer: Warna.bahaya,
+      onErrorContainer: Warna.diBahaya,
+      surface: Warna.permukaan,
+      onSurface: Warna.teks,
+      onSurfaceVariant: Warna.teksRedup,
+      surfaceContainerLow: Warna.permukaan, // sheet dan chip
+      surfaceContainer: Warna.permukaan, // menu titik tiga
+      surfaceContainerHigh: Warna.permukaan, // dialog
+      outline: Warna.garisIsian,
+      outlineVariant: Warna.garis,
+      surfaceTint: Colors.transparent,
     ),
-    scaffoldBackgroundColor: Sky.c50,
+    textTheme: huruf,
+    scaffoldBackgroundColor: Warna.latar,
     appBarTheme: const AppBarThemeData(
-      backgroundColor: Sky.c600,
-      foregroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent, // warna header tidak berubah saat konten digulir
-      titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white),
+      backgroundColor: Warna.latar,
+      foregroundColor: Warna.teks,
+      elevation: 0,
+      scrolledUnderElevation: 0, // header tetap datar saat konten digulir
     ),
     cardTheme: const CardThemeData(
-      color: Colors.white,
+      color: Warna.permukaan,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        side: BorderSide(color: Sky.c200),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
     ),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: rounded)),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: bentuk, minimumSize: tinggiTombol)),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(shape: rounded, side: const BorderSide(color: Sky.c700)),
+      style: OutlinedButton.styleFrom(
+        shape: bentuk,
+        minimumSize: tinggiTombol,
+        backgroundColor: Warna.permukaan,
+        side: const BorderSide(color: Warna.garis),
+      ),
     ),
     inputDecorationTheme: const InputDecorationThemeData(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: Warna.permukaan,
       border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
     ),
-    dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
-    listTileTheme: const ListTileThemeData(iconColor: Sky.c700),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: Sky.c900),
+    dialogTheme: const DialogThemeData(backgroundColor: Warna.permukaan),
+    listTileTheme: const ListTileThemeData(iconColor: Warna.teksRedup),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: Warna.teks),
   );
 }

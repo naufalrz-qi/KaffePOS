@@ -46,6 +46,25 @@ void main() {
     expect(contrast(Warna.garisIsian, Warna.permukaan), greaterThanOrEqualTo(3));
   });
 
+  test('tema memakai warna dan lima ukuran huruf dari Warna', () {
+    final tema = kasirTheme();
+    final s = tema.colorScheme;
+    expect((s.primary, s.onPrimary), (Warna.aksen, Colors.white));
+    expect((s.secondaryContainer, s.onSecondaryContainer), (Warna.aksenLembut, Warna.diAksenLembut));
+    expect((s.error, s.onSurface), (Warna.diBahaya, Warna.teks));
+    expect(tema.scaffoldBackgroundColor, Warna.latar);
+    expect((tema.appBarTheme.backgroundColor, tema.appBarTheme.foregroundColor), (Warna.latar, Warna.teks));
+    final t = tema.textTheme;
+    expect({
+      for (final gaya in [
+        t.displayLarge, t.displayMedium, t.displaySmall, t.headlineLarge, t.headlineMedium, t.headlineSmall, //
+        t.titleLarge, t.titleMedium, t.titleSmall, t.bodyLarge, t.bodyMedium, t.bodySmall, //
+        t.labelLarge, t.labelMedium, t.labelSmall,
+      ])
+        gaya!.fontSize,
+    }, {14, 16, 20, 28, 40});
+  });
+
   testWidgets('durasi gerak jadi nol saat animasi dimatikan di pengaturan HP', (tester) async {
     for (final (mati, hasil) in [(false, 150), (true, 0)]) {
       late Duration durasi;
