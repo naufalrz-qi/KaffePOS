@@ -82,7 +82,7 @@ class _PosPageState extends State<PosPage> {
               for (final (icon, label, action) in _menuItems())
                 PopupMenuItem(
                   value: action,
-                  child: Row(children: [Icon(icon, color: Sky.c700), const SizedBox(width: 12), Text(label)]),
+                  child: Row(children: [Icon(icon, color: Warna.teksRedup), const SizedBox(width: 12), Text(label)]),
                 ),
             ],
           ),
@@ -191,11 +191,11 @@ class _ProductTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final picked = qty > 0;
     return Card(
-      color: picked ? Sky.c100 : Colors.white,
+      color: picked ? Warna.aksenLembut : Warna.permukaan,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: picked ? Sky.c500 : Sky.c200, width: picked ? 2 : 1),
+        side: BorderSide(color: picked ? Warna.aksen : Warna.garis, width: picked ? 2 : 1),
       ),
       child: InkWell(
         onTap: onTap,
@@ -213,7 +213,7 @@ class _ProductTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 if (photo == null) const SizedBox(height: 4),
-                Text(rp(product.price), style: const TextStyle(color: Sky.c700, fontWeight: FontWeight.w600)),
+                Text(rp(product.price), style: TextStyle(color: picked ? Warna.diAksenLembut : Warna.teksRedup, fontWeight: FontWeight.w600)),
               ]),
             ),
           ]),
@@ -223,7 +223,7 @@ class _ProductTile extends StatelessWidget {
               right: 6,
               child: Badge(
                 label: Text('$qty'),
-                backgroundColor: Sky.c700,
+                backgroundColor: Warna.aksen,
                 textColor: Colors.white,
                 largeSize: 22,
                 textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),

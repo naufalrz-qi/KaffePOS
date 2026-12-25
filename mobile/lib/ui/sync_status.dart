@@ -6,9 +6,6 @@ import '../data/store.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-const _offlineBg = Color(0xFFFEF3C7); // amber-100
-const _offlineFg = Color(0xFF78350F); // amber-900, kontras 8:1 di atas amber-100
-
 /// Indikator sync yang selalu terlihat + peringatan (PRD K-27..K-29). Ketuk untuk sync sekarang.
 class SyncStatusBar extends StatelessWidget {
   const SyncStatusBar(this.state, {super.key});
@@ -26,10 +23,10 @@ class SyncStatusBar extends StatelessWidget {
       if (state.rejectedCount > 0) '${state.rejectedCount} data ditolak server. Lihat menu Masalah sync.',
       if (state.needsUpdate) 'Versi aplikasi terlalu lama. Update sebelum buka shift berikutnya.',
     ];
-    // Offline tetap kuning, bukan biru, supaya langsung terlihat beda.
-    final fg = state.online ? Sky.c800 : _offlineFg;
+    // Tenang saat online, kuning saat offline supaya langsung terlihat beda.
+    final fg = state.online ? Warna.teksRedup : Warna.diPeringatan;
     return Material(
-      color: state.online ? Sky.c100 : _offlineBg,
+      color: state.online ? Warna.latar : Warna.peringatan,
       child: InkWell(
         onTap: state.syncNow,
         child: Padding(
@@ -41,10 +38,13 @@ class SyncStatusBar extends StatelessWidget {
                 Icon(state.online ? Icons.cloud_done : Icons.cloud_off, size: 18, color: fg),
                 const SizedBox(width: 6),
                 Text(state.online ? 'Online' : 'Offline', style: const TextStyle(fontWeight: FontWeight.w600)),
-                const Spacer(),
-                Text('Menunggu ${state.pending}'),
                 const SizedBox(width: 12),
-                Text(last == null ? 'Belum pernah sync' : 'Sync ${jam(outletTime(last, tz))}'),
+                Expanded(
+                  child: Wrap(alignment: WrapAlignment.end, spacing: 12, children: [
+                    Text('Menunggu ${state.pending}'),
+                    Text(last == null ? 'Belum pernah sync' : 'Sync ${jam(outletTime(last, tz))}'),
+                  ]),
+                ),
               ]),
               for (final w in warnings) Text(w, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ]),

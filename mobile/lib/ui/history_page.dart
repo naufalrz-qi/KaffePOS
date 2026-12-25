@@ -33,8 +33,8 @@ class HistoryPage extends StatelessWidget {
                   final s = rows[i];
                   return ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: Sky.c100,
-                      foregroundColor: Sky.c700,
+                      backgroundColor: Warna.aksenLembut,
+                      foregroundColor: Warna.diAksenLembut,
                       child: Icon(paymentIcons[((s.payload['payments'] as List).first as Map)['method']] ?? Icons.receipt_long),
                     ),
                     title: Text(s.receiptNo),
