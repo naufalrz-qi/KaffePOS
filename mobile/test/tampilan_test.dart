@@ -133,6 +133,40 @@ void main() {
     }
   }
 
+  /// Kembalian harus utuh tanpa menggulir. Tidak meluber saja belum cukup: isinya bisa tergulir ke balik tombol.
+  for (final skala in const [1.0, 1.3]) {
+    testWidgets('angka kembalian terlihat tanpa menggulir, huruf ×$skala', (tester) async {
+      tester.view.devicePixelRatio = 2;
+      tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
+      tester.view.padding = const FakeViewPadding(top: 48, bottom: 96);
+      tester.platformDispatcher.textScaleFactorTestValue = skala;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await siapkan(tester);
+      final [esKopi, americano] = state.snapshot!.products;
+      state.cart
+        ..clear()
+        ..add(esKopi, const [], qty: 6)
+        ..add(americano, const []); // Rp123.000: enam nominal cepat, jumlah terbanyak
+
+      Future<void> periksa(double tinggi, Widget halaman, String kembalian, Type area) async {
+        tester.view.physicalSize = Size(360, tinggi) * 2;
+        await tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: kasirTheme(), builder: keepAboveSystemBars, home: halaman));
+        if (halaman is PaymentPage) await tester.tap(find.text('200.000'));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.text(kembalian)).bottom, lessThanOrEqualTo(tester.getRect(find.byType(area)).bottom),
+            reason: '$kembalian di tinggi $tinggi');
+      }
+
+      for (final tinggi in const [720.0, 760.0]) {
+        await periksa(tinggi, PaymentPage(state), 'Kembalian Rp77.000', ListView);
+      }
+      for (final tinggi in const [640.0, 760.0]) {
+        await periksa(tinggi, SuccessPage(state, _sale), 'Kembalian Rp50.000', SingleChildScrollView);
+      }
+    });
+  }
+
   test('judul dialog 20 dan memakai jenis huruf tema', () {
     final tema = kasirTheme();
     final judul = tema.dialogTheme.titleTextStyle!;

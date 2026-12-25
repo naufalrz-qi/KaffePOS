@@ -2,19 +2,20 @@
 
 - Kotak: C
 - Fitur: Fondasi gaya app kasir (Paket 1)
-- Bergantung pada: T01, T02, T03, T04, T05, T07
+- Bergantung pada: T01, T02, T03, T04, T05, T07, T08
 
 ## Tujuan
 
 Memastikan pergantian gaya tidak mengubah cara kerja app kasir. Kartu ini hanya memeriksa dan melapor, tidak memperbaiki.
 
-Ini putaran kedua. Putaran pertama menemukan dua masalah tata letak yang diperbaiki di T07; rinciannya ada di bagian Catatan pada papan.
+Ini putaran ketiga. Putaran kedua sudah memeriksa seluruh T01–T05 dan T07 pada commit `b9a286b`: semua kriteria terpenuhi, dengan satu temuan yang diperbaiki di T08. Jadi putaran ini hanya mendalami T08; file lain cukup dibuktikan tidak berubah sejak `b9a286b`. Rincian putaran sebelumnya ada di bagian Catatan pada papan.
 
 ## Wajib dibaca
 
 - `docs/RENCANA-UI.md` bagian 2, 3, dan "Paket 1"
 - `docs/tugas/PAPAN.md`: bagian Asumsi dan Catatan, supaya keputusan yang disengaja dan hal yang sudah dicatat tidak dilaporkan ulang sebagai temuan
-- Seluruh perubahan T01–T05 dan T07, dari perintah pertama di "Cara cek"
+- Seluruh perubahan T08: `git diff b9a286b HEAD -- mobile`
+- `docs/tugas/T08-kembalian-terlihat.md`: Kontrak dan contoh input
 
 ## Boleh diubah
 
@@ -44,8 +45,8 @@ Tanda `\|` di tabel berarti `|`.
 ## Langkah
 
 1. Jalankan semua perintah di "Cara cek" dan bandingkan dengan hasil yang diharapkan.
-2. Baca seluruh diff T01–T05 dan T07. Cocokkan ketujuh tombol dengan tabel di Kontrak.
-3. Periksa setiap butir di "Kriteria selesai" dan tulis buktinya (file dan baris, atau hasil perintah).
+2. Baca seluruh diff T08. Pastikan hanya `payment_page.dart`, `success_page.dart`, dan `tampilan_test.dart` yang berubah sejak `b9a286b`. Cocokkan tombol di kedua halaman itu dengan tabel di Kontrak.
+3. Periksa setiap butir di "Kriteria selesai" dan tulis buktinya (file dan baris, atau hasil perintah). Untuk butir yang hanya menyangkut file di luar T08, buktinya cukup: file itu tidak berubah sejak `b9a286b`.
 4. Tulis laporan. Setiap temuan memuat: file dan baris, apa yang salah, dan akibatnya bagi kasir.
 
 ## Contoh input dan hasil
@@ -58,6 +59,7 @@ Tanda `\|` di tabel berarti `|`.
 | Offline, 3 data menunggu | Bar kuning: `Offline`, `Menunggu 3`, dan waktu sync terakhir |
 | Layar 360×640, keyboard 300 dp, dialog Kas atau Diskon | Tidak meluber, semua kolom bisa dicapai dengan menggulir, `Simpan` terlihat |
 | Layar lebar 360 dp, dua grup opsi wajib belum dipilih | `Pilih …` memuat kedua nama grup secara utuh dan tombolnya mati |
+| Layar 360×760, huruf 1,3×, tunai, total 123000, ketuk `200.000` | `Kembalian Rp77.000` utuh di atas tombol `Selesai` tanpa menggulir |
 | Penjualan tunai 1 produk | Tetap 6 ketukan: produk, bar keranjang, Bayar, Uang pas, Selesai, Transaksi baru |
 
 ## Kriteria selesai
@@ -71,6 +73,7 @@ Tanda `\|` di tabel berarti `|`.
 - [ ] Semua warna di `lib/ui` berasal dari `Warna`, tema, atau `Colors.white`; satu-satunya pengecualian adalah warna usaha di `ReceiptPaper`.
 - [ ] Teks tombol, label, dan pesan tidak berubah.
 - [ ] Dialog Kas, dialog Diskon, dan lembar opsi tidak meluber di lebar 360 dp saat keyboard terbuka, dan hitungan diskon (`_amount`, `_bp`) tidak berubah.
+- [ ] Angka kembalian terlihat tanpa menggulir di lebar 360 dp, dengan batas yang tertulis di Asumsi pada papan.
 - [ ] Suite penuh dan `flutter analyze` bersih.
 
 ## Cara cek
@@ -95,7 +98,7 @@ Hasil yang diharapkan, berurutan:
 3. Kosong.
 4. Satu baris, di `mobile/lib/ui/widgets.dart`.
 5. Satu baris, `Color(brand!.businessColor)` di `mobile/lib/ui/widgets.dart`.
-6. `+123: All tests passed!`
+6. `+125: All tests passed!`
 7. `No issues found!`
 8. Tidak ada file selain yang di `docs/tugas/`.
 

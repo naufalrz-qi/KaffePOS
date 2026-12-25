@@ -62,6 +62,7 @@ class _PaymentPageState extends State<PaymentPage> {
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final v in quickAmounts(total))
               ActionChip(
+                labelStyle: const TextStyle(fontSize: 14), // 16 membuat tombolnya turun baris di huruf besar
                 label: Text(v == total ? 'Uang pas' : ribuan(v)),
                 onPressed: () => setState(() => _tendered.text = '$v'),
               ),
@@ -74,9 +75,14 @@ class _PaymentPageState extends State<PaymentPage> {
                 color: enough ? Warna.aksenLembut : Warna.bahaya,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Text(enough ? 'Kembalian ${rp(tendered - total)}' : 'Kurang ${rp(total - tendered)}',
-                  style: TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.bold, color: enough ? Warna.diAksenLembut : Warna.diBahaya)),
+              // Mengecil, bukan turun baris: angka kembalian tidak boleh tertutup tombol Selesai.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(enough ? 'Kembalian ${rp(tendered - total)}' : 'Kurang ${rp(total - tendered)}',
+                    style: TextStyle(
+                        fontSize: 24, fontWeight: FontWeight.bold, color: enough ? Warna.diAksenLembut : Warna.diBahaya)),
+              ),
             ),
         ] else ...[
           if (_method == 'QRIS' && qris != null)

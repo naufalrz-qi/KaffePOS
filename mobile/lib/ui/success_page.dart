@@ -70,7 +70,11 @@ class _SuccessPageState extends State<SuccessPage> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         decoration: const BoxDecoration(color: Warna.aksenLembut, borderRadius: BorderRadius.all(Radius.circular(999))),
-                        child: Text('Kembalian ${rp(pay['change'] as int)}', style: text.headlineSmall?.copyWith(color: Warna.diAksenLembut)),
+                        // Mengecil, bukan turun baris: angka kembalian harus terlihat tanpa menggulir.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Kembalian ${rp(pay['change'] as int)}', style: text.headlineSmall?.copyWith(color: Warna.diAksenLembut)),
+                        ),
                       ),
                     ],
                     if (member != null) ...[
