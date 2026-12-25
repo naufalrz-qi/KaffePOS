@@ -31,6 +31,7 @@ class _CashMoveDialogState extends State<_CashMoveDialog> {
     final amount = parseMoney(_amount.text);
     final note = _note.text.trim();
     return AlertDialog(
+      scrollable: true, // isian tetap terjangkau saat keyboard terbuka
       title: const Text('Kas masuk / keluar'),
       content: SizedBox(
         width: 320,

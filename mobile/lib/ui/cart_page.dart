@@ -243,6 +243,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+        scrollable: true, // isian tetap terjangkau saat keyboard terbuka
         title: Text('Diskon dari ${rp(widget.basis)}'),
         content: SizedBox(
           width: 320,

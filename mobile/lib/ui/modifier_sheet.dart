@@ -70,11 +70,15 @@ class _ModifierSheetState extends State<ModifierSheet> {
             IconButton.filledTonal(onPressed: _qty > 1 ? () => setState(() => _qty--) : null, icon: const Icon(Icons.remove)),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('$_qty', style: const TextStyle(fontSize: 24))),
             IconButton.filledTonal(onPressed: () => setState(() => _qty++), icon: const Icon(Icons.add)),
+            const SizedBox(width: 12),
           ],
-          const Spacer(),
-          FilledButton(
-            onPressed: missing.isEmpty ? _done : null,
-            child: Text(missing.isEmpty ? 'Tambah' : 'Pilih ${missing.join(', ')}'),
+          // Selebar sisa baris: nama grup yang panjang turun baris, tidak keluar layar.
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+              onPressed: missing.isEmpty ? _done : null,
+              child: Text(missing.isEmpty ? 'Tambah' : 'Pilih ${missing.join(', ')}', textAlign: TextAlign.center),
+            ),
           ),
         ]),
       ]),

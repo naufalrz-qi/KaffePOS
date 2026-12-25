@@ -49,7 +49,7 @@ ThemeData kasirTheme() {
     labelMedium: _huruf(14),
     labelSmall: _huruf(14),
   );
-  return ThemeData(
+  final tema = ThemeData(
     colorScheme: ColorScheme.fromSeed(
       seedColor: Warna.aksen,
       primary: Warna.aksen,
@@ -100,8 +100,12 @@ ThemeData kasirTheme() {
       fillColor: Warna.permukaan,
       border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
     ),
-    dialogTheme: const DialogThemeData(backgroundColor: Warna.permukaan),
     listTileTheme: const ListTileThemeData(iconColor: Warna.teksRedup),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: Warna.teks),
+  );
+  // Judul dialog bawaan memakai headlineSmall (28), terlalu besar untuk judul. titleLarge diambil dari tema jadi,
+  // karena `huruf` belum memuat jenis huruf dan warnanya.
+  return tema.copyWith(
+    dialogTheme: DialogThemeData(backgroundColor: Warna.permukaan, titleTextStyle: tema.textTheme.titleLarge),
   );
 }

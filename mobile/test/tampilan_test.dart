@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kasir/app/app_state.dart';
 import 'package:kasir/data/snapshot.dart';
 import 'package:kasir/sync/api.dart';
+import 'package:kasir/ui/app.dart';
 import 'package:kasir/ui/cart_page.dart';
 import 'package:kasir/ui/history_page.dart';
 import 'package:kasir/ui/member_page.dart';
+import 'package:kasir/ui/modifier_sheet.dart';
 import 'package:kasir/ui/payment_page.dart';
 import 'package:kasir/ui/pos_page.dart';
 import 'package:kasir/ui/shift_pages.dart';
@@ -87,4 +89,54 @@ void main() {
       });
     }
   }
+
+  final lembar = <String, void Function(BuildContext)>{
+    'kas masuk / keluar': (context) => askCashMove(context, state),
+    'diskon': (context) => askDiscount(context, 1250000),
+    'pilih opsi': (context) => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => ModifierSheet(product: state.snapshot!.products.first, groups: [
+            for (final nama in ['Ukuran', 'Tingkat kemanisan'])
+              ModGroup({'id': nama, 'name': nama, 'required': true, 'multi': false, 'options': <Map<String, dynamic>>[]}),
+          ]),
+        ),
+  };
+
+  for (final ukuran in const [Size(360, 640), Size(360, 760)]) {
+    for (final skala in const [1.0, 1.3]) {
+      testWidgets('dialog dan lembar opsi muat saat keyboard terbuka di ${ukuran.width.toInt()}×${ukuran.height.toInt()}, huruf ×$skala',
+          (tester) async {
+        tester.view.physicalSize = ukuran * 2;
+        tester.view.devicePixelRatio = 2;
+        tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
+        tester.view.padding = const FakeViewPadding(top: 48); // bar bawah tertutup keyboard
+        tester.view.viewInsets = const FakeViewPadding(bottom: 600); // keyboard 300 dp
+        tester.platformDispatcher.textScaleFactorTestValue = skala;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await siapkan(tester);
+        for (final MapEntry(key: nama, value: buka) in lembar.entries) {
+          await tester.pumpWidget(MaterialApp(
+            key: ValueKey(nama), // dialog sebelumnya ikut tertutup
+            theme: kasirTheme(),
+            builder: keepAboveSystemBars,
+            home: Scaffold(body: Builder(builder: (context) => TextButton(onPressed: () => buka(context), child: const Text('buka')))),
+          ));
+          await tester.tap(find.text('buka'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: nama);
+          final tombol = nama == 'pilih opsi' ? 'Pilih Ukuran, Tingkat kemanisan' : 'Simpan';
+          expect(find.widgetWithText(FilledButton, tombol).hitTestable(), findsOneWidget, reason: '$nama: tombol $tombol terlihat');
+        }
+      });
+    }
+  }
+
+  test('judul dialog 20 dan memakai jenis huruf tema', () {
+    final tema = kasirTheme();
+    final judul = tema.dialogTheme.titleTextStyle!;
+    expect((judul.fontSize, judul.color), (20, Warna.teks));
+    expect(judul.fontFamily, allOf(isNotNull, tema.textTheme.titleLarge!.fontFamily));
+  });
 }
