@@ -81,11 +81,10 @@ class _MemberPageState extends State<MemberPage> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Member')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          TombolUtama(
+            icon: Icons.qr_code_scanner,
+            label: 'Scan kartu',
             onPressed: _scan,
-            icon: const Icon(Icons.qr_code_scanner),
-            label: const Text('Scan kartu', style: TextStyle(fontSize: 20)),
           ),
           const SizedBox(height: 20),
           TextField(
@@ -110,7 +109,7 @@ class _MemberPageState extends State<MemberPage> {
   List<Widget> _foundView(Member m) => [
         Card(
           child: ListTile(
-            leading: const Icon(Icons.loyalty, color: Sky.c700),
+            leading: const Icon(Icons.loyalty, color: Warna.aksen),
             title: Text(m.username!, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             subtitle: Text(m.blocked
                 ? 'Kartu diblokir: tidak dapat stamp'

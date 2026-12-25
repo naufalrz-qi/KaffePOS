@@ -38,7 +38,7 @@ class CartPage extends StatelessWidget {
                     '${ribuan(l.unitPrice)} × ${l.qty} = ${ribuan(l.total)}',
                   ].join('\n')),
                   trailing: DecoratedBox(
-                    decoration: const BoxDecoration(color: Sky.c100, borderRadius: BorderRadius.all(Radius.circular(999))),
+                    decoration: const BoxDecoration(color: Warna.aksenLembut, borderRadius: BorderRadius.all(Radius.circular(999))),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(onPressed: () => cart.setQty(l, l.qty - 1), icon: const Icon(Icons.remove)),
                       Text('${l.qty}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -81,11 +81,10 @@ class CartPage extends StatelessWidget {
             bottomNavigationBar: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                child: TombolUtama(
+                  icon: Icons.payments_outlined,
+                  label: 'Bayar ${rp(t.total)}',
                   onPressed: cart.isEmpty ? null : () => _pay(context),
-                  icon: const Icon(Icons.payments_outlined),
-                  label: Text('Bayar ${rp(t.total)}', style: const TextStyle(fontSize: 20)),
                 ),
               ),
             ),

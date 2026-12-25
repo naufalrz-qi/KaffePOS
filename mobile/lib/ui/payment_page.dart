@@ -31,7 +31,6 @@ class _PaymentPageState extends State<PaymentPage> {
     final tendered = parseMoney(_tendered.text);
     final cash = _method == 'CASH';
     final qris = snap.outlet.qrisImage;
-    final scheme = Theme.of(context).colorScheme;
     final enough = tendered >= total;
     return Scaffold(
       appBar: AppBar(title: const Text('Pembayaran')),
@@ -40,8 +39,8 @@ class _PaymentPageState extends State<PaymentPage> {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Column(children: [
-              const Text('Total', style: TextStyle(color: Sky.c700)),
-              Text(rp(total), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Sky.c900)),
+              const Text('Total', style: TextStyle(color: Warna.teksRedup)),
+              Text(rp(total), style: Theme.of(context).textTheme.displaySmall),
             ]),
           ),
         ),
@@ -72,12 +71,12 @@ class _PaymentPageState extends State<PaymentPage> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: enough ? Sky.c100 : scheme.errorContainer,
+                color: enough ? Warna.aksenLembut : Warna.bahaya,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(enough ? 'Kembalian ${rp(tendered - total)}' : 'Kurang ${rp(total - tendered)}',
                   style: TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.bold, color: enough ? Sky.c900 : scheme.onErrorContainer)),
+                      fontSize: 24, fontWeight: FontWeight.bold, color: enough ? Warna.diAksenLembut : Warna.diBahaya)),
             ),
         ] else ...[
           if (_method == 'QRIS' && qris != null)
@@ -101,11 +100,10 @@ class _PaymentPageState extends State<PaymentPage> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          child: TombolUtama(
+            icon: Icons.check,
+            label: cash ? 'Selesai' : 'Sudah dibayar',
             onPressed: _busy || (cash && tendered < total) ? null : () => _pay(total, tendered),
-            icon: const Icon(Icons.check),
-            label: Text(cash ? 'Selesai' : 'Sudah dibayar', style: const TextStyle(fontSize: 20)),
           ),
         ),
       ),
@@ -148,7 +146,7 @@ class _MethodTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fg = selected ? scheme.onPrimary : Sky.c800;
+    final fg = selected ? scheme.onPrimary : Warna.teks;
     return Semantics(
       button: true,
       selected: selected,
@@ -157,7 +155,7 @@ class _MethodTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: selected ? scheme.primary : Sky.c200),
+          side: BorderSide(color: selected ? scheme.primary : Warna.garis),
         ),
         child: InkWell(
           onTap: onTap,
