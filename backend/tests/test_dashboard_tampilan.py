@@ -170,3 +170,12 @@ def test_versi_device_ada_di_bawah_namanya(owner_client, outlet):
     Device.objects.create(outlet=outlet, name="HP Kasir", activated_at=timezone.now(), app_version="1.2.0")
     html = owner_client.get("/").content.decode()
     assert f"<td>HP Kasir<br><small>{outlet.name} · versi 1.2.0</small></td>" in html and "<th>Versi</th>" not in html
+
+
+def test_empat_angka_beranda(owner_client, tctx, outlet):
+    shift = make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=timezone.localdate())
+    make_sale(shift, 30000, items=(("Es Kopi Susu", "Kopi", 3),))
+    make_sale(shift, 10000)
+    html = owner_client.get("/").content.decode()
+    assert re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", html) == [
+        ("Omzet hari ini", "Rp40.000"), ("Transaksi", "2"), ("Item terjual", "4"), ("Rata-rata", "Rp20.000")]

@@ -46,6 +46,16 @@ def test_manager_only_sees_own_outlet(manager_client, toko):
     assert "Kelola" not in manager_client.get("/").content.decode()
 
 
+@pytest.mark.parametrize("path", ["/laporan/produk/", "/laporan/shift/", "/laporan/void-diskon/"])
+def test_tab_laporan_manager_hanya_memuat_outletnya(manager_client, tctx, outlet, path):
+    kemang = Outlet.objects.create(code="KMG", name="Kemang")
+    for o, nama in ((outlet, "Andi"), (kemang, "Budi")):
+        shift = make_shift(o, make_staff(tctx, o, nama))
+        make_sale(shift, 30000, discount=1000, items=((f"Kopi {nama}", "Kopi", 1),))
+    isi = manager_client.get(path + Q).content.decode().split('class="ringkas"')[1]  # di bawah pilihan staf
+    assert "Andi" in isi and "Budi" not in isi and "Kemang" not in isi
+
+
 def test_beranda_manager_hanya_memuat_outletnya(manager_client, tctx, outlet):
     kemang, hari = Outlet.objects.create(code="KMG", name="Kemang"), timezone.localdate()
     make_sale(make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=hari, closed=False), 31000, hour=8)

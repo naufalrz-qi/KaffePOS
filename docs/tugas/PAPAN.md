@@ -13,7 +13,9 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 5. Papan sebelumnya: `docs/tugas/PAP
 | T39 | Beranda manager dijaga test supaya hanya memuat outletnya | A | T37 | Selesai |
 | T40 | Versi app terlihat di beranda tanpa menggeser tabel | A | T39 | Selesai |
 | T41 | Ringkasan tetap di dalam kartunya, dan label jam tidak berdempetan | B | T40 | Selesai |
-| T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37, T39, T40, T41 | Siap |
+| T42 | Tab laporan manager dan empat angka beranda dijaga test | A | T41 | Selesai |
+| T43 | Tabel Device, diagram dengan mouse, omzet miliaran, dan referensi panjang tampil benar | A | T42 | Siap |
+| T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37, T39, T40, T41, T42, T43 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -51,6 +53,13 @@ Perbaikan temuan T38 (T39–T41):
 - Kalau diskon atau void terlalu panjang untuk satu baris, angka terakhir turun ke baris berikutnya. Ukuran hurufnya tidak dikecilkan.
 - Label jam diselang kalau diagramnya paling lebar 480 px dan batangnya 13 atau lebih, di halaman mana pun.
 
+Perbaikan temuan T38 putaran kedua (T42 dan T43):
+
+- Judul kolom angka boleh turun baris di semua tabel dashboard. Angkanya tetap satu baris.
+- Diagram per jam selalu menampilkan satu angka: pilihan keyboard kalau ada, kalau tidak batang yang ditunjuk mouse, kalau tidak batang yang terakhir disentuh.
+- Omzet Rp100 miliar ke atas di layar 320 px di luar cakupan.
+- Putaran ketiga T38 hanya mendalami T42 dan T43, sesuai pilihan pengguna. Semua perintahnya tetap dijalankan.
+
 ## Catatan
 
 - Isi T32–T37 sudah dicoba berurutan di salinan terpisah dengan perintah "Cara cek" di tiap kartu, dan suite penuh server lulus (262 test). Test baru di setiap kartu gagal di kode sebelumnya, kecuali T32: penolakan manager memang sudah benar dan baru sekarang dijaga test. Test T32 gagal begitu penjaganya dicabut.
@@ -70,3 +79,13 @@ Perbaikan temuan T38 (T39–T41):
   4. Tabel Device di beranda perlu digulir ke samping di layar 960–1280 px untuk melihat kolom Versi (butuh 521 px, tempatnya 393–504 px). Baru, dari T35. Saran: kotak A.
 - Kartu perbaikan: temuan 1 di T39, temuan 4 di T40, temuan 2 dan 3 di T41. Skrip T38 ditambah data diskon dan void besar, dua ukuran layar (360 dan 1024 px), dan pemeriksaan untuk ketiga temuan tampilan. Di kode sebelum perbaikan, skrip baru itu menandai 37 pengukuran salah; sesudah perbaikan tidak ada.
 - Di luar paket ini, sudah ada sebelumnya: `/audit/?dari=0001-01-01` menghasilkan error server (`OverflowError`). Hanya owner yang bisa membukanya.
+- T39–T41 selesai 26 Desember 2026, masing-masing lulus di percobaan pertama. Suite penuh server berturut-turut 263, 264, dan 264 test.
+- Gerbang T38, putaran kedua, 26 Desember 2026: **belum lolos**. Semua perintah di kartu hasilnya sesuai (14 file, 47 halaman tanpa salah di 7 ukuran layar, 16 perusakan tertangkap, 264 test lulus). Temuan 1, 2, dan 3 putaran pertama beres, temuan 4 belum tuntas. Percobaan di luar data contoh menemukan tiga hal, semuanya sudah dibuktikan ulang di salinan:
+  1. Tabel Device di beranda masih lebih lebar 6–30 px dari kartunya di sekitar layar 960 px, dan angka Data menunggu yang tertutup. Judul `Data menunggu (saat sync terakhir)` tidak boleh turun baris, karena `.angka` memakai `white-space: nowrap`. Mulai 1024 px sudah muat. Dari T35, belum tuntas di T40, karena device di data contoh hanya bernama `HP`. Saran: kotak A.
+  2. Diagram per jam menampilkan dua angka bertumpuk kalau satu batang diklik lalu mouse menunjuk batang lain. Yang terbaca jam yang lebih akhir, bisa jadi bukan yang ditunjuk. Fokus keyboard dan sentuhan benar. Baru, dari T34 (`:is(:hover, :focus)` di `_gaya.html`). Saran: kotak A.
+  3. Tab Shift untuk manager sudah benar, tetapi batas outletnya tidak dijaga test (`q.shifts_between(form.outlet_ids, …)` di `backend/reports/views.py`). Sudah ada sebelum T32. Saran: kotak A.
+- Hal kecil dari putaran kedua:
+  - Omzet Rp10 miliar ke atas lewat batas isi kartu 5–13 px di layar 320–375 px, tetapi masih di dalam kartu putih.
+  - Referensi pembayaran 40 karakter tanpa spasi membuat struk harus digeser. Di HP sudah ada sebelum T32, di 768 px baru sejak T37. Referensi 12 angka dan UUID muat.
+  - Test beranda memakai satu penjualan, jadi omzet yang tertukar dengan rata-rata tidak ketahuan.
+- Kartu perbaikan putaran kedua: temuan 3 dan test beranda di T42, temuan 1 dan 2 serta dua hal kecil tampilan di T43. Skrip T38 ditambah nama device yang wajar, omzet belasan miliar, referensi 56 karakter, serta klik, tunjuk, dan Tab di diagram.
