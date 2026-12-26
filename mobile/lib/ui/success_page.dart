@@ -37,6 +37,7 @@ class _SuccessPageState extends State<SuccessPage> {
   Widget build(BuildContext context) {
     final sale = widget.sale;
     final pay = (sale['payments'] as List).first as Map<String, dynamic>;
+    final kembalian = pay['change'] as int?; // null kalau bukan tunai
     final member = sale['local'] as Map?;
     final cardUrl = receiptCardUrl(sale);
     final text = Theme.of(context).textTheme;
@@ -51,32 +52,22 @@ class _SuccessPageState extends State<SuccessPage> {
                 child: SingleChildScrollView(
                   child: Column(children: [
                     const CircleAvatar(
-                      radius: 52,
+                      radius: 36,
                       backgroundColor: Warna.sukses,
-                      child: CircleAvatar(
-                        radius: 38,
-                        backgroundColor: Warna.diSukses,
-                        foregroundColor: Colors.white,
-                        child: Icon(Icons.check_rounded, size: 48),
-                      ),
+                      foregroundColor: Warna.diSukses,
+                      child: Icon(Icons.check_rounded, size: 40),
                     ),
-                    const SizedBox(height: 16),
-                    Text('Berhasil', style: text.headlineMedium),
-                    Text(sale['receipt_no'] as String, style: const TextStyle(color: Warna.teksRedup)),
-                    const SizedBox(height: 16),
-                    Text(rp(sale['total'] as int), style: text.displaySmall),
-                    if (pay['change'] != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        decoration: const BoxDecoration(color: Warna.aksenLembut, borderRadius: BorderRadius.all(Radius.circular(999))),
-                        // Mengecil, bukan turun baris: angka kembalian harus terlihat tanpa menggulir.
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Kembalian ${rp(pay['change'] as int)}', style: text.headlineSmall?.copyWith(color: Warna.diAksenLembut)),
-                        ),
-                      ),
-                    ],
+                    const SizedBox(height: 12),
+                    Text('Berhasil', style: text.titleLarge),
+                    Text(sale['receipt_no'] as String, style: text.bodyMedium?.copyWith(color: Warna.teksRedup)),
+                    const SizedBox(height: 24),
+                    // Angka terbesar adalah yang dibutuhkan kasir sekarang: kembalian kalau tunai, selain itu total.
+                    Text(kembalian == null ? 'Total' : 'Kembalian', style: text.bodyLarge?.copyWith(color: Warna.teksRedup)),
+                    // Mengecil, bukan turun baris: angkanya harus terlihat tanpa menggulir.
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(rp(kembalian ?? sale['total'] as int), style: text.displaySmall)),
+                    if (kembalian != null)
+                      Text('Total ${rp(sale['total'] as int)} · diterima ${rp(pay['tendered'] as int)}',
+                          textAlign: TextAlign.center, style: text.bodyLarge?.copyWith(color: Warna.teksRedup)),
                     if (member != null) ...[
                       const SizedBox(height: 12),
                       Text((member['stamps'] as int) > 0 ? '${member['member']} · +${member['stamps']} stamp' : '${member['member']}',

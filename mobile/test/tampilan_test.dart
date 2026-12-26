@@ -216,7 +216,7 @@ void main() {
       }
 
       for (final tinggi in const [640.0, 760.0]) {
-        await periksa(tinggi, SuccessPage(state, _sale), 'Kembalian Rp50.000', SingleChildScrollView);
+        await periksa(tinggi, SuccessPage(state, _sale), 'Rp50.000', SingleChildScrollView);
       }
     });
   }

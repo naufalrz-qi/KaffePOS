@@ -12,6 +12,7 @@ import 'package:kasir/ui/payment_page.dart';
 import 'package:kasir/ui/pos_page.dart';
 import 'package:kasir/ui/shift_pages.dart';
 import 'package:kasir/ui/start_pages.dart';
+import 'package:kasir/ui/success_page.dart';
 import 'package:kasir/ui/theme.dart';
 import 'package:kasir/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -286,6 +287,27 @@ void main() {
     await tester.tap(find.byIcon(Icons.qr_code_2));
     await tester.pump();
     expect(find.text('Kembalian'), findsNothing); // selain tunai tidak ada kembalian
+  });
+
+  testWidgets('berhasil: tunai menonjolkan kembalian, selain tunai menonjolkan total', (tester) async {
+    final state = await _state(tester);
+    Future<void> buka(Map<String, Object?> bayar) => tester.pumpWidget(_app(SuccessPage(state, key: UniqueKey(), {
+          'receipt_no': 'GRB01-3-261119-0042',
+          'total': 52000,
+          'payments': [bayar],
+        })));
+    double? ukuran(String teks) => tester.widget<Text>(find.text(teks)).style?.fontSize;
+
+    await buka({'method': 'CASH', 'tendered': 100000, 'change': 48000});
+    expect(find.text('Kembalian'), findsOneWidget);
+    expect((ukuran('Rp48.000'), ukuran('Total Rp52.000 · diterima Rp100.000')), (40, 16));
+
+    await buka({'method': 'CASH', 'tendered': 52000, 'change': 0}); // uang pas
+    expect(ukuran('Rp0'), 40);
+
+    await buka({'method': 'QRIS', 'tendered': null, 'change': null});
+    expect(find.text('Kembalian'), findsNothing);
+    expect(ukuran('Rp52.000'), 40);
   });
 
   testWidgets('tutup shift: kas seharusnya & selisih baru tampil setelah hitungan dikonfirmasi', (tester) async {
