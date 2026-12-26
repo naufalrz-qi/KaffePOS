@@ -31,8 +31,8 @@
 {% for r in terlaris %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.qty }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
 </tbody></table></div></article>
 <article><h4>Device</h4>
-<div class="overflow-auto"><table><thead><tr><th>Device</th><th>Outlet</th><th>Sync terakhir</th><th class="angka">Data menunggu (saat sync terakhir)</th><th>Versi</th></tr></thead><tbody>
-{% for d in devices %}<tr><td>{{ d.nama }}</td><td>{{ d.outlet }}</td><td>{{ d.sync|date:"d/m/y H:i"|default:"Belum pernah" }}</td><td class="angka">{{ d.menunggu }}</td><td>{{ d.versi }}</td></tr>{% empty %}<tr><td colspan="5">Belum ada device aktif.</td></tr>{% endfor %}
+<div class="overflow-auto"><table><thead><tr><th>Device</th><th>Sync terakhir</th><th class="angka">Data menunggu (saat sync terakhir)</th></tr></thead><tbody>
+{% for d in devices %}<tr><td>{{ d.nama }}<br><small>{{ d.outlet }} · versi {{ d.versi }}</small></td><td>{{ d.sync|date:"d/m/y H:i"|default:"Belum pernah" }}</td><td class="angka">{{ d.menunggu }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada device aktif.</td></tr>{% endfor %}
 </tbody></table></div></article>
 </div>
 {% endif %}

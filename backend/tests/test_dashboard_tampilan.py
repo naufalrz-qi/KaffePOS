@@ -164,3 +164,9 @@ def test_ringkasan_laporan(owner_client, penjualan):
     html = owner_client.get(reverse("laporan")).content.decode()
     assert "<dt>Omzet</dt><dd>Rp18.000</dd>" in html and "<dt>Diskon</dt><dd>Rp2.000</dd>" in html
     assert "<dt>Void</dt><dd>Rp20.000</dd><dd><small>1 transaksi</small></dd>" in html
+
+
+def test_versi_device_ada_di_bawah_namanya(owner_client, outlet):
+    Device.objects.create(outlet=outlet, name="HP Kasir", activated_at=timezone.now(), app_version="1.2.0")
+    html = owner_client.get("/").content.decode()
+    assert f"<td>HP Kasir<br><small>{outlet.name} · versi 1.2.0</small></td>" in html and "<th>Versi</th>" not in html
