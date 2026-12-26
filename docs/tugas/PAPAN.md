@@ -15,7 +15,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 5. Papan sebelumnya: `docs/tugas/PAP
 | T41 | Ringkasan tetap di dalam kartunya, dan label jam tidak berdempetan | B | T40 | Selesai |
 | T42 | Tab laporan manager dan empat angka beranda dijaga test | A | T41 | Selesai |
 | T43 | Tabel Device, diagram dengan mouse, omzet miliaran, dan referensi panjang tampil benar | A | T42 | Selesai |
-| T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37, T39, T40, T41, T42, T43 | Siap |
+| T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37, T39, T40, T41, T42, T43 | Selesai |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -89,3 +89,11 @@ Perbaikan temuan T38 putaran kedua (T42 dan T43):
   - Referensi pembayaran 40 karakter tanpa spasi membuat struk harus digeser. Di HP sudah ada sebelum T32, di 768 px baru sejak T37. Referensi 12 angka dan UUID muat.
   - Test beranda memakai satu penjualan, jadi omzet yang tertukar dengan rata-rata tidak ketahuan.
 - Kartu perbaikan putaran kedua: temuan 3 dan test beranda di T42, temuan 1 dan 2 serta dua hal kecil tampilan di T43. Skrip T38 ditambah nama device yang wajar, omzet belasan miliar, referensi 56 karakter, serta klik, tunjuk, dan Tab di diagram.
+- T42 dan T43 selesai 26 Desember 2026, masing-masing lulus di percobaan pertama. Suite penuh server 268 test.
+- Gerbang T38, putaran ketiga (khusus T42 dan T43), 26 Desember 2026: **lolos**. 14 file, 49 halaman tanpa salah di 7 ukuran layar, angka uang dan Excel tidak berubah, 18 perusakan tertangkap, 268 test lulus. Tiga temuan dan tiga hal kecil putaran kedua beres.
+- Empat batas yang diterima dari putaran ketiga, belum diperbaiki:
+  1. Tabel Device di beranda masih perlu digeser di 960 px kalau nama device berisi satu kata sekitar 27 huruf atau lebih tanpa spasi. Nama panjang yang memakai spasi muat.
+  2. Di layar 320 px dengan omzet belasan miliar, tabel Per outlet lebih lebar 20 px dari kartunya. Sebelum T32 28 px.
+  3. Kolom Kas fisik di tab Shift belum dijaga test: menggantinya dengan Modal tidak membuat test gagal. Angkanya sekarang benar. Sudah ada sebelum T32.
+  4. Aturan satu angka di diagram (T43) memakai CSS bersarang. Di browser yang belum mendukungnya, dua angka mungkin masih bertumpuk saat memakai mouse. Belum dicoba di browser lama.
+- Belum dicek di HP asli, termasuk Safari iPhone.
