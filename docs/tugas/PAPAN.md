@@ -8,7 +8,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 4. Papan yang sudah selesai: `docs/t
 | T27 | Menu dashboard satu baris, dikelompokkan, dan menandai halaman aktif | B | T26 | Selesai |
 | T28 | Daftar Kelola tidak melebar dari layar HP dan angkanya rata kanan | B | T27 | Selesai |
 | T29 | Angka di beranda, laporan, dan transaksi rata kanan | B | T28 | Selesai |
-| T30 | Stamp rata kanan, member diblokir dan saldo minus ditandai merah | A | T29 | Siap |
+| T30 | Stamp rata kanan, member diblokir dan saldo minus ditandai merah | A | T29 | Selesai |
 | T31 | Gerbang fondasi dashboard | C | T26, T27, T28, T29, T30 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
@@ -47,3 +47,4 @@ Tampilan:
 - Yang perlu dicek di HP asli: menu dan tabel di Safari iPhone, dan perpindahan halaman yang memudar.
 - Di luar paket ini, sudah ada sebelumnya: pesan salah sandi dari Django berbunyi `Masukkan nama pengguna nama pengguna dan sandi yang benar`.
 - Di luar paket ini, sudah ada sebelumnya: kalau penyimpanan gagal saat menutup shift di app kasir, tombol `Tutup shift` tetap mati tanpa pesan sampai layarnya dibuka ulang (`_close` di `shift_pages.dart`).
+- T26–T30 selesai 26 Desember 2026, masing-masing lulus di percobaan pertama. Suite penuh server berturut-turut 199, 216, 221, 229, dan 230 test. Tampilannya baru diukur di salinan sebelum kartu dikerjakan; pengukuran pada kode yang sudah di-commit ada di T31.

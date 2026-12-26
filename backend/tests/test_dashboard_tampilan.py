@@ -8,6 +8,8 @@ from django.utils import timezone
 from catalog.models import Category, Product
 from core.audit import record
 from core.models import AuditLog, Device
+from loyalty.models import Member
+from loyalty.stamps import post
 from sales.models import Sale
 from tests.factories import make_sale, make_shift, make_staff
 
@@ -99,3 +101,14 @@ def test_detail_transaksi_rata_kanan_dan_void_merah(owner_client, penjualan):
     assert kolom_angka(html) == {"Qty", "Harga", "Diskon", "Jumlah"} and 'class="bahaya"' not in html
     html = owner_client.get(reverse("transaksi_detail", args=[batal.pk])).content.decode()
     assert '<mark class="bahaya">Dibatalkan' in html
+
+
+def test_member_rata_kanan_dan_yang_bermasalah_merah(owner_client, tctx):
+    member = Member.objects.create(code="AB12CD34", phone="+6281234567890", username="budikopi", is_blocked=True,
+                                   consent_at=timezone.now(), consent_version="2026-12")
+    post(member, "ADJUST", -3, reason="salah hitung")
+    html = owner_client.get(reverse("member_list")).content.decode()
+    assert kolom_angka(html) == {"Stamp"} and "budikopi" in html
+    html = owner_client.get(reverse("member_detail", args=[member.pk])).content.decode()
+    assert kolom_angka(html) == {"Stamp"} and '<mark class="bahaya"><strong>-3</strong></mark>' in html
+    assert '<mark class="bahaya">Diblokir' in html
