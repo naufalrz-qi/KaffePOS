@@ -79,23 +79,21 @@ class _MemberPageState extends State<MemberPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Member')),
+        appBar: AppBar(title: const Text('Member'), actions: [
+          if (_found != null || _newPhone != null)
+            IconButton(tooltip: 'Scan kartu', onPressed: _scan, icon: const Icon(Icons.qr_code_scanner)),
+        ]),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          TombolUtama(
-            icon: Icons.qr_code_scanner,
-            label: 'Scan kartu',
-            onPressed: _scan,
-          ),
-          const SizedBox(height: 20),
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.search,
             inputFormatters: [LengthLimitingTextInputFormatter(24)],
-            style: const TextStyle(fontSize: 22),
+            style: Theme.of(context).textTheme.titleLarge,
             decoration: InputDecoration(
               labelText: 'No HP pelanggan',
               errorText: _error,
+              errorMaxLines: 3,
               suffixIcon: IconButton(tooltip: 'Cari', onPressed: _search, icon: const Icon(Icons.search)),
             ),
             onSubmitted: (_) => _search(),
@@ -104,20 +102,37 @@ class _MemberPageState extends State<MemberPage> {
           if (_found?.code != null) ..._foundView(_found!),
           if (_newPhone != null) ..._registerView(),
         ]),
+        bottomNavigationBar: Padding(
+          padding: EdgeInsets.fromLTRB(16, 4, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
+          child: _tombol(),
+        ),
       );
+
+  /// Satu tombol utama, mengikuti hasil pencarian.
+  Widget _tombol() {
+    if (_newPhone != null) {
+      return TombolUtama(
+        icon: Icons.person_add_alt,
+        label: 'Daftarkan',
+        onPressed: _agreed && _username.text.trim().isNotEmpty ? _register : null,
+      );
+    }
+    final member = _found;
+    return member != null
+        ? TombolUtama(icon: Icons.check, label: 'Pakai untuk transaksi ini', onPressed: () => _use(member))
+        : TombolUtama(icon: Icons.qr_code_scanner, label: 'Scan kartu', onPressed: _scan);
+  }
 
   List<Widget> _foundView(Member m) => [
         Card(
           child: ListTile(
             leading: const Icon(Icons.loyalty, color: Warna.aksen),
-            title: Text(m.username!, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            title: Text(m.username!, style: Theme.of(context).textTheme.titleLarge),
             subtitle: Text(m.blocked
                 ? 'Kartu diblokir: tidak dapat stamp'
                 : '${m.balance} stamp${m.rewards > 0 ? ' · ${m.rewards} reward siap ditukar' : ''}'),
           ),
         ),
-        const SizedBox(height: 8),
-        FilledButton(onPressed: () => _use(m), child: const Text('Pakai untuk transaksi ini')),
         const SizedBox(height: 8),
         OutlinedButton.icon(
             onPressed: () => _reissue(m), icon: const Icon(Icons.qr_code_2), label: const Text('Buat QR kartu baru (ganti HP)')),
@@ -127,16 +142,16 @@ class _MemberPageState extends State<MemberPage> {
         if (_found != null) ...[
           const Text('Tidak ada internet, jadi belum ketahuan nomor ini sudah terdaftar atau belum.'),
           const SizedBox(height: 8),
-          FilledButton(onPressed: () => _use(_found!), child: const Text('Sudah member, pakai nomor ini')),
+          OutlinedButton(onPressed: () => _use(_found!), child: const Text('Sudah member, pakai nomor ini')),
           const SizedBox(height: 24),
         ],
         Text(_found == null ? 'Nomor ini belum terdaftar. Daftarkan?' : 'Atau daftarkan sebagai member baru:',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         TextField(
           controller: _username,
           maxLength: 30,
-          decoration: const InputDecoration(labelText: 'Username', helperText: 'Bebas, tidak harus nama asli'),
+          decoration: const InputDecoration(labelText: 'Username', helperText: 'Bebas, tidak harus nama asli', helperMaxLines: 2),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 8),
@@ -144,7 +159,7 @@ class _MemberPageState extends State<MemberPage> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Bacakan ke pelanggan:', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('Bacakan ke pelanggan:', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 4),
               Text(state.stampRule!.termsSummary),
             ]),
@@ -155,10 +170,6 @@ class _MemberPageState extends State<MemberPage> {
           onChanged: (v) => setState(() => _agreed = v!),
           controlAffinity: ListTileControlAffinity.leading,
           title: const Text('Pelanggan setuju'),
-        ),
-        FilledButton(
-          onPressed: _agreed && _username.text.trim().isNotEmpty ? _register : null,
-          child: const Text('Daftarkan'),
         ),
       ];
 }
@@ -173,15 +184,15 @@ class CardQrPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text('Kartu $name')),
-        body: ListView(padding: const EdgeInsets.all(24), children: [
-          const Text('Minta pelanggan scan QR ini pakai kamera HP-nya.',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
-          const SizedBox(height: 16),
+        body: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 8), children: [
+          Text('Minta pelanggan scan QR ini pakai kamera HP-nya.',
+              textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 12),
           Center(
             child: QrImageView(
-                data: url, size: 260, backgroundColor: Colors.white, padding: const EdgeInsets.all(16), semanticsLabel: 'QR kartu member'),
+                data: url, size: 232, backgroundColor: Colors.white, padding: const EdgeInsets.all(16), semanticsLabel: 'QR kartu member'),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           ListenableBuilder(
             listenable: state,
             builder: (_, _) => Text(
@@ -191,17 +202,25 @@ class CardQrPage extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ),
-          const SizedBox(height: 24),
-          OutlinedButton.icon(
-            onPressed: () async {
-              final error = await state.printer.printLines(cardLines(name, state.printer.width), qr: url);
-              if (error != null && context.mounted) snack(context, error);
-            },
-            icon: const Icon(Icons.print_outlined),
-            label: const Text('Cetak QR'),
-          ),
-          const SizedBox(height: 8),
-          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Selesai')),
         ]),
+        bottomNavigationBar: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            Expanded(
+              child: StackedButton(
+                icon: Icons.print_outlined,
+                label: 'Cetak QR',
+                onPressed: () async {
+                  final error = await state.printer.printLines(cardLines(name, state.printer.width), qr: url);
+                  if (error != null && context.mounted) snack(context, error);
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: StackedButton(icon: Icons.check, label: 'Selesai', filled: true, onPressed: () => Navigator.pop(context)),
+            ),
+          ]),
+        ),
       );
 }

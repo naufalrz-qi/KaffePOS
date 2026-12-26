@@ -13,6 +13,7 @@ import 'package:kasir/ui/member_page.dart';
 import 'package:kasir/ui/modifier_sheet.dart';
 import 'package:kasir/ui/payment_page.dart';
 import 'package:kasir/ui/pos_page.dart';
+import 'package:kasir/ui/printer_page.dart';
 import 'package:kasir/ui/shift_pages.dart';
 import 'package:kasir/ui/start_pages.dart';
 import 'package:kasir/ui/success_page.dart';
@@ -72,6 +73,8 @@ void main() {
     'riwayat': () => HistoryPage(state),
     'member': () => MemberPage(state),
     'tutup shift': () => CloseShiftPage(state),
+    'printer': () => PrinterPage(state),
+    'QR kartu': () => CardQrPage(state, 'https://card.uji/a/x', 'budikopi'),
     'shift ditutup': () => ShiftClosedPage(state, List.filled(40, 'Kas seharusnya           100.000')),
     'device dicabut': () => DownloadPage(state..revoked = true), // terakhir, karena mengubah state
   };
@@ -100,6 +103,7 @@ void main() {
     'Aktifkan': () => ActivationPage(state),
     'Buka shift': () => OpenShiftPage(state),
     'Tutup shift': () => CloseShiftPage(state),
+    'Scan kartu': () => MemberPage(state),
   };
 
   for (final skala in const [1.0, 1.3]) {
@@ -313,6 +317,25 @@ void main() {
       expect(find.textContaining('Printer gagal (read failed'), findsOneWidget);
       expect(find.text('Transaksi baru').hitTestable(), findsOneWidget);
       expect(tester.getRect(find.byType(SnackBar)).overlaps(tester.getRect(find.text('Rp50.000'))), isFalse);
+    });
+
+    testWidgets('QR kartu dan keterangannya terlihat utuh tanpa menggulir di 360×640, huruf ×$skala', (tester) async {
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2;
+      tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
+      tester.view.padding = const FakeViewPadding(top: 48, bottom: 96);
+      tester.platformDispatcher.textScaleFactorTestValue = skala;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await siapkan(tester);
+      state.pending = 1; // keterangan terpanjang
+      await tester.pumpWidget(MaterialApp(
+          theme: kasirTheme(), builder: keepAboveSystemBars, home: CardQrPage(state, 'https://card.uji/a/${'x' * 43}', 'budikopi')));
+      expect(tester.getRect(find.textContaining('Baru bisa dibuka')).bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(ListView)).bottom));
+      for (final label in ['Cetak QR', 'Selesai']) {
+        expect(find.widgetWithText(StackedButton, label).hitTestable(), findsOneWidget);
+      }
     });
 
     testWidgets('riwayat dikelompokkan per hari, void dicoret dan diberi label, huruf ×$skala', (tester) async {

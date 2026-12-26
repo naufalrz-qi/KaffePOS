@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/app_state.dart';
 import '../print/escpos.dart';
 import '../print/printer.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 /// Pilih printer yang sudah di-pair, lebar kertas, cetak otomatis, dan lembar uji (docs/printer.md).
@@ -73,9 +74,10 @@ class _PrinterPageState extends State<PrinterPage> {
             OutlinedButton.icon(
               onPressed: _loadPaired,
               icon: const Icon(Icons.bluetooth_searching),
-              label: const Text('Tampilkan printer yang sudah di-pair'),
+              label: const Text('Tampilkan printer yang di-pair'),
             ),
-            if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!)),
+            if (_error != null)
+              Padding(padding: const EdgeInsets.all(8), child: Text(_error!, style: const TextStyle(color: Warna.diPeringatan))),
             for (final d in _devices)
               ListTile(
                 leading: const Icon(Icons.bluetooth),
@@ -84,13 +86,11 @@ class _PrinterPageState extends State<PrinterPage> {
                 trailing: d.address == printer.address ? const Icon(Icons.check) : null,
                 onTap: () => printer.choose(d),
               ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: printer.address == null ? null : _testPrint,
-              icon: const Icon(Icons.print),
-              label: const Text('Cetak tes'),
-            ),
           ]),
+          bottomNavigationBar: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: TombolUtama(icon: Icons.print, label: 'Cetak tes', onPressed: printer.address == null ? null : _testPrint),
+          ),
         ),
       );
 }

@@ -15,6 +15,7 @@ import 'package:kasir/ui/member_page.dart';
 import 'package:kasir/ui/payment_page.dart';
 import 'package:kasir/ui/success_page.dart';
 import 'package:kasir/ui/theme.dart';
+import 'package:kasir/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -248,6 +249,29 @@ void main() {
     await tester.tap(find.text('Pakai untuk transaksi ini'));
     await tester.pumpAndSettle();
     expect((state.cart.member!.code, find.byType(MemberPage).evaluate().length), ('K7F3X9QA', 0));
+  });
+
+  testWidgets('layar member: satu tombol utama di bawah, mengikuti hasil pencarian', (tester) async {
+    final (state, server) = (await tester.runAsync(open))!;
+    server.members[phone] = {'code': 'K7F3X9QA', 'username': 'budikopi', 'stamp_balance': 12, 'rewards_available': 1, 'blocked': false};
+    await tester.pumpWidget(app(MemberPage(state)));
+    String tombol() => tester.widget<TombolUtama>(find.byType(TombolUtama)).label;
+    Future<void> cari(String noHp, Finder hasil) async {
+      await tester.enterText(find.byType(TextField).first, noHp);
+      await tester.tap(find.byTooltip('Cari'));
+      await waitFor(tester, hasil);
+      await tester.pumpAndSettle();
+    }
+
+    expect((tombol(), find.byTooltip('Scan kartu').evaluate().length), ('Scan kartu', 0));
+    await cari('081234567890', find.text('budikopi'));
+    expect((tombol(), find.byTooltip('Scan kartu').evaluate().length), ('Pakai untuk transaksi ini', 1));
+    await cari('081299999999', find.textContaining('belum terdaftar'));
+    expect((tombol(), find.byTooltip('Scan kartu').evaluate().length), ('Daftarkan', 1));
+    server.offline = true;
+    await cari('081288888888', find.textContaining('Tidak ada internet'));
+    expect(tombol(), 'Daftarkan');
+    expect(find.widgetWithText(OutlinedButton, 'Sudah member, pakai nomor ini'), findsOneWidget);
   });
 
   testWidgets('keranjang: tukar reward mati saat offline, dan pembayaran tertahan kalau stamp gagal dipotong', (tester) async {
