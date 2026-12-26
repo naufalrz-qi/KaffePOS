@@ -10,7 +10,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 3. Papan yang sudah selesai: `docs/t
 | T22 | Riwayat dikelompokkan per hari dan void dicoret | B | T21 | Selesai |
 | T23 | Layar member, kartu QR, dan printer punya satu tombol utama di bawah | B | T22 | Selesai |
 | T25 | App dikunci tegak dan pesan terbaru langsung tampil | A | T23 | Selesai |
-| T24 | Gerbang layar pendukung kasir | C | T19, T20, T21, T22, T23, T25 | Siap |
+| T24 | Gerbang layar pendukung kasir | C | T19, T20, T21, T22, T23, T25 | Selesai |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -69,3 +69,5 @@ Batas yang diterima:
   - Pilihan lain: tombol ikut tergulir bersama isi kalau layarnya pendek (Kotak B), atau diterima sebagai batas.
   - **Di luar paket ini, sudah ada sebelum T19 (saran: Kotak A).** Pesan di bawah layar mengantre (`snack` di `widgets.dart`). Kalau kasir cepat salah PIN 5 kali, `Sisa 1 kesempatan` masih tampil 4 sampai 9 detik padahal login sudah terkunci.
 - Pemilik memilih mengunci posisi tegak untuk Temuan 1, dan memperbaiki pesan yang mengantre sekaligus. Keduanya di T25, lalu T24 dijalankan ulang.
+- T25 selesai 26 Desember 2026. Gerbang T24 putaran kedua dijalankan pada commit `9ef9fe0` dan lolos tanpa temuan: 162 test app dan 198 test server lulus, `flutter analyze` bersih, kedua perusakan tertangkap test. Paket 3 selesai.
+- Belum dicoba di HP asli: kunci tegak (miringkan HP), dan ketikan di tablet mendatar dengan Android 16. Kunci tegak baru terbukti dari manifest hasil build.
