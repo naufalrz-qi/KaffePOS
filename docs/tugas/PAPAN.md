@@ -12,7 +12,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 5. Papan sebelumnya: `docs/tugas/PAP
 | T37 | Detail transaksi disusun seperti struk | B | T36 | Selesai |
 | T39 | Beranda manager dijaga test supaya hanya memuat outletnya | A | T37 | Selesai |
 | T40 | Versi app terlihat di beranda tanpa menggeser tabel | A | T39 | Selesai |
-| T41 | Ringkasan tetap di dalam kartunya, dan label jam tidak berdempetan | B | T40 | Siap |
+| T41 | Ringkasan tetap di dalam kartunya, dan label jam tidak berdempetan | B | T40 | Selesai |
 | T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37, T39, T40, T41 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet

@@ -27,13 +27,13 @@
   .dua { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); align-items: start; gap: 0 16px }
   .peringatan { margin-bottom: 16px; padding: 14px 20px; border-radius: 16px; background: #fef3c7 } .peringatan p { margin: 0; color: #78350f } .peringatan p + p { margin-top: 8px }
 
-  .ringkas { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 16px; margin-bottom: 32px }
+  .ringkas { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 32px } .ringkas > * { flex: 1 1 0 }
   .ringkas dt, .ringkas dd { margin: 0 } .ringkas dt { color: #475569; font-size: .875rem; font-weight: 400 }
   .ringkas dt + dd { font-size: 1.25rem; font-weight: 600; line-height: 1.25 }
-  .ringkas > :first-child { grid-column: 1 / -1 } .ringkas > :first-child dt + dd { font-size: clamp(2rem, 10vw, 2.5rem); font-weight: 700; line-height: 1.15 }
+  .ringkas > :first-child { flex-basis: 100% } .ringkas > :first-child dt + dd { font-size: clamp(2rem, 10vw, 2.5rem); font-weight: 700; line-height: 1.15 }
 
   .ramai { margin-bottom: 12px }
-  .per-jam { display: flex; position: relative; margin: 0; padding: 0 }
+  .per-jam { display: flex; position: relative; margin: 0; padding: 0; container-type: inline-size }
   .per-jam li { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; height: 192px; margin: 0; border-radius: 8px; list-style: none }
   .per-jam li > small:last-child { display: flex; justify-content: center; width: 100%; padding-top: 6px; border-top: 1px solid #cbd5e1; white-space: nowrap }
   .batang { width: 56%; max-width: 40px; height: calc(var(--persen, 0) * 1.6px); border-radius: 4px 4px 0 0; background: #0369a1 } .batang[style] { min-height: 2px }
@@ -92,9 +92,10 @@
   }
   @media (min-width: 48rem) {
     .container { padding-inline: 24px }
-    .ringkas { grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 24px } .ringkas > :first-child { grid-column: auto } .ringkas dt + dd { font-size: 1.75rem }
+    .ringkas { gap: 24px } .ringkas > :first-child { flex: 1.6 1 0 } .ringkas dt + dd { font-size: 1.75rem }
   }
-  @media (max-width: 47.99rem) { article { padding: 16px } main nav a { padding-inline: 10px } .per-jam:has(> :nth-child(13)) > :nth-child(even) > small:last-child { color: transparent } }
+  @media (max-width: 47.99rem) { article { padding: 16px } main nav a { padding-inline: 10px } }
+  @container (max-width: 480px) { .per-jam:has(> :nth-child(13)) > :nth-child(even) > small:last-child { color: transparent } }
   @media (prefers-reduced-motion: no-preference) {
     @view-transition { navigation: auto }
     .batang { transform-origin: bottom; animation: tumbuh .3s ease-out } @keyframes tumbuh { from { transform: scaleY(0) } }
