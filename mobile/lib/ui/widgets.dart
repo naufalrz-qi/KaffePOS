@@ -212,20 +212,26 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
   );
 }
 
-/// Dialog PIN 6 digit dengan tombol angka besar (PRD K-02). Mengembalikan PIN, atau null jika batal.
-Future<String?> askPin(BuildContext context, String title) =>
-    showDialog<String>(context: context, barrierDismissible: false, builder: (_) => _PinDialog(title));
+/// Lembar PIN 6 digit dengan tombol angka besar (PRD K-02). Mengembalikan PIN, atau null jika batal.
+Future<String?> askPin(BuildContext context, String title) => showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      isDismissible: false, // sentuhan yang meleset saat mengetik tidak menutup lembar
+      enableDrag: false,
+      builder: (_) => _LembarPin(title),
+    );
 
-class _PinDialog extends StatefulWidget {
-  const _PinDialog(this.title);
+class _LembarPin extends StatefulWidget {
+  const _LembarPin(this.title);
 
   final String title;
 
   @override
-  State<_PinDialog> createState() => _PinDialogState();
+  State<_LembarPin> createState() => _LembarPinState();
 }
 
-class _PinDialogState extends State<_PinDialog> {
+class _LembarPinState extends State<_LembarPin> {
   var _pin = '';
 
   void _tap(String key) {
@@ -240,45 +246,51 @@ class _PinDialogState extends State<_PinDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.title),
-        content: SizedBox(
-          width: 300,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('●' * _pin.length + '○' * (6 - _pin.length),
-                style: TextStyle(fontSize: 28, letterSpacing: 8, color: Theme.of(context).colorScheme.primary)),
-            const SizedBox(height: 12),
-            for (final row in const [
-              ['1', '2', '3'],
-              ['4', '5', '6'],
-              ['7', '8', '9'],
-              ['batal', '0', 'hapus'],
-            ])
-              Row(children: [
-                for (final key in row)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: SizedBox(
-                        height: 56,
-                        // Tanpa padding bawaan 24 dp kiri-kanan: di HP 360 dp tombolnya cuma ~69 dp
-                        // dan "Batal" pecah jadi dua baris.
-                        child: FilledButton.tonal(
-                          style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-                          onPressed: () => _tap(key),
-                          child: key == 'hapus'
-                              ? const Icon(Icons.backspace_outlined)
-                              : FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(key == 'batal' ? 'Batal' : key, style: const TextStyle(fontSize: 22)),
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ]),
-          ]),
+  Widget build(BuildContext context) {
+    final huruf = Theme.of(context).textTheme;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(widget.title, textAlign: TextAlign.center, style: huruf.titleLarge),
+        const SizedBox(height: 16),
+        Semantics(
+          label: 'PIN terisi ${_pin.length} dari 6 angka',
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 0; i < 6; i++) _titik(i < _pin.length)]),
         ),
+        const SizedBox(height: 16),
+        for (final row in const [
+          ['1', '2', '3'],
+          ['4', '5', '6'],
+          ['7', '8', '9'],
+          ['batal', '0', 'hapus'],
+        ])
+          Row(children: [for (final key in row) Expanded(child: Padding(padding: const EdgeInsets.all(4), child: _tombol(key, huruf)))]),
+      ]),
+    );
+  }
+
+  Widget _titik(bool terisi) => Container(
+        width: 16,
+        height: 16,
+        margin: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: terisi ? Warna.aksen : null,
+          border: Border.all(color: terisi ? Warna.aksen : Warna.garisIsian, width: 2),
+        ),
+      );
+
+  Widget _tombol(String key, TextTheme huruf) => FilledButton(
+        style: FilledButton.styleFrom(
+          fixedSize: const Size.fromHeight(64),
+          padding: EdgeInsets.zero, // padding bawaan 24 dp membuat "Batal" pecah jadi dua baris di HP 360 dp
+          backgroundColor: Warna.latar,
+          foregroundColor: key.length == 1 ? Warna.teks : Warna.teksRedup,
+        ),
+        onPressed: () => _tap(key),
+        child: key == 'hapus'
+            ? const Icon(Icons.backspace_outlined, semanticLabel: 'Hapus')
+            : FittedBox(fit: BoxFit.scaleDown, child: Text(key == 'batal' ? 'Batal' : key, style: huruf.headlineSmall)),
       );
 }
 

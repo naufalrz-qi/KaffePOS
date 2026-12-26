@@ -16,6 +16,7 @@ import 'package:kasir/ui/shift_pages.dart';
 import 'package:kasir/ui/start_pages.dart';
 import 'package:kasir/ui/success_page.dart';
 import 'package:kasir/ui/theme.dart';
+import 'package:kasir/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fixtures.dart';
@@ -132,6 +133,32 @@ void main() {
         }
       });
     }
+  }
+
+  for (final skala in const [1.0, 1.3]) {
+    testWidgets('lembar PIN: 12 tombol besar terlihat semua di 360×640, huruf ×$skala', (tester) async {
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2;
+      tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
+      tester.view.padding = const FakeViewPadding(top: 48, bottom: 96);
+      tester.platformDispatcher.textScaleFactorTestValue = skala;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+        theme: kasirTheme(),
+        builder: keepAboveSystemBars,
+        home: Builder(builder: (context) => TextButton(onPressed: () => askPin(context, 'PIN manager untuk diskon'), child: const Text('buka'))),
+      ));
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final tombol = find.byType(FilledButton).hitTestable();
+      expect(tombol, findsNWidgets(12));
+      for (final t in tombol.evaluate()) {
+        expect((t.size!.width >= 96, t.size!.height), (true, 64.0));
+      }
+      expect(find.text('PIN manager untuk diskon').hitTestable(), findsOneWidget);
+    });
   }
 
   testWidgets('mencari menu dengan keyboard terbuka: produk masih terlihat utuh di 360×640, huruf ×1.3', (tester) async {

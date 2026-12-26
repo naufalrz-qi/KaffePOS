@@ -29,6 +29,31 @@ void main() {
     expect(find.text('PIN Andi'), findsNothing);
   });
 
+  testWidgets('lembar PIN hanya batal lewat Batal atau tombol kembali, bukan karena sentuhan yang meleset', (tester) async {
+    var hasil = <String?>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) =>
+            TextButton(onPressed: () async => hasil.add(await askPin(context, 'PIN Andi')), child: const Text('buka')),
+      ),
+    ));
+    for (final batal in [() => tester.tap(find.text('Batal')), tester.binding.handlePopRoute]) {
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '1'));
+      await tester.pump();
+      expect(find.bySemanticsLabel('PIN terisi 1 dari 6 angka'), findsOneWidget);
+      await tester.tapAt(const Offset(20, 20)); // di luar lembar
+      await tester.drag(find.text('PIN Andi'), const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('PIN Andi'), findsOneWidget);
+      await batal();
+      await tester.pumpAndSettle();
+      expect(find.text('PIN Andi'), findsNothing);
+    }
+    expect(hasil, [null, null]);
+  });
+
   testWidgets('tombol Batal di dialog PIN tetap satu baris di layar 360 dp', (tester) async {
     tester.view.physicalSize = const Size(720, 1600);
     tester.view.devicePixelRatio = 2;
