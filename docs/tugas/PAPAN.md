@@ -11,7 +11,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 6. Papan sebelumnya: `docs/tugas/PAP
 | T48 | Gerbang kartu member | C | T44, T45, T46, T47 | Selesai |
 | T49 | Kartu jujur saat pilihan reward kosong, dan data pribadi dijaga test | A | T48 | Selesai |
 | T50 | Kartu member tidak menawarkan menu yang kategorinya nonaktif | A | T49 | Selesai |
-| T51 | Owner diperingatkan kalau tidak ada menu reward yang aktif | B | T50 | Siap |
+| T51 | Owner diperingatkan kalau tidak ada menu reward yang aktif | B | T50 | Selesai |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -53,3 +53,5 @@ Gerak:
 - Kedua saran T48 dikerjakan di T49. Tidak perlu Gerbang ulang: perubahannya satu keadaan di `kartu.html`, dan mandor mengulang pengukuran T48 sebelum commit.
 - T49 selesai 26 Desember 2026, lulus di percobaan pertama. Suite penuh server 287 test. Pengukuran T48 diulang dengan tambahan keadaan pilihan reward kosong: 37 halaman tanpa salah di 7 ukuran layar.
 - Atas permintaan pengguna, T50 dan T51 menambahkan peringatan di dashboard saat tidak ada menu reward yang aktif. Kategori yang nonaktif ikut dihitung, karena app kasir juga menyembunyikan menunya. Tidak perlu Gerbang ulang: mandor mengukur kotaknya di 6 halaman dan 5 lebar layar sebelum kartu ditulis.
+- T50 dan T51 selesai 26 Desember 2026, lulus di percobaan pertama. Suite penuh server 288 lalu 289 test. Kotak peringatan diukur di 6 halaman dashboard pada lebar 320, 375, 768, 1024, dan 1280 px: 0 salah.
+- Batas yang diterima: menu yang dibatasi ke outlet tertentu tetap dihitung aktif, dan server masih menerima penukaran menu yang kategorinya nonaktif dari HP yang belum sync.

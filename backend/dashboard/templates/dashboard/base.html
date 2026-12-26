@@ -1,4 +1,4 @@
-<!doctype html>
+{% load stamp %}<!doctype html>
 <html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8">
@@ -17,6 +17,7 @@
 {% endif %}
 <main class="container">
   {% for message in messages %}<p role="status"><mark class="info">{{ message }}</mark></p>{% endfor %}
+  {% if request.user.role == "OWNER" and request.user.tenant_id %}{% reward_kosong as kosong %}{% if kosong %}<div class="peringatan"><p>Tidak ada menu reward yang aktif, jadi member belum bisa menukar stamp. Aktifkan lagi menu dan kategorinya, atau pilih menu lain di halaman <a href="{% url 'stamp' %}">Stamp</a>.</p></div>{% endif %}{% endif %}
   {% block content %}{% endblock %}
 </main>
 </body>

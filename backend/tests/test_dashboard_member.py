@@ -89,3 +89,31 @@ def test_manager_cannot_open_member_pages(client, tctx, member):
                                                 role=User.Role.MANAGER, display_name="M"))
     for path in ("/stamp/", "/member/", f"/member/{member.pk}/"):
         assert client.get(path).status_code == 403
+
+
+def simpan(client, url, **ubah):
+    """Kirim ulang form yang sedang tampil, seperti owner menekan Simpan. Balasannya halaman daftar."""
+    form = client.get(url).context["form"]
+    data = {n: form[n].value() for n in form.fields} | ubah
+    jawaban = client.post(url, {k: v for k, v in data.items() if v is not None and v is not False}, follow=True)
+    assert jawaban.redirect_chain, jawaban.context["form"].errors
+    return jawaban.content.decode()
+
+
+def test_owner_diperingatkan_saat_menu_reward_terakhir_dinonaktifkan(owner_client, tctx, outlet, product):
+    kosong = "Tidak ada menu reward yang aktif"
+    lain = Product.objects.create(category=product.category, name="Latte", price=20000)
+    produk, kategori = (reverse(f"{n}_update", args=[o.pk]) for n, o in (("produk", product), ("kategori", product.category)))
+    assert kosong not in simpan(owner_client, produk, is_active=False)  # program stamp belum dimulai
+    StampRule.objects.create(version=1).reward_products.set([product, lain])
+    assert kosong not in owner_client.get("/").content.decode()  # masih ada Latte
+    Product.objects.filter(pk=lain.pk).update(is_active=False)
+    assert kosong not in simpan(owner_client, produk, is_active=True)
+    assert kosong in simpan(owner_client, produk, is_active=False)
+    assert kosong in owner_client.get("/").content.decode()
+    assert kosong not in simpan(owner_client, produk, is_active=True)
+    assert kosong in simpan(owner_client, kategori, is_active=False)
+    manajer = User.objects.create_user(username="manajer", password="rahasia-123", tenant=tctx, role=User.Role.MANAGER)
+    manajer.outlets.add(outlet)
+    owner_client.force_login(manajer)
+    assert kosong not in owner_client.get("/").content.decode()  # hanya owner yang bisa membereskannya
