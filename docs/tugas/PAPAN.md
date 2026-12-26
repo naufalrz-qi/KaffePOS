@@ -1,15 +1,16 @@
-# Papan Tugas: Fondasi dashboard (Paket 4)
+# Papan Tugas: Beranda dan laporan (Paket 5)
 
-Sumber rencana: `docs/RENCANA-UI.md`, Paket 4. Papan yang sudah selesai: `docs/tugas/PAPAN-PAKET-1.md` (T01–T08), `docs/tugas/PAPAN-PAKET-2.md` (T09–T18), dan `docs/tugas/PAPAN-PAKET-3.md` (T19–T25).
+Sumber rencana: `docs/RENCANA-UI.md`, Paket 5. Papan sebelumnya: `docs/tugas/PAPAN-PAKET-1.md` (T01–T08), `docs/tugas/PAPAN-PAKET-2.md` (T09–T18), `docs/tugas/PAPAN-PAKET-3.md` (T19–T25), dan `docs/tugas/PAPAN-PAKET-4.md` (T26–T31).
 
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
-| T26 | Dashboard memakai warna dan huruf yang sama dengan app kasir | B | T24 | Selesai |
-| T27 | Menu dashboard satu baris, dikelompokkan, dan menandai halaman aktif | B | T26 | Selesai |
-| T28 | Daftar Kelola tidak melebar dari layar HP dan angkanya rata kanan | B | T27 | Selesai |
-| T29 | Angka di beranda, laporan, dan transaksi rata kanan | B | T28 | Selesai |
-| T30 | Stamp rata kanan, member diblokir dan saldo minus ditandai merah | A | T29 | Selesai |
-| T31 | Gerbang fondasi dashboard | C | T26, T27, T28, T29, T30 | Siap |
+| T32 | Selisih minus lurus di kolomnya, dan penolakan manager dijaga test | A | T30 | Selesai |
+| T33 | Jam tanpa penjualan ikut tampil dengan nilai 0 | A | T32 | Siap |
+| T34 | Penjualan per jam tampil sebagai diagram batang | B | T33 | Siap |
+| T35 | Beranda menonjolkan omzet, dan peringatan jadi satu kotak | B | T34 | Siap |
+| T36 | Filter laporan satu baris dengan pilihan cepat di atas | B | T35 | Siap |
+| T37 | Detail transaksi disusun seperti struk | B | T36 | Siap |
+| T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -17,34 +18,37 @@ Status: Siap / Dikerjakan / Selesai / Macet
 
 Lingkup:
 
-- Rencana menyebut "semua tabel", jadi tabel laporan dan member ikut di paket ini (T29 dan T30), walaupun filenya tidak disebut di daftar Paket 4.
-- `form.html` dan `image_input.html` disebut di rencana tetapi tidak diubah, karena gaya di `_gaya.html` sudah cukup.
-- Susunan beranda (4 kartu angka bertumpuk di HP) dan filter laporan tidak disentuh. Itu Paket 5.
+- T32 memperbaiki dua temuan Gerbang T31. Ditaruh di sini, bukan di papan Paket 4, supaya pemeriksaan ulangnya cukup sekali di T38. Kalau T38 lolos, T31 ikut ditutup.
+- Rencana menyebut template loyalty di Paket 5, tetapi tidak ada satu pun poinnya yang menyentuh halaman member atau stamp. Jadi filenya tidak berubah.
+- Selisih kas yang minus tetap kuning, karena artinya perlu ditinjau. Merah hanya untuk yang ditolak, dibatalkan, diblokir, atau saldo stamp minus.
 
-Menu:
+Diagram per jam:
 
-- Menu satu baris tampil mulai lebar 960 px. Tablet tegak memakai tombol `Menu`, karena di 768 px panel Kelola keluar dari layar.
-- Di layar lebar header menempel saat digulir. Di HP tidak, supaya isi halaman lebih banyak terlihat.
-- Isi menu ditulis dua kali di HTML (untuk layar lebar dan HP), dan CSS menampilkan salah satunya. Ini menghindari JavaScript.
-- Di HP, kelompok Kelola langsung terbuka di dalam menu, jadi semua halaman bisa dicapai dengan dua ketukan.
-- Tombol `Keluar` pindah ke ujung menu, di sebelah nama yang sedang login.
+- Urutannya jam 0 sampai 23. Toko yang buka melewati tengah malam melihat jam dini hari di kiri, dan jam tutupnya tampil sebagai jam kosong.
+- Jam kosong hanya diisi di antara penjualan pertama dan terakhir, bukan sejak jam buka toko, karena server tidak menyimpan jam buka.
+- Angka tiap jam muncul saat batangnya disentuh, ditunjuk, atau difokus. Tanpa itu, yang tampil adalah jam paling ramai.
+- Sheet `Per jam` di Excel ikut memuat jam kosong, supaya sama dengan layarnya.
 
-Tampilan:
+Beranda dan laporan:
 
-- Tombol sekunder menjadi bergaris, karena satu halaman hanya boleh punya satu warna yang menonjol.
-- Harga di daftar Kelola memakai titik ribuan (`18.000`), sama dengan laporan.
-- Tanda titik dua di belakang label kotak centang tetap ada, karena berasal dari Django.
-- Lencana kuning berarti perlu ditinjau, merah berarti dibatalkan, diblokir, atau minus, dan biru untuk pesan berhasil.
-- Perpindahan halaman memudar halus di browser yang mendukung, dan mati kalau perangkat meminta gerak dikurangi.
-- Di browser lama tanpa dukungan `:has()`, kotak centang tampil di bawah labelnya seperti sekarang. Fungsinya tidak terganggu.
+- Tanggal di bawah sapaan mengikuti waktu server (WIB). Angkanya tetap mengikuti zona waktu tiap outlet, seperti sekarang.
+- Peringatan HP belum sync tidak diberi link ke halaman Device, karena manager tidak boleh membukanya.
+- Ringkasan Void di laporan menampilkan nilainya dulu, lalu jumlah transaksinya di bawah.
+- Tabel laporan ikut masuk kartu putih supaya sama dengan beranda.
+- Pilihan cepat di halaman Transaksi menghapus isian no struk dan centang `Hanya yang perlu ditinjau`, sama seperti sekarang.
+
+Detail transaksi:
+
+- Diskon ditulis dengan tanda minus. Nilainya sama.
+- Satu harapan di test lama berubah di T37, karena kolom Qty, Harga, dan Diskon memang dihapus.
 
 ## Catatan
 
-- Isi T26–T30 sudah dicoba berurutan di salinan terpisah dengan perintah "Cara cek" di tiap kartu, dan suite penuh server lulus (230 test). Test baru di setiap kartu gagal kalau kode lamanya dikembalikan, kecuali kasus `audit`: tabelnya sudah benar dan baru sekarang dijaga test.
+- Isi T32–T37 sudah dicoba berurutan di salinan terpisah dengan perintah "Cara cek" di tiap kartu, dan suite penuh server lulus (262 test). Test baru di setiap kartu gagal di kode sebelumnya, kecuali T32: penolakan manager memang sudah benar dan baru sekarang dijaga test. Test T32 gagal begitu penjaganya dicabut.
 - Setiap kartu diterapkan dengan `git apply` dari blok diff di kartunya, jadi kartu harus dikerjakan berurutan dan tidak disunting.
-- Skrip di T31 sudah dijalankan di salinan yang sama. Di tampilan lama semua halaman gagal di alat ukur itu; di tampilan baru tidak ada yang gagal.
-- Pico tetap dimuat dari jsDelivr. Kalau alamat itu tidak bisa diakses, dashboard tetap bisa dipakai tetapi tampil polos, sama seperti sekarang.
-- Yang perlu dicek di HP asli: menu dan tabel di Safari iPhone, dan perpindahan halaman yang memudar.
-- Di luar paket ini, sudah ada sebelumnya: pesan salah sandi dari Django berbunyi `Masukkan nama pengguna nama pengguna dan sandi yang benar`.
+- Skrip di T38 sudah dijalankan di salinan yang sama. Semua angka uang di 15 halaman yang berubah dan di 12 sheet Excel sama dengan sebelumnya.
+- Di 375 × 812 tanpa peringatan, sumbu diagram ada di 634 px, jadi terlihat tanpa menggulir. Kalau ada peringatan, diagramnya turun.
+- Yang perlu dicek di HP asli: menyentuh batang diagram di Safari iPhone dan Chrome Android.
+- Di browser lama tanpa dukungan `:has()`, label jam tidak berselang dan batang lain tidak memudar saat satu batang disentuh. Angkanya tetap terbaca.
 - Di luar paket ini, sudah ada sebelumnya: kalau penyimpanan gagal saat menutup shift di app kasir, tombol `Tutup shift` tetap mati tanpa pesan sampai layarnya dibuka ulang (`_close` di `shift_pages.dart`).
-- T26–T30 selesai 26 Desember 2026, masing-masing lulus di percobaan pertama. Suite penuh server berturut-turut 199, 216, 221, 229, dan 230 test. Tampilannya baru diukur di salinan sebelum kartu dikerjakan; pengukuran pada kode yang sudah di-commit ada di T31.
+- Di luar paket ini, sudah ada sebelumnya: contoh isian di kotak cari member terpotong di 375 px.
