@@ -10,7 +10,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 2. Papan Paket 1 yang sudah selesai 
 | T12 | Keranjang mengelompokkan member, nama, dan diskon | A | T11 | Selesai |
 | T13 | Kembalian dan tombol Selesai selalu terlihat di layar Pembayaran | B | T12 | Selesai |
 | T14 | Layar Berhasil menonjolkan kembalian | A | T13 | Selesai |
-| T15 | Gerak singkat dan getar di alur jualan | B | T14 | Siap |
+| T15 | Gerak singkat dan getar di alur jualan | B | T14 | Selesai |
 | T16 | Gerbang alur jualan | C | T09, T10, T11, T12, T13, T14, T15 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet

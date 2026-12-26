@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
@@ -48,6 +47,7 @@ class _PosPageState extends State<PosPage> {
     final groups = state.snapshot!.groupsOf(product);
     if (!chooseOptions && !groups.any((g) => g.required)) {
       state.cart.add(product, const []);
+      HapticFeedback.selectionClick();
       return;
     }
     final line = await showModalBottomSheet<CartLine>(
@@ -56,7 +56,9 @@ class _PosPageState extends State<PosPage> {
       useSafeArea: true, // pilihan yang panjang tidak naik ke balik status bar
       builder: (_) => ModifierSheet(product: product, groups: groups),
     );
-    if (line != null) state.cart.add(line.product, line.options, qty: line.qty, note: line.note);
+    if (line == null) return;
+    state.cart.add(line.product, line.options, qty: line.qty, note: line.note);
+    HapticFeedback.selectionClick();
   }
 
   List<(IconData, String, VoidCallback)> _menuItems() => [
@@ -111,23 +113,28 @@ class _PosPageState extends State<PosPage> {
                 inCart[l.product.id] = (inCart[l.product.id] ?? 0) + l.qty;
               }
               final adaFoto = products.any((p) => state.photos[p.photo] != null);
-              return GridView(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 180,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  mainAxisExtent: _ProductTile.tinggiTeks(context) + (adaFoto ? 72 : 0),
+              return GerakMasuk(
+                key: ValueKey(_category), // ganti kategori: grid memudar masuk dan mulai dari atas lagi
+                durasi: Durations.short3,
+                pudar: 0.2,
+                child: GridView(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 180,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    mainAxisExtent: _ProductTile.tinggiTeks(context) + (adaFoto ? 72 : 0),
+                  ),
+                  children: [
+                    for (final p in products)
+                      _ProductTile(p,
+                          photo: state.photos[p.photo],
+                          qty: inCart[p.id] ?? 0,
+                          opsional: snap.groupsOf(p).isNotEmpty && !snap.groupsOf(p).any((g) => g.required),
+                          onTap: () => _add(p),
+                          onOpsi: () => _add(p, chooseOptions: true)),
+                  ],
                 ),
-                children: [
-                  for (final p in products)
-                    _ProductTile(p,
-                        photo: state.photos[p.photo],
-                        qty: inCart[p.id] ?? 0,
-                        opsional: snap.groupsOf(p).isNotEmpty && !snap.groupsOf(p).any((g) => g.required),
-                        onTap: () => _add(p),
-                        onOpsi: () => _add(p, chooseOptions: true)),
-                ],
               );
             },
           ),
@@ -200,8 +207,9 @@ class _PosPageState extends State<PosPage> {
     final cart = state.cart;
     if (cart.isEmpty) return const SizedBox.shrink();
     final huruf = Theme.of(context).textTheme;
+    final total = cart.totals(state.snapshot!.outlet).total;
     const on = Warna.permukaan;
-    return Padding(
+    final bar = Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: Material(
         color: Warna.aksen,
@@ -222,8 +230,12 @@ class _PosPageState extends State<PosPage> {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
-                  child: Text(rp(cart.totals(state.snapshot!.outlet).total),
-                      style: huruf.titleLarge?.copyWith(color: on, fontWeight: FontWeight.w700)),
+                  child: GerakMasuk(
+                    key: ValueKey(total),
+                    durasi: Durations.short3,
+                    pudar: 0.2,
+                    child: Text(rp(total), style: huruf.titleLarge?.copyWith(color: on, fontWeight: FontWeight.w700)),
+                  ),
                 ),
               ),
               const Icon(Icons.chevron_right, color: on),
@@ -231,6 +243,14 @@ class _PosPageState extends State<PosPage> {
           ),
         ),
       ),
+    );
+    // Naik dari bawah sekali saat keranjang mulai terisi.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: durasiGerak(context, Durations.short4),
+      curve: Easing.emphasizedDecelerate,
+      builder: (_, t, child) => ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: t, child: child)),
+      child: bar,
     );
   }
 }
@@ -282,13 +302,18 @@ class _ProductTile extends StatelessWidget {
             Positioned(
               top: 8,
               right: 8,
-              child: Badge(
-                label: Text('$qty'),
-                backgroundColor: Warna.aksen,
-                textColor: Warna.permukaan,
-                largeSize: 24,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                textStyle: huruf.titleSmall,
+              child: GerakMasuk(
+                key: ValueKey(qty),
+                durasi: Durations.short3,
+                skala: 1.3,
+                child: Badge(
+                  label: Text('$qty'),
+                  backgroundColor: Warna.aksen,
+                  textColor: Warna.permukaan,
+                  largeSize: 24,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  textStyle: huruf.titleSmall,
+                ),
               ),
             ),
           if (opsional)

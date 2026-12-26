@@ -51,11 +51,15 @@ class _SuccessPageState extends State<SuccessPage> {
               child: Center(
                 child: SingleChildScrollView(
                   child: Column(children: [
-                    const CircleAvatar(
-                      radius: 36,
-                      backgroundColor: Warna.sukses,
-                      foregroundColor: Warna.diSukses,
-                      child: Icon(Icons.check_rounded, size: 40),
+                    const GerakMasuk(
+                      durasi: Durations.medium1,
+                      skala: 0.7,
+                      child: CircleAvatar(
+                        radius: 36,
+                        backgroundColor: Warna.sukses,
+                        foregroundColor: Warna.diSukses,
+                        child: Icon(Icons.check_rounded, size: 40),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Text('Berhasil', style: text.titleLarge),

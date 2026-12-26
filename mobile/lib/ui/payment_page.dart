@@ -55,7 +55,12 @@ class _PaymentPageState extends State<PaymentPage> {
                 ),
             ]),
             const SizedBox(height: 16),
-            cash ? _tunai(total, tendered) : _nonTunai(qris),
+            GerakMasuk(
+              key: ValueKey(_method),
+              durasi: Durations.short4,
+              pudar: 0.2,
+              child: cash ? _tunai(total, tendered) : _nonTunai(qris),
+            ),
           ]),
         ),
         Padding(
@@ -133,7 +138,12 @@ class _PaymentPageState extends State<PaymentPage> {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerRight,
-          child: Text(kosong ? '–' : rp((tendered - total).abs()), style: huruf.headlineMedium?.copyWith(color: warna)),
+          child: GerakMasuk(
+            key: ValueKey(tendered),
+            durasi: Durations.short3,
+            pudar: 0.2,
+            child: Text(kosong ? '–' : rp((tendered - total).abs()), style: huruf.headlineMedium?.copyWith(color: warna)),
+          ),
         ),
       ),
     ]);

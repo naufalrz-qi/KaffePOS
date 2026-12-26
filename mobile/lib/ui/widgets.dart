@@ -38,6 +38,27 @@ class EmptyState extends StatelessWidget {
       );
 }
 
+/// Gerak singkat sekali jalan saat [child] pertama tampil: memudar masuk, berubah ukuran, atau keduanya.
+/// Beri `key` dari nilainya supaya terulang setiap nilai itu berubah. Datanya sudah berubah duluan, jadi kasir
+/// tidak pernah menunggu gerak ini.
+class GerakMasuk extends StatelessWidget {
+  const GerakMasuk({super.key, required this.durasi, this.pudar = 1, this.skala = 1, required this.child});
+
+  final Duration durasi;
+  final double pudar, skala; // nilai awal; keduanya berakhir di 1
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: durasiGerak(context, durasi),
+        curve: Easing.emphasizedDecelerate,
+        builder: (_, t, child) =>
+            Opacity(opacity: pudar + (1 - pudar) * t, child: Transform.scale(scale: skala + (1 - skala) * t, child: child)),
+        child: child,
+      );
+}
+
 /// Tombol aksi utama setinggi 56 dp dan selebar tempatnya. Cukup satu per layar.
 class TombolUtama extends StatelessWidget {
   const TombolUtama({super.key, required this.icon, required this.label, required this.onPressed});
