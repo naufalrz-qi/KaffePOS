@@ -3,10 +3,13 @@ import re
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from catalog.models import Category, Product
-from core.models import Device
-from tests.factories import make_staff
+from core.audit import record
+from core.models import AuditLog, Device
+from sales.models import Sale
+from tests.factories import make_sale, make_shift, make_staff
 
 
 def test_pico_dikunci_dan_selalu_terang(client, db):
@@ -69,3 +72,30 @@ def test_daftar_bisa_digulir_dan_angkanya_rata_kanan(owner_client, outlet, halam
     assert kolom_angka(html) == angka
     if halaman == "produk_list":
         assert '<td class="angka">1.250.000</td>' in html
+
+
+@pytest.fixture
+def penjualan(tctx, outlet):
+    """Satu transaksi biasa, satu void, dan satu catatan audit, semuanya hari ini."""
+    shift = make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=timezone.localdate(), counted=95000, expected=100000)
+    make_sale(shift, 18000, discount=2000, modifier=("Ukuran", "Besar", 5000))
+    make_sale(shift, 20000, voided=True)
+    record(AuditLog.Action.UPDATE, outlet, "Aktif: Ya → Tidak", actor=shift.staff)
+
+
+@pytest.mark.parametrize("halaman, angka", [
+    ("home", {"Transaksi", "Omzet", "Jumlah", "Qty", "Nilai item", "Data menunggu (saat sync terakhir)"}),
+    ("laporan", {"Transaksi", "Omzet", "Jumlah"}), ("laporan_produk", {"Qty", "Nilai item"}),
+    ("laporan_shift", {"Modal", "Kas seharusnya", "Kas fisik", "Selisih"}), ("laporan_void", {"Nilai"}),
+    ("transaksi", {"Total"}), ("audit", set())])
+def test_angka_laporan_rata_kanan(owner_client, penjualan, halaman, angka):
+    html = owner_client.get(reverse(halaman)).content.decode()
+    assert kolom_angka(html) == angka and "<td>" in html
+
+
+def test_detail_transaksi_rata_kanan_dan_void_merah(owner_client, penjualan):
+    normal, batal = Sale.objects.order_by("total")
+    html = owner_client.get(reverse("transaksi_detail", args=[normal.pk])).content.decode()
+    assert kolom_angka(html) == {"Qty", "Harga", "Diskon", "Jumlah"} and 'class="bahaya"' not in html
+    html = owner_client.get(reverse("transaksi_detail", args=[batal.pk])).content.decode()
+    assert '<mark class="bahaya">Dibatalkan' in html
