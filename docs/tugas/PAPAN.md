@@ -10,7 +10,10 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 5. Papan sebelumnya: `docs/tugas/PAP
 | T35 | Beranda menonjolkan omzet, dan peringatan jadi satu kotak | B | T34 | Selesai |
 | T36 | Filter laporan satu baris dengan pilihan cepat di atas | B | T35 | Selesai |
 | T37 | Detail transaksi disusun seperti struk | B | T36 | Selesai |
-| T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37 | Siap |
+| T39 | Beranda manager dijaga test supaya hanya memuat outletnya | A | T37 | Selesai |
+| T40 | Versi app terlihat di beranda tanpa menggeser tabel | A | T39 | Siap |
+| T41 | Ringkasan tetap di dalam kartunya, dan label jam tidak berdempetan | B | T40 | Siap |
+| T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37, T39, T40, T41 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -42,6 +45,12 @@ Detail transaksi:
 - Diskon ditulis dengan tanda minus. Nilainya sama.
 - Satu harapan di test lama berubah di T37, karena kolom Qty, Harga, dan Diskon memang dihapus.
 
+Perbaikan temuan T38 (T39–T41):
+
+- Outlet dan versi app di tabel Device beranda pindah ke bawah nama device, bukan dihapus. Halaman Kelola Device tetap memakai tabel lengkap.
+- Kalau diskon atau void terlalu panjang untuk satu baris, angka terakhir turun ke baris berikutnya. Ukuran hurufnya tidak dikecilkan.
+- Label jam diselang kalau diagramnya paling lebar 480 px dan batangnya 13 atau lebih, di halaman mana pun.
+
 ## Catatan
 
 - Isi T32–T37 sudah dicoba berurutan di salinan terpisah dengan perintah "Cara cek" di tiap kartu, dan suite penuh server lulus (262 test). Test baru di setiap kartu gagal di kode sebelumnya, kecuali T32: penolakan manager memang sudah benar dan baru sekarang dijaga test. Test T32 gagal begitu penjaganya dicabut.
@@ -59,5 +68,5 @@ Detail transaksi:
   2. Ringkasan laporan keluar dari kartu putihnya kalau diskon dan void besar. Dengan diskon dan void Rp12.500.000, halaman melebar jadi 365 px di layar 320, 366 px di layar 360, dan 776 px di layar 768. Di 320 px sudah lewat 7 px dari kartu sejak Rp150.000. Baru, dari `.ringkas` di `_gaya.html` (T35) yang dipakai `laporan.html` (T36). Saran: kotak B.
   3. Label jam di diagram laporan berdempetan di layar 960–1024 px kalau penjualannya 24 jam (jarak 1,3–2,6 px), karena diagramnya ada di kartu setengah lebar dan label hanya diselang di bawah 768 px. Baru, gabungan T34 dan T36. Saran: kotak B.
   4. Tabel Device di beranda perlu digulir ke samping di layar 960–1280 px untuk melihat kolom Versi (butuh 521 px, tempatnya 393–504 px). Baru, dari T35. Saran: kotak A.
-- Data contoh di skrip T38 perlu ditambah diskon dan void besar, supaya temuan 2 tertangkap di putaran berikutnya.
+- Kartu perbaikan: temuan 1 di T39, temuan 4 di T40, temuan 2 dan 3 di T41. Skrip T38 ditambah data diskon dan void besar, dua ukuran layar (360 dan 1024 px), dan pemeriksaan untuk ketiga temuan tampilan. Di kode sebelum perbaikan, skrip baru itu menandai 37 pengukuran salah; sesudah perbaikan tidak ada.
 - Di luar paket ini, sudah ada sebelumnya: `/audit/?dari=0001-01-01` menghasilkan error server (`OverflowError`). Hanya owner yang bisa membukanya.

@@ -1,9 +1,10 @@
 import io
 
 import pytest
+from django.utils import timezone
 from openpyxl import load_workbook
 
-from core.models import AuditLog, Outlet, User
+from core.models import AuditLog, Device, Outlet, User
 from tests.factories import make_sale, make_shift, make_staff
 
 Q = "?dari=2026-11-19&sampai=2026-11-19"
@@ -43,6 +44,17 @@ def test_manager_only_sees_own_outlet(manager_client, toko):
     assert manager_client.get(f"/laporan/{Q}&outlet={toko.pk}").status_code == 404
     assert manager_client.get("/audit/").status_code == 403
     assert "Kelola" not in manager_client.get("/").content.decode()
+
+
+def test_beranda_manager_hanya_memuat_outletnya(manager_client, tctx, outlet):
+    kemang, hari = Outlet.objects.create(code="KMG", name="Kemang"), timezone.localdate()
+    make_sale(make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=hari, closed=False), 31000, hour=8)
+    make_sale(make_shift(kemang, make_staff(tctx, kemang, "Budi"), day=hari, closed=False), 77000, hour=20)
+    Device.objects.update(activated_at=timezone.now())  # kedua shift sudah lama terbuka, kedua HP belum pernah sync
+    html = manager_client.get("/").content.decode()
+    assert "<dt>Omzet hari ini</dt><dd>Rp31.000</dd>" in html and "20:00" not in html
+    assert html.count("terbuka lebih dari 24 jam") == html.count("belum sync lebih dari 24 jam") == 1
+    assert "Kemang" not in html and "Budi" not in html
 
 
 def test_manager_without_outlet_gets_message(client, tctx, toko):
