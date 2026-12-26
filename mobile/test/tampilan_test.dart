@@ -84,6 +84,7 @@ void main() {
         for (final MapEntry(key: nama, value: buat) in halaman.entries) {
           await tester.pumpWidget(MaterialApp(theme: kasirTheme(), home: buat()));
           await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300)); // gerak masuk selesai
           expect(tester.takeException(), isNull, reason: 'layar $nama');
         }
       });
@@ -132,6 +133,27 @@ void main() {
       });
     }
   }
+
+  testWidgets('mencari menu dengan keyboard terbuka: produk masih terlihat utuh di 360×640, huruf ×1.3', (tester) async {
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96);
+    tester.view.padding = const FakeViewPadding(top: 48);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600); // keyboard 300 dp
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await siapkan(tester); // offline dan keranjang terisi
+    await tester.pumpWidget(MaterialApp(theme: kasirTheme(), builder: keepAboveSystemBars, home: PosPage(state)));
+    await tester.tap(find.byTooltip('Cari menu'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'ameri');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final tile = tester.getRect(find.ancestor(of: find.text('Americano'), matching: find.byType(Card)));
+    expect(tile.bottom, lessThanOrEqualTo(tester.getRect(find.byType(GridView)).bottom));
+    expect(find.text('Offline · menunggu 0 · belum sync').hitTestable(), findsOneWidget);
+  });
 
   /// Kembalian harus utuh tanpa menggulir. Tidak meluber saja belum cukup: isinya bisa tergulir ke balik tombol.
   for (final skala in const [1.0, 1.3]) {

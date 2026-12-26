@@ -42,7 +42,7 @@ class _PosPageState extends State<PosPage> {
 
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-  /// Produk tanpa grup wajib masuk keranjang dengan 1 ketukan; tekan lama untuk memilih opsi.
+  /// Produk tanpa grup wajib masuk keranjang dengan 1 ketukan; tombol opsi atau tekan lama untuk memilih opsi.
   Future<void> _add(Product product, {bool chooseOptions = false}) async {
     if (state.mustCloseShift) return setState(() {}); // batas 24 jam terlewati saat menu masih tampil
     final groups = state.snapshot!.groupsOf(product);
@@ -88,7 +88,14 @@ class _PosPageState extends State<PosPage> {
               for (final (id, name) in [(null, 'Semua'), for (final c in snap.categories) (c.id, c.name)])
                 Padding(
                   padding: const EdgeInsets.all(4),
-                  child: ChoiceChip(label: Text(name), selected: _category == id, onSelected: (_) => setState(() => _category = id)),
+                  child: ChoiceChip(
+                    label: Text(name),
+                    selected: _category == id,
+                    onSelected: (_) => setState(() => _category = id),
+                    showCheckmark: false, // centang mengubah lebar, jadi kategori lain bergeser
+                    side: BorderSide.none,
+                    shape: const StadiumBorder(),
+                  ),
                 ),
             ]),
           ),
@@ -102,19 +109,23 @@ class _PosPageState extends State<PosPage> {
               for (final l in state.cart.lines) {
                 inCart[l.product.id] = (inCart[l.product.id] ?? 0) + l.qty;
               }
-              return GridView.extent(
-                maxCrossAxisExtent: 180,
-                padding: const EdgeInsets.all(12),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.3,
+              final adaFoto = products.any((p) => state.photos[p.photo] != null);
+              return GridView(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 180,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  mainAxisExtent: _ProductTile.tinggiTeks(context) + (adaFoto ? 72 : 0),
+                ),
                 children: [
                   for (final p in products)
                     _ProductTile(p,
                         photo: state.photos[p.photo],
                         qty: inCart[p.id] ?? 0,
+                        opsional: snap.groupsOf(p).isNotEmpty && !snap.groupsOf(p).any((g) => g.required),
                         onTap: () => _add(p),
-                        onLongPress: () => _add(p, chooseOptions: true)),
+                        onOpsi: () => _add(p, chooseOptions: true)),
                 ],
               );
             },
@@ -187,25 +198,34 @@ class _PosPageState extends State<PosPage> {
   Widget _cartBar(BuildContext context) {
     final cart = state.cart;
     if (cart.isEmpty) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    final on = scheme.onPrimary;
-    return Material(
-      color: scheme.primary,
-      child: SafeArea(
-        top: false,
+    final huruf = Theme.of(context).textTheme;
+    const on = Warna.permukaan;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: Material(
+        color: Warna.aksen,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _open(CartPage(state)),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 60),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(children: [
-              Icon(Icons.shopping_bag_outlined, color: on),
+              const Icon(Icons.shopping_bag_outlined, color: on),
               const SizedBox(width: 8),
-              Text('${cart.itemCount} item', style: TextStyle(fontSize: 18, color: on)),
-              if (cart.member != null) ...[const SizedBox(width: 8), Icon(Icons.loyalty, color: on, semanticLabel: 'Ada member')],
-              const Spacer(),
-              Text(rp(cart.totals(state.snapshot!.outlet).total),
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: on)),
-              Icon(Icons.chevron_right, color: on),
+              Text('${cart.itemCount} item', style: huruf.bodyLarge?.copyWith(color: on)),
+              if (cart.member != null) ...[const SizedBox(width: 8), const Icon(Icons.loyalty, color: on, semanticLabel: 'Ada member')],
+              const SizedBox(width: 8),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(rp(cart.totals(state.snapshot!.outlet).total),
+                      style: huruf.titleLarge?.copyWith(color: on, fontWeight: FontWeight.w700)),
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: on),
             ]),
           ),
         ),
@@ -216,54 +236,65 @@ class _PosPageState extends State<PosPage> {
 
 /// Tile menu. Lencana jumlah menandai produk yang sudah di keranjang, jadi kasir langsung tahu ketukannya tercatat.
 class _ProductTile extends StatelessWidget {
-  const _ProductTile(this.product, {this.photo, required this.qty, required this.onTap, required this.onLongPress});
+  const _ProductTile(this.product,
+      {this.photo, required this.qty, required this.opsional, required this.onTap, required this.onOpsi});
 
   final Product product;
   final Uint8List? photo;
   final int qty;
-  final VoidCallback onTap, onLongPress;
+  final bool opsional; // punya opsi yang tidak wajib: beri tombol, karena ketukan biasa langsung masuk keranjang
+  final VoidCallback onTap, onOpsi;
+
+  /// Tinggi bagian teks: dua baris nama dan satu baris harga. Ikut membesar kalau huruf HP diperbesar.
+  static double tinggiTeks(BuildContext context) => 28 + 68 * MediaQuery.textScalerOf(context).scale(14) / 14;
 
   @override
   Widget build(BuildContext context) {
     final picked = qty > 0;
+    final huruf = Theme.of(context).textTheme;
+    final teks = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 26), // tempat lencana, supaya nama tidak turun baris saat diketuk
+          child: Text(product.name,
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: huruf.titleMedium?.copyWith(height: 1.25)),
+        ),
+        Text(rp(product.price), style: huruf.bodyMedium?.copyWith(color: picked ? Warna.diAksenLembut : Warna.teksRedup)),
+      ]),
+    );
     return Card(
       color: picked ? Warna.aksenLembut : Warna.permukaan,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: picked ? Warna.aksen : Warna.garis, width: picked ? 2 : 1),
-      ),
       child: InkWell(
         onTap: onTap,
-        onLongPress: onLongPress,
+        onLongPress: onOpsi,
         child: Stack(children: [
-          Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (photo != null)
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (photo != null) ...[
               Expanded(child: Image.memory(photo!, fit: BoxFit.cover, cacheWidth: 480, excludeFromSemantics: true)),
-            Padding(
-              padding: EdgeInsets.all(photo == null ? 8 : 4),
-              child: Column(children: [
-                Text(product.name,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                if (photo == null) const SizedBox(height: 4),
-                Text(rp(product.price), style: TextStyle(color: picked ? Warna.diAksenLembut : Warna.teksRedup, fontWeight: FontWeight.w600)),
-              ]),
-            ),
+              SizedBox(height: tinggiTeks(context), child: teks),
+            ] else
+              Expanded(child: teks),
           ]),
           if (picked)
             Positioned(
-              top: 6,
-              right: 6,
+              top: 8,
+              right: 8,
               child: Badge(
                 label: Text('$qty'),
                 backgroundColor: Warna.aksen,
-                textColor: Colors.white,
-                largeSize: 22,
-                textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                textColor: Warna.permukaan,
+                largeSize: 24,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                textStyle: huruf.titleSmall,
               ),
+            ),
+          if (opsional)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: IconButton(tooltip: 'Pilih opsi ${product.name}', onPressed: onOpsi, icon: const Icon(Icons.tune, size: 20)),
             ),
         ]),
       ),

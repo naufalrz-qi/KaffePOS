@@ -63,6 +63,52 @@ void main() {
     expect(find.widgetWithText(Badge, '2'), findsOneWidget);
   });
 
+  testWidgets('10 produk terlihat utuh di 360×760 saat bar keranjang tampil', (tester) async {
+    tester.view.physicalSize = const Size(720, 1520);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final state = await _state(tester);
+    final json = snapshotJson();
+    final contoh = (json['products'] as List).last as Map<String, dynamic>;
+    json['products'] = [for (var i = 0; i < 20; i++) {...contoh, 'id': 'p$i', 'name': 'Menu $i'}];
+    state
+      ..snapshot = Snapshot(2, json)
+      ..online = true;
+    state.cart.add(state.snapshot!.products.first, const []);
+    await tester.pumpWidget(_app(PosPage(state)));
+    await tester.pumpAndSettle();
+
+    final batas = tester.getRect(find.ancestor(of: find.text('1 item'), matching: find.byType(InkWell))).top;
+    final tile = find.descendant(of: find.byType(GridView), matching: find.byType(Card));
+    final utuh = [
+      for (var i = 0; i < tile.evaluate().length; i++)
+        if (tester.getRect(tile.at(i)).bottom <= batas) i,
+    ];
+    expect(utuh.length, greaterThanOrEqualTo(10));
+  });
+
+  testWidgets('produk dengan opsi tidak wajib: ketuk langsung masuk, tombol kecil membuka pilihan', (tester) async {
+    final state = await _state(tester);
+    final json = snapshotJson();
+    (json['products'] as List).last['modifier_group_ids'] = ['g-topping'];
+    (json['modifier_groups'] as List).add({
+      'id': 'g-topping', 'name': 'Topping', 'required': false, 'multi': true, 'sort': 2,
+      'options': [{'id': 'm-boba', 'name': 'Boba', 'price_delta': 4000}],
+    });
+    state.snapshot = Snapshot(2, json);
+    await tester.pumpWidget(_app(PosPage(state)));
+    expect(find.byTooltip('Pilih opsi Es Kopi Susu'), findsNothing); // grup wajib: ketukan biasa sudah membukanya
+
+    await tester.tap(find.text('Americano'));
+    await tester.pumpAndSettle();
+    expect((state.cart.itemCount, find.text('Boba +4.000').evaluate().length), (1, 0));
+
+    await tester.tap(find.byTooltip('Pilih opsi Americano'));
+    await tester.pumpAndSettle();
+    expect(find.text('Boba +4.000'), findsOneWidget);
+    expect(state.cart.itemCount, 1); // membuka pilihan belum menambah item
+  });
+
   testWidgets('ketukan beruntun tanpa jeda terhitung semua', (tester) async {
     final state = await _state(tester);
     await tester.pumpWidget(_app(PosPage(state)));
