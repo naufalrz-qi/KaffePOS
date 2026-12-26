@@ -8,17 +8,19 @@
 <p>{{ sale.created_at|date:"d/m/Y H:i" }} WIB · {{ sale.outlet.name }} · {{ sale.device.name }} · kasir {{ sale.staff.display_name }}{% if sale.customer_label %} · pelanggan {{ sale.customer_label }}{% endif %}</p>
 {% if sale.member %}<p>Member: {% if is_owner %}<a href="{% url 'member_detail' sale.member_id %}">{{ sale.member.username|default:"(sudah dihapus)" }}</a>{% else %}{{ sale.member.username|default:"(sudah dihapus)" }}{% endif %} · +{{ sale.stamps_earned }} stamp</p>
 {% elif sale.member_ref %}<p>Member tidak ditemukan: {{ sale.member_ref }}</p>{% endif %}
-<div class="overflow-auto"><table><thead><tr><th>Item</th><th class="angka">Qty</th><th class="angka">Harga</th><th class="angka">Diskon</th><th class="angka">Jumlah</th></tr></thead><tbody>
-{% for i in items %}<tr><td>{{ i.name }}{% if i.is_reward %} <small>(reward)</small>{% endif %}{% for m in i.modifiers.all %}<br><small>{{ m.name }}{% if m.price_delta %} +{{ m.price_delta|rupiah }}{% endif %}</small>{% endfor %}{% if i.note %}<br><small>Catatan: {{ i.note }}</small>{% endif %}</td>
-<td class="angka">{{ i.qty }}</td><td class="angka">{{ i.unit_price|rupiah }}</td><td class="angka">{{ i.discount|rupiah }}</td><td class="angka">{{ i.line_total|rupiah }}</td></tr>{% endfor %}
+<article class="struk"><div class="overflow-auto"><table><thead><tr><th>Item</th><th class="angka">Jumlah</th></tr></thead><tbody>
+{% for i in items %}<tr><td>{{ i.name }}{% if i.is_reward %} <small>(reward)</small>{% endif %}
+  <br><small>{{ i.qty }} × {{ i.unit_price|rupiah }}</small>{% for m in i.modifiers.all %}<br><small>{{ m.name }}{% if m.price_delta %} +{{ m.price_delta|rupiah }}{% endif %}</small>{% endfor %}
+  {% if i.discount %}<br><small>Diskon item -{{ i.discount|rupiah }}</small>{% endif %}{% if i.note %}<br><small>Catatan: {{ i.note }}</small>{% endif %}</td>
+<td class="angka">{{ i.line_total|rupiah }}</td></tr>{% endfor %}
 </tbody><tfoot>
-<tr><td colspan="4">Subtotal</td><td class="angka">{{ sale.subtotal|rupiah }}</td></tr>
-{% if sale.discount_total %}<tr><td colspan="4">Total diskon, termasuk diskon item{% if sale.discount_reason %} ({{ sale.discount_reason }}){% endif %}{% if sale.discount_approved_by %}, disetujui {{ sale.discount_approved_by.display_name }}{% endif %}</td><td class="angka">{{ sale.discount_total|rupiah }}</td></tr>{% endif %}
-{% if sale.tax_enabled %}<tr><td colspan="4">Pajak{% if sale.tax_inclusive %} (sudah termasuk di harga){% endif %}</td><td class="angka">{{ sale.tax_total|rupiah }}</td></tr>{% endif %}
-{% if sale.rounding %}<tr><td colspan="4">Pembulatan</td><td class="angka">{{ sale.rounding|rupiah }}</td></tr>{% endif %}
-<tr><td colspan="4"><strong>Total</strong></td><td class="angka"><strong>{{ sale.total|rupiah }}</strong></td></tr>
-{% for p in payments %}<tr><td colspan="4">{{ p.get_method_display }}{% if p.reference %} · {{ p.reference }}{% endif %}{% if p.change_amount %} · diterima {{ p.tendered|rupiah }}, kembali {{ p.change_amount|rupiah }}{% endif %}</td><td class="angka">{{ p.amount|rupiah }}</td></tr>{% endfor %}
-</tfoot></table></div>
+<tr><td>Subtotal</td><td class="angka">{{ sale.subtotal|rupiah }}</td></tr>
+{% if sale.discount_total %}<tr><td>Total diskon, termasuk diskon item{% if sale.discount_reason %} ({{ sale.discount_reason }}){% endif %}{% if sale.discount_approved_by %}, disetujui {{ sale.discount_approved_by.display_name }}{% endif %}</td><td class="angka">-{{ sale.discount_total|rupiah }}</td></tr>{% endif %}
+{% if sale.tax_enabled %}<tr><td>Pajak{% if sale.tax_inclusive %} (sudah termasuk di harga){% endif %}</td><td class="angka">{{ sale.tax_total|rupiah }}</td></tr>{% endif %}
+{% if sale.rounding %}<tr><td>Pembulatan</td><td class="angka">{{ sale.rounding|rupiah }}</td></tr>{% endif %}
+<tr class="total"><td>Total</td><td class="angka">{{ sale.total|rupiah }}</td></tr>
+{% for p in payments %}<tr><td>{{ p.get_method_display }}{% if p.reference %} · {{ p.reference }}{% endif %}{% if p.change_amount %} · diterima {{ p.tendered|rupiah }}, kembali {{ p.change_amount|rupiah }}{% endif %}</td><td class="angka">{{ p.amount|rupiah }}</td></tr>{% endfor %}
+</tfoot></table></div></article>
 {% if is_owner and sale.status == "COMPLETED" %}
 <h4>Void</h4>
 {% if sale.voidable %}

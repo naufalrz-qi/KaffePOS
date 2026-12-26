@@ -99,7 +99,10 @@ def test_angka_laporan_rata_kanan(owner_client, penjualan, halaman, angka):
 def test_detail_transaksi_rata_kanan_dan_void_merah(owner_client, penjualan):
     normal, batal = Sale.objects.order_by("total")
     html = owner_client.get(reverse("transaksi_detail", args=[normal.pk])).content.decode()
-    assert kolom_angka(html) == {"Qty", "Harga", "Diskon", "Jumlah"} and 'class="bahaya"' not in html
+    assert kolom_angka(html) == {"Jumlah"} and 'class="bahaya"' not in html
+    struk = " ".join(re.sub(r"<[^>]+>", " ", html.split('<article class="struk">')[1].split("</article>")[0]).split())
+    assert struk == ("Item Jumlah Es Kopi Susu 1 × 18.000 Besar +5.000 18.000 Subtotal 20.000 "
+                     "Total diskon, termasuk diskon item -2.000 Total 18.000 Tunai 18.000")
     html = owner_client.get(reverse("transaksi_detail", args=[batal.pk])).content.decode()
     assert '<mark class="bahaya">Dibatalkan' in html
 

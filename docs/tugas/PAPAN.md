@@ -9,7 +9,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 5. Papan sebelumnya: `docs/tugas/PAP
 | T34 | Penjualan per jam tampil sebagai diagram batang | B | T33 | Selesai |
 | T35 | Beranda menonjolkan omzet, dan peringatan jadi satu kotak | B | T34 | Selesai |
 | T36 | Filter laporan satu baris dengan pilihan cepat di atas | B | T35 | Selesai |
-| T37 | Detail transaksi disusun seperti struk | B | T36 | Siap |
+| T37 | Detail transaksi disusun seperti struk | B | T36 | Selesai |
 | T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
