@@ -199,3 +199,12 @@ def test_kunci_kartu_tidak_membuka_kartu_member_lain(web, member, halaman):
         assert r.status_code == 410 and "sitikopi" not in r.content.decode()
     siti.refresh_from_db()
     assert siti.anonymized_at is None
+
+
+def test_menu_di_kategori_nonaktif_tidak_ditawarkan(web, member):
+    url = opened(web)
+    Member.objects.update(stamp_balance=13)
+    assert "1 menu gratis siap ditukar!" in web.get(url).content.decode()
+    Category.objects.update(is_active=False)
+    page = web.get(url).content.decode()
+    assert "1 menu gratis tersimpan" in page and "Pilihannya:" not in page

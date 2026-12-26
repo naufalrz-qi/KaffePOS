@@ -98,7 +98,7 @@ def card(request, member):
                  qr=mark_safe(segno.make(f"KP1:{member.code}", micro=False).svg_inline(border=2, light="#fff", omitsize=True)),
                  per=per, filled=filled, left=per - filled, slots=[n < filled for n in range(per)],
                  rewards=balance // per if per else 0,
-                 choices=rule.reward_products.filter(is_active=True).order_by("name") if rule else [],
+                 choices=rule.choices() if rule else [],
                  expires=(shift_months(member.last_activity_at, rule.expiry_months)
                           if rule and rule.expiry_months and balance else None))
     page.set_cookie(COOKIE, request.card_key, max_age=YEAR, httponly=True, samesite="Lax", secure=request.is_secure())

@@ -85,6 +85,10 @@ class StampRule(TenantScoped):
         """Aturan yang berlaku pada waktu itu; None = program stamp belum dimulai."""
         return cls.objects.filter(effective_from__lte=when or timezone.now()).order_by("-version").first()
 
+    def choices(self):
+        """Pilihan reward yang bisa ditukar sekarang: menu dan kategorinya aktif, sama seperti menu di app kasir."""
+        return self.reward_products.filter(is_active=True, category__is_active=True).order_by("name")
+
 
 class StampLedger(TenantScoped):
     """Hanya ditambah lewat stamps.post(), tidak pernah diubah. Saldo member = jumlah `qty`."""
