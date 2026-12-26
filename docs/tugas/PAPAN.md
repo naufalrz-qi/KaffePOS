@@ -11,7 +11,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 1
 | T05 | App kasir memakai tema baru, dan semua layar terbukti muat | A | T02, T03, T04 | Selesai |
 | T07 | Dialog Kas, dialog Diskon, dan lembar opsi muat di layar kecil | B | T05 | Selesai |
 | T08 | Angka kembalian terlihat walau huruf HP diperbesar | A | T07 | Selesai |
-| T06 | Gerbang fondasi gaya app kasir | C | T01, T02, T03, T04, T05, T07, T08 | Siap |
+| T06 | Gerbang fondasi gaya app kasir | C | T01, T02, T03, T04, T05, T07, T08 | Selesai |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -29,7 +29,7 @@ Status: Siap / Dikerjakan / Selesai / Macet
 - Tombol di lembar opsi mengisi sisa lebar baris, termasuk saat bertuliskan "Tambah". Ini searah dengan Paket 2, yang nanti menjadikannya selebar layar.
 - Judul semua dialog ikut menjadi 20, termasuk konfirmasi, isian teks, dan PIN, karena diatur di tema.
 - Tombol nominal cepat kembali ke huruf 14 lewat `payment_page.dart`, bukan lewat tema seperti saran Gerbang, supaya tombol pilihan di lembar opsi tidak ikut mengecil.
-- Batas yang diterima setelah T08, di lebar 360 dp dengan bar sistem 24 dan 48 dp. Huruf 1,0×: kembalian di layar Pembayaran terlihat utuh mulai tinggi 680. Huruf 1,3×: mulai tinggi 720 untuk total di bawah Rp1 juta. Di luar itu kasir masih perlu menggulir, sama seperti sebelum T01. Diselesaikan di Paket 2, yang selalu menyediakan tempat kembalian.
+- Batas yang diterima setelah T08, di lebar 360 dp dengan bar sistem 24 dan 48 dp. Huruf 1,0×: kembalian di layar Pembayaran terlihat utuh mulai tinggi 680, kecuali sebagian total di atas Rp10 juta. Huruf 1,3×: mulai tinggi 720 untuk total di bawah Rp1 juta. Di luar itu kasir masih perlu menggulir, sama seperti sebelum T01. Di layar Berhasil, batas ini baru terasa pada huruf 1,5× ke atas: sebelum T01 angkanya umumnya terlihat, tetapi layarnya meluber. Diselesaikan di Paket 2, yang selalu menyediakan tempat kembalian.
 - Gerbang putaran ketiga hanya mendalami T08, karena putaran kedua sudah memeriksa sisanya pada commit `b9a286b`.
 
 ## Catatan
@@ -46,3 +46,4 @@ Status: Siap / Dikerjakan / Selesai / Macet
     - Berhasil (`success_page.dart:51` dan `:73`), akibat T04: di 360×640 dengan tombol `QR kartu member`, baris angka kembalian terpotong. Sebelum T01 angkanya terlihat, tetapi layarnya meluber 71 px.
     - Perbaikan yang sudah dicoba di salinan, tanpa suite penuh: bungkus kedua teks kembalian dengan `FittedBox(fit: BoxFit.scaleDown)`, dan tambah `chipTheme: ChipThemeData(labelStyle: tema.textTheme.titleSmall)` di `copyWith` pada `kasirTheme()`. Hasilnya Pembayaran utuh di tinggi 720 ke atas dan Berhasil utuh di tinggi 640 dan 760. Kartunya perlu test bahwa teks kembalian terlihat, bukan hanya "tidak meluber".
   - Bukan akibat paket ini: di 360×640 dengan huruf normal dan dua baris nominal cepat (misalnya total Rp15.000), kembalian sudah terpotong sebelum T01 (24 dari 34 px, sekarang 27). Perbaikan di atas tidak menyelesaikannya. Ini bagian Paket 2: tempat kembalian selalu disediakan.
+- Gerbang T06 putaran ketiga dijalankan 26 Desember 2026 pada commit `94005be`: semua butir "Kriteria selesai" terpenuhi, tidak ada temuan. Suite penuh 125 test lulus dan `flutter analyze` bersih. Paket 1 selesai. Yang belum: melihat tampilannya di HP asli, termasuk warna ikon status bar di layar Berhasil.
