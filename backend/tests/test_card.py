@@ -148,3 +148,23 @@ def test_layar_pembuka_sewarna_dengan_halaman(web, member):
     url = opened(web)
     latar = re.search(r"body { margin: 0; background: (#\w+);", web.get(url).content.decode())[1]
     assert json.loads(web.get(f"{url}manifest.webmanifest").content)["background_color"] == latar
+
+
+def test_petunjuk_pasang_terbuka_hanya_setelah_aktivasi(web, member):
+    url = opened(web)
+    assert '<details class="box install" open>' in web.get(url).content.decode()
+    Member.objects.update(card_activated_at=timezone.now() - timedelta(minutes=16))
+    page = web.get(url).content.decode()
+    assert '<details class="box install"><summary>Simpan kartu di layar utama</summary>' in page
+    assert "jangan dibagikan" in page.split("<details")[0]
+
+
+@pytest.mark.parametrize("per, isi", [(10, 9), (50, 49), (1, 0)])
+def test_stamp_muncul_berurutan_paling_lama_400_ms(web, member, per, isi):
+    StampRule.objects.update(stamps_per_reward=per)
+    url = opened(web)
+    Member.objects.update(stamp_balance=isi)
+    page = web.get(url).content.decode()
+    jeda = [int(n) for n in re.findall(r"animation-delay: (\d+)ms", page)]
+    assert len(jeda) == isi == page.count('<li class="on">') and jeda == sorted(set(jeda))
+    assert max(jeda, default=0) + 200 <= 400 and "stamp .2s" in page

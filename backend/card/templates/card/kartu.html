@@ -3,6 +3,13 @@
   <link rel="manifest" href="{% url 'card_manifest' key %}">
   <link rel="apple-touch-icon" href="{% url 'card_icon' tenant.pk 180 %}">
   <meta name="apple-mobile-web-app-title" content="{{ tenant.name }}">
+  <style>
+    .box.install { padding-block: 4px } .box.install[open] { padding-bottom: 16px }
+    @media (prefers-reduced-motion: no-preference) {
+      .slots li.on { animation: stamp .2s ease-out backwards } @keyframes stamp { from { opacity: 0; scale: .5 } }
+      {% for on in slots %}{% if on %}.slots li.on:nth-child({{ forloop.counter }}) { animation-delay: {% widthratio forloop.counter0 filled 200 %}ms } {% endif %}{% endfor %}
+    }
+  </style>
 {% endblock %}
 {% block content %}
 <div class="card">
@@ -17,14 +24,13 @@
   {% if member.stamp_balance < 0 %}<p class="ready">Saldo kamu {{ member.stamp_balance }} stamp karena ada transaksi yang dibatalkan.</p>{% endif %}
   {% if expires %}<p><small>Stamp hangus {{ expires|date:"j F Y" }} kalau tidak ada transaksi sampai tanggal itu.</small></p>{% endif %}
 </div>
-<p class="muted">Tunjukkan QR ini ke kasir setiap beli. Diperbarui {{ now|date:"j M, H:i" }} WIB.</p>
-<div class="box install">
-  <h2>Simpan kartu di layar utama</h2>
+<p class="muted">Tunjukkan QR ini ke kasir setiap beli. Diperbarui {{ now|date:"j M, H:i" }} WIB. Alamat halaman ini khusus untuk kartu kamu, jadi jangan dibagikan.</p>
+<details class="box install"{% if baru %} open{% endif %}><summary>Simpan kartu di layar utama</summary>
   <p>Biar tidak perlu scan QR lagi:</p>
   <p><strong>iPhone</strong> (Safari): ketuk tombol Bagikan, lalu "Tambah ke Layar Utama".<br>
      <strong>Android</strong> (Chrome): ketuk menu ⋮, lalu "Tambahkan ke layar utama".</p>
-  <p class="muted">Menunya tidak ada? Buka halaman ini di Safari atau Chrome dulu. Alamat halaman ini khusus untuk kartu kamu, jadi jangan dibagikan.</p>
-</div>
+  <p class="muted">Menunya tidak ada? Buka halaman ini di Safari atau Chrome dulu.</p>
+</details>
 <nav><a href="{% url 'card_history' key %}">Riwayat stamp</a><a href="{% url 'card_privacy' %}">Privasi</a><a href="{% url 'card_delete' key %}">Hapus data saya</a></nav>
 <script>
   if ("serviceWorker" in navigator) {

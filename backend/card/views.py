@@ -1,5 +1,6 @@
 """Kartu member untuk pelanggan (PRD §8.6, desain §8.2)."""
 import io
+from datetime import timedelta
 from functools import wraps
 
 import segno
@@ -93,6 +94,7 @@ def card(request, member):
     per = rule.stamps_per_reward if rule else 0
     filled = balance % per if per else 0
     page = _page(request, "kartu", member.tenant, member=member, key=request.card_key, now=timezone.now(),
+                 baru=timezone.now() - member.card_activated_at < timedelta(minutes=15),  # petunjuk pasang terbuka (PRD C-07)
                  qr=mark_safe(segno.make(f"KP1:{member.code}", micro=False).svg_inline(border=2, light="#fff", omitsize=True)),
                  per=per, filled=filled, left=per - filled, slots=[n < filled for n in range(per)],
                  rewards=balance // per if per else 0,
