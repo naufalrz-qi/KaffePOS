@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kasir/app/app_state.dart';
+import 'package:kasir/data/sales_store.dart';
 import 'package:kasir/data/snapshot.dart';
 import 'package:kasir/sync/api.dart';
 import 'package:kasir/ui/app.dart';
@@ -312,6 +313,64 @@ void main() {
       expect(find.textContaining('Printer gagal (read failed'), findsOneWidget);
       expect(find.text('Transaksi baru').hitTestable(), findsOneWidget);
       expect(tester.getRect(find.byType(SnackBar)).overlaps(tester.getRect(find.text('Rp50.000'))), isFalse);
+    });
+
+    testWidgets('riwayat dikelompokkan per hari, void dicoret dan diberi label, huruf ×$skala', (tester) async {
+      tester.view.physicalSize = const Size(720, 1520);
+      tester.view.devicePixelRatio = 2;
+      tester.platformDispatcher.textScaleFactorTestValue = skala;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await siapkan(tester);
+      var waktu = DateTime.utc(2026, 12, 24, 3);
+      final riwayat = AppState(store: state.store, api: Api('http://server/api/v1'), autoSync: false, clock: () => waktu)
+        ..snapshot = state.snapshot
+        ..staff = state.staff;
+      await tester.runAsync(() async {
+        await riwayat.store.saveSnapshot(1, stampSnapshot());
+        await riwayat.openShift(0);
+        // 16.59 UTC = 23.59 WIB, 17.01 UTC = 00.01 WIB hari berikutnya: dikelompokkan menurut jam outlet.
+        for (final (jam, qty) in [
+          (DateTime.utc(2026, 12, 24, 16, 59), 1),
+          (DateTime.utc(2026, 12, 24, 17, 1), 2),
+          (DateTime.utc(2026, 12, 26, 3), 900),
+          (DateTime.utc(2026, 12, 27, 3), 4),
+        ]) {
+          waktu = jam;
+          riwayat.cart.add(riwayat.snapshot!.products[1], const [], qty: qty);
+          await riwayat.checkout({'method': 'QRIS', 'tendered': null, 'change': null, 'reference': null});
+        }
+        await riwayat.voidSale((await riwayat.history())[1], 'salah pesan');
+      });
+      await tester.pumpWidget(MaterialApp(theme: kasirTheme(), builder: keepAboveSystemBars, home: HistoryPage(riwayat)));
+      for (var i = 0; i < 100 && find.byType(ListTile).evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      expect(tester.takeException(), isNull);
+
+      final urutan = ['Hari ini', '60.000', 'Kemarin', '13.500.000', 'Jumat, 25 Des', '30.000', 'Kamis, 24 Des', '15.000'];
+      final posisi = [for (final t in urutan) tester.getRect(find.text(t))];
+      expect([for (final p in posisi) p.top], orderedEquals([for (final p in posisi) p.top]..sort()));
+      expect({for (final i in [1, 3, 5, 7]) posisi[i].right.round()}, hasLength(1), reason: 'nominal rata kanan');
+      TextDecoration? coret(String nominal) => tester.widget<Text>(find.text(nominal)).style?.decoration;
+      expect((coret('13.500.000'), coret('60.000')), (TextDecoration.lineThrough, TextDecoration.none));
+      expect(tester.getRect(find.text('VOID')).top, greaterThan(posisi[3].top)); // satu label, di baris yang dicoret
+      expect(find.text('23:59 · shift ini'), findsOneWidget);
+
+      await tester.tap(find.text('60.000'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final tombolVoid = find.widgetWithText(StackedButton, 'Void');
+      expect(tombolVoid.hitTestable(), findsOneWidget);
+
+      final [terbaru, sudahVoid, ...] = (await tester.runAsync(riwayat.history))!;
+      Future<void> buka(SaleRow s) => tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: kasirTheme(), home: SaleDetailPage(riwayat, s)));
+      await buka(sudahVoid);
+      expect(tombolVoid, findsNothing);
+      riwayat.shift = null; // shift-nya sudah ditutup
+      await buka(terbaru);
+      expect(tombolVoid, findsNothing);
     });
 
     testWidgets('angka kembalian terlihat tanpa menggulir, huruf ×$skala', (tester) async {

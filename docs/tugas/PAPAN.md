@@ -7,7 +7,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 3. Papan yang sudah selesai: `docs/t
 | T19 | PIN diketik di lembar bawah dengan tombol angka besar | C | T18 | Selesai |
 | T20 | Layar aktivasi, unduh data, dan login memakai judul besar | B | T19 | Selesai |
 | T21 | Tombol buka dan tutup shift terlihat saat keyboard terbuka | B | T20 | Selesai |
-| T22 | Riwayat dikelompokkan per hari dan void dicoret | B | T21 | Siap |
+| T22 | Riwayat dikelompokkan per hari dan void dicoret | B | T21 | Selesai |
 | T23 | Layar member, kartu QR, dan printer punya satu tombol utama di bawah | B | T22 | Siap |
 | T24 | Gerbang layar pendukung kasir | C | T19, T20, T21, T22, T23 | Siap |
 

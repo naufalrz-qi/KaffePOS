@@ -25,31 +25,72 @@ class HistoryPage extends StatelessWidget {
               final rows = result.data; // saat dimuat ulang tetap berisi data lama, jadi daftarnya tidak berkedip
               if (rows == null) return const Center(child: CircularProgressIndicator());
               if (rows.isEmpty) return const EmptyState(Icons.receipt_long, 'Belum ada transaksi');
-              final tz = state.snapshot!.outlet.timezone;
-              final error = Theme.of(context).colorScheme.error;
+              final hariIni = _tanggal(state.now());
               return ListView.builder(
                 itemCount: rows.length,
                 itemBuilder: (context, i) {
-                  final s = rows[i];
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: Warna.aksenLembut,
-                      foregroundColor: Warna.diAksenLembut,
-                      child: Icon(paymentIcons[((s.payload['payments'] as List).first as Map)['method']] ?? Icons.receipt_long),
+                  final hari = _tanggal(rows[i].createdAt);
+                  final baris = _baris(context, rows[i]);
+                  if (i > 0 && hari == _tanggal(rows[i - 1].createdAt)) return baris;
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                      child: Semantics(
+                        header: true,
+                        child: Text(namaHari(hari, hariIni),
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Warna.teksRedup)),
+                      ),
                     ),
-                    title: Text(s.receiptNo),
-                    subtitle: Text('${tanggalJam(outletTime(s.createdAt, tz))}${s.shiftId == state.shift?.id ? ' · shift ini' : ''}'),
-                    trailing: Text(s.voided ? 'VOID' : ribuan(s.total),
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: s.voided ? error : null)),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SaleDetailPage(state, s))),
-                  );
+                    baris,
+                  ]);
                 },
               );
             },
           ),
         ),
       );
+
+  /// Tanggal di outlet, tanpa jam.
+  DateTime _tanggal(DateTime t) {
+    final lokal = outletTime(t, state.snapshot!.outlet.timezone);
+    return DateTime.utc(lokal.year, lokal.month, lokal.day);
+  }
+
+  Widget _baris(BuildContext context, SaleRow s) {
+    final huruf = Theme.of(context).textTheme;
+    final waktu = jam(outletTime(s.createdAt, state.snapshot!.outlet.timezone));
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: s.voided ? Warna.bahaya : Warna.aksenLembut,
+        foregroundColor: s.voided ? Warna.diBahaya : Warna.diAksenLembut,
+        child: Icon(paymentIcons[((s.payload['payments'] as List).first as Map)['method']] ?? Icons.receipt_long),
+      ),
+      title: Row(children: [
+        Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(s.receiptNo))),
+        const SizedBox(width: 8),
+        Text(ribuan(s.total),
+            style: s.voided
+                ? huruf.titleMedium?.copyWith(color: Warna.teksRedup, decoration: TextDecoration.lineThrough)
+                : huruf.titleMedium),
+      ]),
+      subtitle: Row(children: [
+        Expanded(child: Text('$waktu${s.shiftId == state.shift?.id ? ' · shift ini' : ''}')),
+        if (s.voided) Text('VOID', style: huruf.titleSmall?.copyWith(color: Warna.diBahaya)),
+      ]),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SaleDetailPage(state, s))),
+    );
+  }
 }
+
+const _hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+const _bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+/// Judul kelompok di riwayat: "Hari ini", "Kemarin", atau "Kamis, 24 Des".
+String namaHari(DateTime tanggal, DateTime hariIni) => switch (hariIni.difference(tanggal).inDays) {
+      0 => 'Hari ini',
+      1 => 'Kemarin',
+      _ => '${_hari[tanggal.weekday - 1]}, ${tanggal.day} ${_bulan[tanggal.month - 1]}',
+    };
 
 /// Detail struk + void (PRD K-14). Void hanya untuk transaksi shift berjalan.
 class SaleDetailPage extends StatelessWidget {
