@@ -38,6 +38,7 @@ class _ActivationPageState extends State<ActivationPage> {
   }
 
   Future<void> _submit() async {
+    FocusScope.of(context).unfocus(); // keyboard menutupi pesan error di bawah kolom
     setState(() {
       _busy = true;
       _error = null;
@@ -60,35 +61,18 @@ class _ActivationPageState extends State<ActivationPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Aktivasi HP kasir')),
-        body: ListView(padding: const EdgeInsets.all(24), children: [
-          const CircleAvatar(
-            radius: 44,
-            backgroundColor: Warna.aksenLembut,
-            child: Icon(Icons.local_cafe, size: 48, color: Warna.aksen),
-          ),
-          const SizedBox(height: 12),
-          Text(appName,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 16),
-          const Text('Minta kode atau QR aktivasi ke owner (menu Device di dashboard). Kode berlaku 15 menit, '
-              'hanya bisa dipakai sekali, dan aktivasi butuh internet.'),
-          const SizedBox(height: 16),
+  Widget build(BuildContext context) => LayarTugas(
+        konteks: appName,
+        judul: 'Aktifkan HP kasir',
+        penjelasan: 'Minta kode atau QR ke owner, di menu Device pada dashboard. Berlaku 15 menit, sekali pakai, dan butuh internet.',
+        isi: [
           TextField(
             controller: _code,
             maxLength: 8,
             textCapitalization: TextCapitalization.characters,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 28, letterSpacing: 6),
-            decoration: InputDecoration(labelText: 'Kode aktivasi', errorText: _error),
-          ),
-          const SizedBox(height: 8),
-          TombolUtama(
-            icon: Icons.link,
-            label: _busy ? 'Menghubungi server…' : 'Aktifkan',
-            onPressed: _busy ? null : _submit,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(letterSpacing: 6),
+            decoration: InputDecoration(labelText: 'Kode aktivasi', errorText: _error, errorMaxLines: 4),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -96,7 +80,14 @@ class _ActivationPageState extends State<ActivationPage> {
             icon: const Icon(Icons.qr_code_scanner),
             label: const Text('Scan QR'),
           ),
-        ]),
+        ],
+        bawah: [
+          TombolUtama(
+            icon: Icons.link,
+            label: _busy ? 'Menghubungi server…' : 'Aktifkan',
+            onPressed: _busy ? null : _submit,
+          ),
+        ],
       );
 }
 
@@ -145,7 +136,7 @@ class _ScanCodePageState extends State<ScanCodePage> {
           ),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(_hint, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
+            child: Text(_hint, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
           ),
         ]),
       );
@@ -158,26 +149,16 @@ class DownloadPage extends StatelessWidget {
   final AppState state;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text(appName)),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(state.revoked ? Icons.block : Icons.cloud_download_outlined,
-                  size: 72, color: state.revoked ? Warna.diBahaya : Warna.aksen),
-              const SizedBox(height: 16),
-              Text(state.revoked ? 'Device ini sudah dicabut owner.' : 'Data menu belum terunduh. Pastikan ada internet.',
-                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
-              const SizedBox(height: 16),
-              if (state.revoked)
-                FilledButton.icon(
-                    onPressed: state.resetDevice, icon: const Icon(Icons.restart_alt), label: const Text('Reset & aktivasi ulang'))
-              else
-                FilledButton.icon(onPressed: state.syncNow, icon: const Icon(Icons.refresh), label: const Text('Coba lagi')),
-            ]),
-          ),
-        ),
+  Widget build(BuildContext context) => LayarTugas(
+        konteks: appName,
+        judul: state.revoked ? 'Device ini sudah dicabut owner' : 'Data menu belum terunduh',
+        penjelasan: state.revoked ? 'Untuk memakainya lagi, minta kode aktivasi baru ke owner.' : 'Pastikan ada internet, lalu coba lagi.',
+        bawah: [
+          if (state.revoked)
+            TombolUtama(icon: Icons.restart_alt, label: 'Reset & aktivasi ulang', onPressed: state.resetDevice)
+          else
+            TombolUtama(icon: Icons.refresh, label: 'Coba lagi', onPressed: state.syncNow),
+        ],
       );
 }
 
@@ -203,11 +184,10 @@ class _StaffCard extends StatelessWidget {
                 backgroundColor: Warna.aksenLembut,
                 foregroundColor: Warna.diAksenLembut,
                 child: Text(staff.name.isEmpty ? '?' : staff.name[0].toUpperCase(),
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Warna.diAksenLembut)),
               ),
               const SizedBox(height: 8),
-              Text(staff.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              Text(staff.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
               Text(_roleLabels[staff.role] ?? staff.role, style: const TextStyle(color: Warna.teksRedup)),
             ]),
           ),
@@ -231,17 +211,11 @@ class LoginPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final snap = state.snapshot!;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Siapa yang jaga?')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.storefront),
-            title: Text(snap.outlet.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: const Text('Pilih namamu, lalu masukkan PIN'),
-          ),
-        ),
-        const SizedBox(height: 12),
+    return LayarTugas(
+      konteks: snap.outlet.name,
+      judul: 'Siapa yang jaga?',
+      penjelasan: 'Pilih namamu, lalu masukkan PIN.',
+      isi: [
         GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
@@ -251,7 +225,7 @@ class LoginPage extends StatelessWidget {
           childAspectRatio: 1.1,
           children: [for (final s in snap.staff) _StaffCard(s, onTap: () => _login(context, s))],
         ),
-      ]),
+      ],
     );
   }
 }

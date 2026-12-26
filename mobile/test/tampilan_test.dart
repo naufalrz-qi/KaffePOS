@@ -71,6 +71,7 @@ void main() {
     'riwayat': () => HistoryPage(state),
     'member': () => MemberPage(state),
     'tutup shift': () => CloseShiftPage(state),
+    'device dicabut': () => DownloadPage(state..revoked = true), // terakhir, karena mengubah state
   };
 
   for (final ukuran in const [Size(360, 640), Size(360, 760), Size(800, 1280)]) {
@@ -90,6 +91,38 @@ void main() {
         }
       });
     }
+  }
+
+  /// Layar dengan satu isian: tombol utama → layarnya.
+  final isian = <String, Widget Function()>{
+    'Aktifkan': () => ActivationPage(state),
+  };
+
+  for (final skala in const [1.0, 1.3]) {
+    testWidgets('isian dan tombol utama terlihat saat keyboard terbuka di 360×640, huruf ×$skala', (tester) async {
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2;
+      tester.platformDispatcher.textScaleFactorTestValue = skala;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await siapkan(tester);
+      for (final MapEntry(key: label, value: buat) in isian.entries) {
+        tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
+        tester.view.padding = const FakeViewPadding(top: 48, bottom: 96);
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: kasirTheme(), builder: keepAboveSystemBars, home: buat()));
+        await tester.tap(find.byType(TextField));
+        tester.view.padding = const FakeViewPadding(top: 48); // bar bawah tertutup keyboard
+        tester.view.viewInsets = const FakeViewPadding(bottom: 600); // keyboard 300 dp
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: label);
+        final tombol = tester.getRect(find.widgetWithText(TombolUtama, label));
+        final kolom = tester.getRect(find.byType(EditableText));
+        expect(tombol.bottom, lessThanOrEqualTo(340), reason: '$label di atas keyboard');
+        expect(kolom.bottom, lessThanOrEqualTo(tombol.top), reason: '$label tidak menutupi isian');
+        expect(kolom.top, greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom), reason: 'isian layar $label');
+      }
+    });
   }
 
   final lembar = <String, void Function(BuildContext)>{

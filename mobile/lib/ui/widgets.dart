@@ -79,6 +79,53 @@ class TombolUtama extends StatelessWidget {
       );
 }
 
+/// Kerangka layar dengan satu tugas: judul besar, penjelasan, isian, dan tombol utama di bawah.
+class LayarTugas extends StatelessWidget {
+  const LayarTugas({
+    super.key,
+    required this.konteks,
+    this.aksi,
+    this.peringatan,
+    required this.judul,
+    required this.penjelasan,
+    this.isi = const [],
+    this.bawah = const [],
+  });
+
+  final String konteks, judul, penjelasan; // konteks = tulisan kecil di header, mis. nama outlet
+  final List<Widget>? aksi;
+  final Widget? peringatan; // selebar layar, di atas judul
+  final List<Widget> isi, bawah;
+
+  @override
+  Widget build(BuildContext context) {
+    final huruf = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: Text(konteks), titleTextStyle: huruf.titleMedium?.copyWith(color: Warna.teksRedup), actions: aksi),
+      body: ListView(children: [
+        ?peringatan,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(judul, style: huruf.headlineSmall),
+            const SizedBox(height: 8),
+            Text(penjelasan, style: huruf.bodyLarge?.copyWith(color: Warna.teksRedup)),
+            const SizedBox(height: 24),
+            ...isi,
+          ]),
+        ),
+      ]),
+      // Di atas keyboard (viewInsets), dan di bottomNavigationBar karena hanya bagian itu yang dihindari snackbar.
+      bottomNavigationBar: bawah.isEmpty
+          ? null
+          : Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
+              child: Column(mainAxisSize: MainAxisSize.min, children: bawah),
+            ),
+    );
+  }
+}
+
 /// Tombol ikon di atas label untuk baris tiga tombol. Ikon di samping label membuat
 /// "Bagikan" turun ke baris kedua di layar 360 dp.
 class StackedButton extends StatelessWidget {

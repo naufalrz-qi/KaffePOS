@@ -18,6 +18,7 @@ import 'package:kasir/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import 'fake_server.dart';
 import 'fixtures.dart';
 
 Future<AppState> _state(WidgetTester tester) async {
@@ -51,6 +52,18 @@ void main() {
     await tester.pumpWidget(_app(PaymentPage(state)));
     await tester.pump();
     expect(tester.testTextInput.isVisible, isFalse);
+  });
+
+  testWidgets('aktivasi gagal: keyboard ditutup supaya pesan error di bawah kolom terlihat', (tester) async {
+    final store = (await tester.runAsync(memoryStore))!;
+    final state = AppState(store: store, api: Api('http://server/api/v1', client: FakeServer().client), autoSync: false);
+    await tester.pumpWidget(_app(ActivationPage(state)));
+    await tester.enterText(find.byType(TextField), 'SALAH123');
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.text('Aktifkan'));
+    await _waitFor(tester, find.text('Kode aktivasi salah, kedaluwarsa, atau sudah dipakai'));
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(state.activated, isFalse);
   });
 
   testWidgets('tile produk menunjukkan jumlah yang sudah masuk keranjang', (tester) async {
