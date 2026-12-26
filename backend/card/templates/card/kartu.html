@@ -17,7 +17,8 @@
   <div class="qr" role="img" aria-label="QR member {{ member.code }}">{{ qr }}</div>
   {% if member.is_blocked %}<p class="ready">Kartu ini sedang diblokir. Tanyakan ke kasir.</p>
   {% elif per %}
-  {% if rewards %}<p class="ready"><strong>{{ rewards }} menu gratis siap ditukar!</strong><br>Bilang ke kasir sebelum bayar. Pilihannya: {% for p in choices %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if rewards and not choices %}<p class="ready"><strong>{{ rewards }} menu gratis tersimpan</strong><br>Pilihan menunya sedang kosong, jadi belum bisa ditukar. Stamp kamu tidak berkurang.</p>
+  {% elif rewards %}<p class="ready"><strong>{{ rewards }} menu gratis siap ditukar!</strong><br>Bilang ke kasir sebelum bayar. Pilihannya: {% for p in choices %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
   <p><strong>{{ filled }} dari {{ per }} stamp</strong><br>{{ left }} stamp lagi untuk 1 menu gratis{% if rewards %} berikutnya{% endif %}</p>
   <ul class="slots" aria-hidden="true">{% for on in slots %}<li{% if on %} class="on"{% endif %}></li>{% endfor %}</ul>
   {% endif %}

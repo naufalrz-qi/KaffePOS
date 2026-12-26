@@ -168,3 +168,34 @@ def test_stamp_muncul_berurutan_paling_lama_400_ms(web, member, per, isi):
     jeda = [int(n) for n in re.findall(r"animation-delay: (\d+)ms", page)]
     assert len(jeda) == isi == page.count('<li class="on">') and jeda == sorted(set(jeda))
     assert max(jeda, default=0) + 200 <= 400 and "stamp .2s" in page
+
+
+def test_reward_tanpa_pilihan_menu(web, member):
+    url = opened(web)
+    Member.objects.update(stamp_balance=13)
+    Product.objects.update(is_active=False)
+    page = web.get(url).content.decode()
+    assert "1 menu gratis tersimpan" in page and "belum bisa ditukar" in page
+    assert "siap ditukar!" not in page and "Pilihannya:" not in page
+
+
+def test_no_hp_tidak_ada_di_halaman_mana_pun(web, member):
+    jawaban = [web.get(f"/a/{TOKEN}")]
+    url = opened(web)
+    post(member, StampLedger.Kind.ADJUST, 1, reason=PHONE)
+    jawaban += [web.get(f"{url}{p}") for p in ("", "riwayat/", "hapus/", "manifest.webmanifest")]
+    jawaban += [web.get("/", follow=True), web.get("/privasi/")]
+    for r in jawaban:
+        assert r.status_code == 200 and PHONE[3:] not in f"{r.content.decode()}{r.headers}{r.cookies}"
+
+
+@pytest.mark.parametrize("halaman", ["", "riwayat/", "hapus/", "manifest.webmanifest"])
+def test_kunci_kartu_tidak_membuka_kartu_member_lain(web, member, halaman):
+    members.register(phone="+6289876543210", username="sitikopi", at=timezone.now(), consent_version="kasir-1", token="s" * 43)
+    siti = Member.objects.get(username="sitikopi")
+    palsu = opened(web).replace(member.pk.hex, siti.pk.hex) + halaman
+    assert siti.pk.hex in palsu
+    for r in (web.get(palsu), web.post(palsu)):
+        assert r.status_code == 410 and "sitikopi" not in r.content.decode()
+    siti.refresh_from_db()
+    assert siti.anonymized_at is None

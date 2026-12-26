@@ -9,6 +9,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 6. Papan sebelumnya: `docs/tugas/PAP
 | T46 | Petunjuk pasang dilipat, dan stamp muncul berurutan | A | T45 | Selesai |
 | T47 | Angka di tab Shift dijaga test | A | - | Selesai |
 | T48 | Gerbang kartu member | C | T44, T45, T46, T47 | Selesai |
+| T49 | Kartu jujur saat pilihan reward kosong, dan data pribadi dijaga test | A | T48 | Selesai |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -43,7 +44,10 @@ Gerak:
 - Di luar jangkauan paket ini, tetapi wajib sebelum kartu dibagikan ke pelanggan: ikon layar utama dicoba di iPhone dan Android asli (PRD C-07), dan teks privasi diperiksa ahli hukum (PRD Q8).
 - T44–T47 selesai 26 Desember 2026, masing-masing lulus di percobaan pertama. Suite penuh server berturut-turut 268, 276, 280, dan 281 test. Tampilannya baru diukur di salinan sebelum kartu dikerjakan; pemeriksaan ulangnya di T48.
 - Gerbang T48, 26 Desember 2026: **lolos**. 6 file, 36 halaman tanpa salah di 7 ukuran layar, isi halaman tidak berubah, kartu tetap tampil saat server mati, 12 perusakan tertangkap, 281 test lulus. Data di luar contoh (125 halaman tambahan) dan 94 kunci kartu yang diubah juga tidak menemukan masalah.
-- Dua saran dari T48, belum diperbaiki. Keduanya sudah ada sebelum T44:
+- Dua saran dari T48, diperbaiki di T49. Keduanya sudah ada sebelum T44:
   1. Kalau semua menu pilihan reward dinonaktifkan di halaman Produk, pelanggan yang stampnya cukup membaca "1 menu gratis siap ditukar! … Pilihannya: ." tanpa nama menu, dan kasir tidak bisa menukarnya (`backend/loyalty/stamps.py` menolak menu nonaktif). Sudah dibuktikan lewat form Produk di dashboard. Lokasi: `backend/card/templates/card/kartu.html`. Saran: kotak A.
   2. Test privasi kartu masih sempit: no HP hanya dicek di halaman kartu, dan kunci palsu dicoba tanpa member kedua. Percobaan yang lebih luas tidak menemukan kebocoran. Saran: kotak A.
 - Dengan T48, keenam paket di `docs/RENCANA-UI.md` selesai di sisi kode. Yang tersisa adalah pemeriksaan di HP asli (bagian 5 rencana, PRD C-07) dan pemeriksaan hukum teks privasi (PRD Q8).
+- Kedua saran T48 dikerjakan di T49. Tidak perlu Gerbang ulang: perubahannya satu keadaan di `kartu.html`, dan mandor mengulang pengukuran T48 sebelum commit.
+- T49 selesai 26 Desember 2026, lulus di percobaan pertama. Suite penuh server 287 test. Pengukuran T48 diulang dengan tambahan keadaan pilihan reward kosong: 37 halaman tanpa salah di 7 ukuran layar.
+- Batas yang diterima: owner belum diberi peringatan di dashboard saat menonaktifkan menu pilihan reward yang terakhir.
