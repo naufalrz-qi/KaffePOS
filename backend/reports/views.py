@@ -43,10 +43,10 @@ class Beranda(ReportAccess, TemplateView):
         ctx = super().get_context_data(**kwargs)
         outlets = list(allowed_outlets(self.request.user))
         ids = [o.pk for o in outlets]
-        sales = q.sales_today(outlets)
+        sales, devices = q.sales_today(outlets), q.device_status(ids)
         ctx.update(outlets=outlets, s=q.summary(sales), per_outlet=q.by_outlet(sales), per_metode=q.by_method(sales),
-                   per_jam=q.by_hour(sales), terlaris=q.by_product(sales)[:5], devices=q.device_status(ids),
-                   shift_lama=q.stale_shifts(ids))
+                   per_jam=q.by_hour(sales), terlaris=q.by_product(sales)[:5], devices=devices,
+                   hp_telat=[d for d in devices if d["telat"]], shift_lama=q.stale_shifts(ids))
         return ctx
 
 

@@ -1,5 +1,6 @@
 """Tampilan dashboard: gaya, menu, dan tabel (docs/RENCANA-UI.md, Paket 4)."""
 import re
+from datetime import timedelta
 
 import pytest
 from django.urls import reverse
@@ -10,7 +11,7 @@ from core.audit import record
 from core.models import AuditLog, Device
 from loyalty.models import Member
 from loyalty.stamps import post
-from sales.models import Sale
+from sales.models import Sale, Shift
 from tests.factories import make_sale, make_shift, make_staff
 
 
@@ -125,3 +126,19 @@ def test_diagram_per_jam_bisa_dibaca_sebagai_teks(owner_client, tctx, outlet, ha
         "08:00 · 1 transaksi · Rp30.000", "09:00 · 0 transaksi · Rp0", "10:00 · 0 transaksi · Rp0", "11:00 · 1 transaksi · Rp60.000"]
     assert re.findall(r"--persen: (\d+)", html) == ["50", "100"]  # jam kosong tidak punya batang
     assert "Paling ramai 11:00 · Rp60.000" in html
+
+
+def test_peringatan_beranda_satu_kotak_dan_hilang_kalau_kosong(owner_client, tctx, outlet):
+    shift = make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=timezone.localdate(), closed=False)
+    make_sale(shift, 30000)
+    kini = timezone.now()
+    Device.objects.update(activated_at=kini, last_sync_at=kini)
+    Shift.objects.update(opened_at=kini)
+    html = owner_client.get("/").content.decode()
+    assert 'class="peringatan"' not in html and "<dt>Omzet hari ini</dt><dd>Rp30.000</dd>" in html
+    Device.objects.update(last_sync_at=kini - timedelta(hours=30), pending_count=3)
+    Shift.objects.update(opened_at=kini - timedelta(hours=25))
+    html = owner_client.get("/").content.decode()
+    assert html.count('class="peringatan"') == 1
+    kotak = html.split('<div class="peringatan">')[1].split("</div>")[0]
+    assert "Shift Andi" in kotak and "ada 3 data menunggu" in kotak
