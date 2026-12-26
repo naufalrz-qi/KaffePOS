@@ -13,6 +13,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 2. Papan Paket 1 yang sudah selesai 
 | T15 | Gerak singkat dan getar di alur jualan | B | T14 | Selesai |
 | T17 | Pesan gagal simpan tidak menutupi tombol Selesai | B | T15 | Selesai |
 | T16 | Gerbang alur jualan | C | T09, T10, T11, T12, T13, T14, T15, T17 | Selesai |
+| T18 | Pesan printer gagal tidak menutupi tombol Transaksi baru | A | T16 | Selesai |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -39,6 +40,7 @@ Lembar opsi, keranjang, dan bayar:
 
 Batas yang diterima:
 
+- Pesan printer gagal (T18) masih menutupi tombol `Cetak` sekitar 4 detik, supaya angka kembalian tidak tertutup. Kalau kasir langsung menekan `Transaksi baru`, pesannya ikut ke layar jualan dan bisa menutupi bar keranjang sampai waktunya habis.
 - Di posisi mendatar dengan keyboard terbuka, awal pesan gagal simpan terpotong di atas layar. `Selesai` dan kembalian tetap terlihat dan bisa diketuk (diputuskan pemilik, 26 Desember 2026).
 - Dijamin muat di lebar 360 dp sampai huruf 1,3×, juga dengan keyboard terbuka. Pada huruf 2,0× layar jualan masih bisa meluber 12 dp kalau tiga peringatan muncul bersamaan; sebelumnya luberannya 167 dp.
 - Di 360×640 dp dengan huruf 1,3× dan bar sistem, baris kedua nominal cepat baru terlihat utuh setelah digulir. Kembalian dan `Selesai` tetap terlihat.
@@ -56,4 +58,5 @@ Batas yang diterima:
 - Gerbang T16 putaran kedua dijalankan 26 Desember 2026 pada commit `91343e7`: temuan 1 sudah beres di 144 kombinasi posisi tegak, 144 test app dan 198 test server lulus, `flutter analyze` bersih. Pemilik menerima temuan 2 sebagai batas (lihat Asumsi), jadi T16 ditutup.
   - **Salah tulis di kartu Gerbang, bukan masalah kode.** Perusakan "hapus `maxLines: 5`" tidak tertangkap test, karena `overflow` yang tersisa membuat pesannya menjadi satu baris dan tidak menutupi apa pun. Kalau keduanya dihapus, test `transaksi gagal disimpan: …` gagal seperti seharusnya. Bunyi Langkah 3 di T16 sudah dibetulkan.
   - **Temuan 2, sebagian akibat T17 (saran: Kotak B, atau diterima sebagai batas).** Di posisi mendatar 640×360 dp dengan keyboard terbuka, awal pesan gagal simpan keluar dari atas layar (pesan pendek mulai di -19 dp, pesan panjang di -79 dp). `Selesai` dan kembalian tetap terlihat dan bisa diketuk, dan tanpa keyboard pesannya utuh. App tidak mengunci arah layar.
-  - **Di luar paket ini, sudah ada sebelum T09 (saran: Kotak B).** Kalau cetak struk otomatis gagal, pesan printer menutupi tombol `Transaksi baru` sekitar 4 detik, karena tombolnya ada di `body` (`success_page.dart`). Polanya sama dengan temuan 1.
+  - **Di luar paket ini, sudah ada sebelum T09 (saran: Kotak B).** Kalau cetak struk otomatis gagal, pesan printer menutupi tombol `Transaksi baru` sekitar 4 detik, karena tombolnya ada di `body` (`success_page.dart`). Polanya sama dengan temuan 1. Pemilik memilih memperbaikinya di T18. Gerbang tidak perlu diulang untuk T18: perubahannya satu tombol di satu layar, cukup suite penuh.
+- Paket 2 selesai 26 Desember 2026: T18 lulus dengan 146 test app dan `flutter analyze` bersih. Yang belum: melihat tampilannya di HP asli.

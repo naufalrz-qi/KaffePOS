@@ -47,7 +47,7 @@ class _SuccessPageState extends State<SuccessPage> {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
           child: Column(children: [
             Expanded(
               child: Center(
@@ -102,13 +102,16 @@ class _SuccessPageState extends State<SuccessPage> {
                     onPressed: () => shareLines(_lines, url: receiptCardUrl(widget.sale)), icon: const Icon(Icons.share), label: const Text('Bagikan')),
               ),
             ]),
-            const SizedBox(height: 12),
-            TombolUtama(
-              icon: Icons.add,
-              label: 'Transaksi baru',
-              onPressed: () => Navigator.pop(context),
-            ),
           ]),
+        ),
+      ),
+      // Di bottomNavigationBar, karena hanya bagian itu yang dihindari snackbar (misalnya saat cetak otomatis gagal).
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: TombolUtama(
+          icon: Icons.add,
+          label: 'Transaksi baru',
+          onPressed: () => Navigator.pop(context),
         ),
       ),
     );

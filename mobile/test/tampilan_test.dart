@@ -198,6 +198,35 @@ void main() {
       }
     });
 
+    testWidgets('cetak otomatis gagal: pesannya tidak menutupi Transaksi baru dan kembalian, huruf ×$skala', (tester) async {
+      tester.view.devicePixelRatio = 2;
+      tester.view.physicalSize = const Size(360, 640) * 2;
+      tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
+      tester.view.padding = const FakeViewPadding(top: 48, bottom: 96);
+      tester.platformDispatcher.textScaleFactorTestValue = skala;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const printer = MethodChannel('kaffepos/printer');
+      final kanal = tester.binding.defaultBinaryMessenger;
+      kanal.setMockMethodCallHandler(printer,
+          (_) async => throw PlatformException(code: 'io', message: 'read failed, socket might closed or timeout, read ret: -1'));
+      addTearDown(() => kanal.setMockMethodCallHandler(printer, null));
+      await siapkan(tester);
+      final sale = (await tester.runAsync(() async {
+        await state.store.saveSnapshot(1, stampSnapshot());
+        await state.openShift(0);
+        return state.checkout({'method': 'CASH', 'tendered': 1000000, 'change': 50000, 'reference': null});
+      }))!;
+      state.printer.address = 'AA:BB'; // printer sudah dipilih, jadi struk dicetak otomatis
+
+      await tester.pumpWidget(MaterialApp(
+          theme: kasirTheme(), builder: keepAboveSystemBars, home: SuccessPage(state, {...sale, 'local': _sale['local']})));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Printer gagal (read failed'), findsOneWidget);
+      expect(find.text('Transaksi baru').hitTestable(), findsOneWidget);
+      expect(tester.getRect(find.byType(SnackBar)).overlaps(tester.getRect(find.text('Rp50.000'))), isFalse);
+    });
+
     testWidgets('angka kembalian terlihat tanpa menggulir, huruf ×$skala', (tester) async {
       tester.view.devicePixelRatio = 2;
       tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
