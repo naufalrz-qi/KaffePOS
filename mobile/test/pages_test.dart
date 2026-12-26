@@ -212,6 +212,44 @@ void main() {
     expect(find.text('Bayar ${rp(7500)}'), findsOneWidget); // dulu jadi gratis
   });
 
+  testWidgets('keranjang: rincian hanya tampil kalau ada diskon transaksi, pajak, atau pembulatan', (tester) async {
+    Future<AppState> buka(Map<String, dynamic> outlet, {int diskon = 0}) async {
+      final state = await _state(tester);
+      final json = snapshotJson();
+      (json['outlet'] as Map).addAll(outlet);
+      state.snapshot = Snapshot(2, json);
+      state.cart
+        ..add(state.snapshot!.products[1], const []) // 15.000
+        ..setOrderDiscount(diskon, 'promo');
+      await tester.pumpWidget(_app(CartPage(state, key: UniqueKey())));
+      return state;
+    }
+
+    final state = await buka({});
+    expect(find.text('Subtotal'), findsNothing);
+    expect(find.text('Total'), findsNothing);
+    expect(find.text('Bayar Rp15.000'), findsOneWidget);
+
+    state.cart.setLineDiscount(state.cart.lines.single, 2000, 'promo'); // sudah tertulis di baris itemnya
+    await tester.pump();
+    expect(find.text('Subtotal'), findsNothing);
+    expect(find.text('Bayar Rp13.000'), findsOneWidget);
+
+    await buka({}, diskon: 2000);
+    expect((find.text('Diskon').evaluate().length, find.text('-2.000').evaluate().length), (1, 1));
+    expect(find.text('Total'), findsOneWidget);
+
+    await buka({'tax_enabled': true});
+    expect((find.text('Pajak').evaluate().length, find.text('1.500').evaluate().length), (1, 1));
+
+    await buka({'tax_enabled': true, 'tax_inclusive': true}); // total sama dengan subtotal, pajaknya tetap harus terlihat
+    expect(find.text('Termasuk pajak'), findsOneWidget);
+
+    await buka({'rounding_unit': 10000});
+    expect((find.text('Pembulatan').evaluate().length, find.text('-5.000').evaluate().length), (1, 1));
+    expect(find.text('Bayar Rp10.000'), findsOneWidget);
+  });
+
   testWidgets('metode bayar dipilih lewat kotak berikon', (tester) async {
     final state = await _state(tester);
     state.cart.add(state.snapshot!.products[1], const []);

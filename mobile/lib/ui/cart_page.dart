@@ -25,6 +25,8 @@ class CartPage extends StatelessWidget {
         builder: (context, _) {
           final outlet = state.snapshot!.outlet;
           final t = cart.totals(outlet);
+          // Tanpa ketiganya subtotal sama dengan total, dan total sudah tertulis di tombol Bayar.
+          final adaRincian = cart.orderDiscount > 0 || outlet.taxEnabled || t.rounding != 0;
           return Scaffold(
             appBar: AppBar(title: const Text('Keranjang')),
             body: ListView(children: [
@@ -41,42 +43,42 @@ class CartPage extends StatelessWidget {
                     decoration: const BoxDecoration(color: Warna.aksenLembut, borderRadius: BorderRadius.all(Radius.circular(999))),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(onPressed: () => cart.setQty(l, l.qty - 1), icon: const Icon(Icons.remove)),
-                      Text('${l.qty}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text('${l.qty}', style: Theme.of(context).textTheme.titleLarge),
                       IconButton(onPressed: l.isReward ? null : () => cart.setQty(l, l.qty + 1), icon: const Icon(Icons.add)),
                     ]),
                   ),
                   onTap: () => _lineActions(context, l),
                 ),
-              const Divider(),
-              if (state.stampRule != null) ..._member(context),
-              ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(cart.customerLabel.isEmpty ? 'Nama pelanggan / no. antrean' : cart.customerLabel),
-                onTap: () async {
-                  final label = await askText(context, 'Nama pelanggan / no. antrean', initial: cart.customerLabel, maxLength: 40);
-                  if (label != null) cart.setCustomer(label);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.percent),
-                title: Text(cart.orderDiscount > 0 ? 'Diskon transaksi ${ribuan(cart.orderDiscount)}' : 'Diskon transaksi'),
-                onTap: () => _discount(context, null),
-              ),
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
                 child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(children: [
-                      _amount('Subtotal', t.subtotal),
-                      if (cart.orderDiscount > 0) _amount('Diskon', -cart.orderDiscount),
-                      if (outlet.taxEnabled) _amount(outlet.taxInclusive ? 'Termasuk pajak' : 'Pajak', t.taxTotal),
-                      if (t.rounding != 0) _amount('Pembulatan', t.rounding),
-                      _amount('Total', t.total, bold: true),
-                    ]),
-                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(children: [
+                    if (state.stampRule != null) ..._member(context),
+                    ListTile(
+                      leading: const Icon(Icons.person_outline),
+                      title: Text(cart.customerLabel.isEmpty ? 'Nama pelanggan / no. antrean' : cart.customerLabel),
+                      onTap: () async {
+                        final label = await askText(context, 'Nama pelanggan / no. antrean', initial: cart.customerLabel, maxLength: 40);
+                        if (label != null) cart.setCustomer(label);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.percent),
+                      title: Text(cart.orderDiscount > 0 ? 'Diskon transaksi ${ribuan(cart.orderDiscount)}' : 'Diskon transaksi'),
+                      onTap: () => _discount(context, null),
+                    ),
+                  ]),
                 ),
               ),
+              if (adaRincian) ...[
+                _amount(context, 'Subtotal', t.subtotal),
+                if (cart.orderDiscount > 0) _amount(context, 'Diskon', -cart.orderDiscount),
+                if (outlet.taxEnabled) _amount(context, outlet.taxInclusive ? 'Termasuk pajak' : 'Pajak', t.taxTotal),
+                if (t.rounding != 0) _amount(context, 'Pembulatan', t.rounding),
+                _amount(context, 'Total', t.total, bold: true),
+                const SizedBox(height: 12),
+              ],
             ]),
             bottomNavigationBar: SafeArea(
               child: Padding(
@@ -160,10 +162,11 @@ class CartPage extends StatelessWidget {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PaymentPage(state)));
   }
 
-  Widget _amount(String label, int value, {bool bold = false}) {
-    final style = TextStyle(fontSize: bold ? 22 : 16, fontWeight: bold ? FontWeight.bold : null);
+  Widget _amount(BuildContext context, String label, int value, {bool bold = false}) {
+    final huruf = Theme.of(context).textTheme;
+    final style = bold ? huruf.titleLarge : huruf.bodyLarge;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 4),
       child: Row(children: [Text(label, style: style), const Spacer(), Text(ribuan(value), style: style)]),
     );
   }
@@ -268,7 +271,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
               decoration: const InputDecoration(labelText: 'Alasan (wajib)'),
               onChanged: (_) => setState(() {}),
             ),
-            Text('Potongan ${rp(_amount)}', style: const TextStyle(fontSize: 18)),
+            Text('Potongan ${rp(_amount)}', style: Theme.of(context).textTheme.bodyLarge),
           ]),
         ),
         actions: [
