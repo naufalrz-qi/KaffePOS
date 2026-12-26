@@ -157,6 +157,47 @@ void main() {
 
   /// Kembalian harus utuh tanpa menggulir. Tidak meluber saja belum cukup: isinya bisa tergulir ke balik tombol.
   for (final skala in const [1.0, 1.3]) {
+    testWidgets('kembalian dan tombol Selesai selalu terlihat di layar Pembayaran, huruf ×$skala', (tester) async {
+      tester.view.devicePixelRatio = 2;
+      tester.platformDispatcher.textScaleFactorTestValue = skala;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await siapkan(tester);
+      final [esKopi, americano] = state.snapshot!.products;
+
+      for (final (jumlah, kembalian) in const [(6, 'Rp77.000'), (694, 'Rp7.493.000')]) {
+        state.cart
+          ..clear()
+          ..add(esKopi, const [], qty: jumlah)
+          ..add(americano, const []); // Rp123.000: enam nominal cepat, jumlah terbanyak; dan Rp12.507.000
+        for (final tinggi in const [640.0, 760.0]) {
+          tester.view.physicalSize = Size(360, tinggi) * 2;
+          tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
+          tester.view.padding = const FakeViewPadding(top: 48, bottom: 96);
+          tester.view.viewInsets = FakeViewPadding.zero;
+          await tester.pumpWidget(
+              MaterialApp(key: UniqueKey(), theme: kasirTheme(), builder: keepAboveSystemBars, home: PaymentPage(state)));
+          expect(find.text('–').hitTestable(), findsOneWidget); // tempatnya sudah ada sebelum uang diisi
+          final sebelum = [for (final t in [find.text('Uang pas'), find.text('Selesai')]) tester.getRect(t)];
+
+          await tester.enterText(find.byType(TextField), jumlah == 6 ? '200000' : '20000000');
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect([for (final t in [find.text('Uang pas'), find.text('Selesai')]) tester.getRect(t)], sebelum,
+              reason: 'isi layar tidak bergeser');
+          expect(find.text(kembalian).hitTestable(), findsOneWidget, reason: 'tinggi $tinggi');
+
+          tester.view.padding = const FakeViewPadding(top: 48); // bar bawah tertutup keyboard
+          tester.view.viewInsets = const FakeViewPadding(bottom: 600); // keyboard 300 dp
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          for (final teks in [kembalian, 'Selesai']) {
+            expect(tester.getRect(find.text(teks)).bottom, lessThanOrEqualTo(tinggi - 300), reason: '$teks di atas keyboard');
+          }
+        }
+      }
+    });
+
     testWidgets('angka kembalian terlihat tanpa menggulir, huruf ×$skala', (tester) async {
       tester.view.devicePixelRatio = 2;
       tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
@@ -165,24 +206,15 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await siapkan(tester);
-      final [esKopi, americano] = state.snapshot!.products;
-      state.cart
-        ..clear()
-        ..add(esKopi, const [], qty: 6)
-        ..add(americano, const []); // Rp123.000: enam nominal cepat, jumlah terbanyak
 
       Future<void> periksa(double tinggi, Widget halaman, String kembalian, Type area) async {
         tester.view.physicalSize = Size(360, tinggi) * 2;
         await tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: kasirTheme(), builder: keepAboveSystemBars, home: halaman));
-        if (halaman is PaymentPage) await tester.tap(find.text('200.000'));
         await tester.pumpAndSettle();
         expect(tester.getRect(find.text(kembalian)).bottom, lessThanOrEqualTo(tester.getRect(find.byType(area)).bottom),
             reason: '$kembalian di tinggi $tinggi');
       }
 
-      for (final tinggi in const [720.0, 760.0]) {
-        await periksa(tinggi, PaymentPage(state), 'Kembalian Rp77.000', ListView);
-      }
       for (final tinggi in const [640.0, 760.0]) {
         await periksa(tinggi, SuccessPage(state, _sale), 'Kembalian Rp50.000', SingleChildScrollView);
       }

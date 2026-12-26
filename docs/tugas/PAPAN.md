@@ -8,7 +8,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 2. Papan Paket 1 yang sudah selesai 
 | T10 | Sepuluh produk terlihat sekaligus di layar jualan | B | T09 | Selesai |
 | T11 | Lembar opsi menunjukkan harga dan punya tombol selebar layar | B | T10 | Selesai |
 | T12 | Keranjang mengelompokkan member, nama, dan diskon | A | T11 | Selesai |
-| T13 | Kembalian dan tombol Selesai selalu terlihat di layar Pembayaran | B | T12 | Siap |
+| T13 | Kembalian dan tombol Selesai selalu terlihat di layar Pembayaran | B | T12 | Selesai |
 | T14 | Layar Berhasil menonjolkan kembalian | A | T13 | Siap |
 | T15 | Gerak singkat dan getar di alur jualan | B | T14 | Siap |
 | T16 | Gerbang alur jualan | C | T09, T10, T11, T12, T13, T14, T15 | Siap |

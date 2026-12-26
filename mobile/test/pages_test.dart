@@ -262,6 +262,32 @@ void main() {
     expect(find.text('Sudah dibayar'), findsOneWidget);
   });
 
+  testWidgets('pembayaran tunai: kembalian, kurang, dan nominal yang terpilih', (tester) async {
+    final state = await _state(tester);
+    state.cart.add(state.snapshot!.products[1], const []); // 15.000
+    await tester.pumpWidget(_app(PaymentPage(state)));
+    FilledButton selesai() => tester.widget(find.ancestor(of: find.text('Selesai'), matching: find.bySubtype<FilledButton>()));
+    expect((find.text('Kembalian').evaluate().length, find.text('–').evaluate().length), (1, 1));
+    expect(selesai().onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), '10000');
+    await tester.pump();
+    expect((find.text('Kurang').evaluate().length, find.text('Rp5.000').evaluate().length), (1, 1));
+    expect(selesai().onPressed, isNull);
+
+    await tester.tap(find.text('50.000'));
+    await tester.pump();
+    expect((find.text('Kembalian').evaluate().length, find.text('Rp35.000').evaluate().length), (1, 1));
+    expect(selesai().onPressed, isNotNull);
+    for (final label in ['Uang pas', '20.000', '50.000', '100.000']) {
+      expect(tester.getSize(find.widgetWithText(OutlinedButton, label)).height, 56, reason: label);
+    }
+
+    await tester.tap(find.byIcon(Icons.qr_code_2));
+    await tester.pump();
+    expect(find.text('Kembalian'), findsNothing); // selain tunai tidak ada kembalian
+  });
+
   testWidgets('tutup shift: kas seharusnya & selisih baru tampil setelah hitungan dikonfirmasi', (tester) async {
     final state = await _state(tester);
     await tester.runAsync(() async {

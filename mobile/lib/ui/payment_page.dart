@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
@@ -27,93 +29,114 @@ class _PaymentPageState extends State<PaymentPage> {
   @override
   Widget build(BuildContext context) {
     final snap = widget.state.snapshot!;
-    final total = widget.state.cart.totals(snap.outlet).total;
+    final cart = widget.state.cart;
+    final total = cart.totals(snap.outlet).total;
     final tendered = parseMoney(_tendered.text);
     final cash = _method == 'CASH';
     final qris = snap.outlet.qrisImage;
-    final enough = tendered >= total;
+    final huruf = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Pembayaran')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Column(children: [
-              const Text('Total', style: TextStyle(color: Warna.teksRedup)),
-              Text(rp(total), style: Theme.of(context).textTheme.displaySmall),
+      // Kembalian dan tombol utama di luar daftar yang bisa digulir, dan di atas keyboard: keduanya selalu terlihat.
+      body: Column(children: [
+        Expanded(
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            Text('Total · ${cart.itemCount} item',
+                textAlign: TextAlign.center, style: huruf.bodyMedium?.copyWith(color: Warna.teksRedup)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(rp(total), style: huruf.displaySmall)),
+            const SizedBox(height: 12),
+            Row(children: [
+              for (final m in snap.paymentMethods)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: _MethodTile(m, selected: m == _method, onTap: () => setState(() => _method = m)),
+                  ),
+                ),
             ]),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(children: [
-          for (final m in snap.paymentMethods)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: _MethodTile(m, selected: m == _method, onTap: () => setState(() => _method = m)),
-              ),
-            ),
-        ]),
-        const SizedBox(height: 16),
-        if (cash) ...[
-          // Tanpa autofocus: keyboard akan menutupi tombol Selesai, padahal kasir lebih sering memakai nominal cepat.
-          MoneyField(controller: _tendered, label: 'Uang diterima', onChanged: (_) => setState(() {})),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final v in quickAmounts(total))
-              ActionChip(
-                labelStyle: const TextStyle(fontSize: 14), // 16 membuat tombolnya turun baris di huruf besar
-                label: Text(v == total ? 'Uang pas' : ribuan(v)),
-                onPressed: () => setState(() => _tendered.text = '$v'),
-              ),
+            const SizedBox(height: 16),
+            cash ? _tunai(total, tendered) : _nonTunai(qris),
           ]),
-          const SizedBox(height: 16),
-          if (_tendered.text.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: enough ? Warna.aksenLembut : Warna.bahaya,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              // Mengecil, bukan turun baris: angka kembalian tidak boleh tertutup tombol Selesai.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(enough ? 'Kembalian ${rp(tendered - total)}' : 'Kurang ${rp(total - tendered)}',
-                    style: TextStyle(
-                        fontSize: 24, fontWeight: FontWeight.bold, color: enough ? Warna.diAksenLembut : Warna.diBahaya)),
-              ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Column(children: [
+            if (cash) ...[_kembalian(total, tendered), const SizedBox(height: 8)],
+            TombolUtama(
+              icon: Icons.check,
+              label: cash ? 'Selesai' : 'Sudah dibayar',
+              onPressed: _busy || (cash && tendered < total) ? null : () => _pay(total, tendered),
             ),
-        ] else ...[
-          if (_method == 'QRIS' && qris != null)
-            Card(child: Padding(padding: const EdgeInsets.all(12), child: Image.memory(qris, height: 300))),
-          if (_method == 'QRIS' && qris == null)
-            const Card(
-              child: ListTile(
-                leading: Icon(Icons.info_outline),
-                title: Text('Gambar QRIS belum diunggah di dashboard. Minta pelanggan scan stiker QRIS.'),
-              ),
-            ),
-          const SizedBox(height: 12),
-          TextField(controller: _reference, maxLength: 60, decoration: const InputDecoration(labelText: 'No. referensi (opsional)')),
-          const ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.verified_outlined),
-            title: Text('Pastikan dana sudah masuk sebelum menekan tombol di bawah.'),
-          ),
-        ],
+          ]),
+        ),
       ]),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: TombolUtama(
-            icon: Icons.check,
-            label: cash ? 'Selesai' : 'Sudah dibayar',
-            onPressed: _busy || (cash && tendered < total) ? null : () => _pay(total, tendered),
+    );
+  }
+
+  Widget _tunai(int total, int tendered) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Tanpa autofocus: keyboard akan menutupi nominal cepat, padahal kasir lebih sering memakainya.
+        MoneyField(controller: _tendered, label: 'Uang diterima', onChanged: (_) => setState(() {})),
+        const SizedBox(height: 8),
+        GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 56),
+          children: [
+            for (final v in quickAmounts(total)) _nominal(v, v == total ? 'Uang pas' : ribuan(v), dipilih: v == tendered),
+          ],
+        ),
+      ]);
+
+  Widget _nonTunai(Uint8List? qris) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_method == 'QRIS' && qris != null)
+          Card(child: Padding(padding: const EdgeInsets.all(12), child: Image.memory(qris, height: 300))),
+        if (_method == 'QRIS' && qris == null)
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('Gambar QRIS belum diunggah di dashboard. Minta pelanggan scan stiker QRIS.'),
+            ),
           ),
+        const SizedBox(height: 12),
+        TextField(controller: _reference, maxLength: 60, decoration: const InputDecoration(labelText: 'No. referensi (opsional)')),
+        const ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.verified_outlined),
+          title: Text('Pastikan dana sudah masuk sebelum menekan tombol di bawah.'),
+        ),
+      ]);
+
+  Widget _nominal(int nilai, String label, {required bool dipilih}) => OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          side: BorderSide.none,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          backgroundColor: dipilih ? Warna.aksenLembut : Warna.permukaan,
+          foregroundColor: dipilih ? Warna.diAksenLembut : Warna.teks,
+        ),
+        onPressed: () => setState(() => _tendered.text = '$nilai'),
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+      );
+
+  /// Selalu ada walau uangnya belum diisi, supaya isi layar tidak bergeser saat nominal diketuk.
+  Widget _kembalian(int total, int tendered) {
+    final huruf = Theme.of(context).textTheme;
+    final kosong = _tendered.text.isEmpty;
+    final kurang = !kosong && tendered < total;
+    final warna = kurang ? Warna.diBahaya : Warna.teks;
+    return Row(children: [
+      Text(kurang ? 'Kurang' : 'Kembalian', style: huruf.bodyLarge?.copyWith(color: warna)),
+      const SizedBox(width: 16),
+      // Mengecil, bukan turun baris: angkanya harus terbaca utuh.
+      Expanded(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(kosong ? '–' : rp((tendered - total).abs()), style: huruf.headlineMedium?.copyWith(color: warna)),
         ),
       ),
-    );
+    ]);
   }
 
   /// Transaksi disimpan (commit SQLite) dulu, baru layar "Berhasil" muncul (PRD K-11).
@@ -151,18 +174,14 @@ class _MethodTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final fg = selected ? scheme.onPrimary : Warna.teks;
+    final fg = selected ? Warna.permukaan : Warna.teks;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? scheme.primary : Colors.white,
+        color: selected ? Warna.aksen : Warna.permukaan,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: selected ? scheme.primary : Warna.garis),
-        ),
+        borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: onTap,
           child: Padding(
