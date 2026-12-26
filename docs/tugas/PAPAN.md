@@ -14,7 +14,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 5. Papan sebelumnya: `docs/tugas/PAP
 | T40 | Versi app terlihat di beranda tanpa menggeser tabel | A | T39 | Selesai |
 | T41 | Ringkasan tetap di dalam kartunya, dan label jam tidak berdempetan | B | T40 | Selesai |
 | T42 | Tab laporan manager dan empat angka beranda dijaga test | A | T41 | Selesai |
-| T43 | Tabel Device, diagram dengan mouse, omzet miliaran, dan referensi panjang tampil benar | A | T42 | Siap |
+| T43 | Tabel Device, diagram dengan mouse, omzet miliaran, dan referensi panjang tampil benar | A | T42 | Selesai |
 | T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37, T39, T40, T41, T42, T43 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet

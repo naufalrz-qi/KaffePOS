@@ -30,7 +30,7 @@
   .ringkas { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 32px } .ringkas > * { flex: 1 1 0 }
   .ringkas dt, .ringkas dd { margin: 0 } .ringkas dt { color: #475569; font-size: .875rem; font-weight: 400 }
   .ringkas dt + dd { font-size: 1.25rem; font-weight: 600; line-height: 1.25 }
-  .ringkas > :first-child { flex-basis: 100% } .ringkas > :first-child dt + dd { font-size: clamp(2rem, 10vw, 2.5rem); font-weight: 700; line-height: 1.15 }
+  .ringkas > :first-child { flex-basis: 100% } .ringkas > :first-child dt + dd { font-size: clamp(1.75rem, 9vw, 2.5rem); font-weight: 700; line-height: 1.15 }
 
   .ramai { margin-bottom: 12px }
   .per-jam { display: flex; position: relative; margin: 0; padding: 0; container-type: inline-size }
@@ -39,8 +39,9 @@
   .batang { width: 56%; max-width: 40px; height: calc(var(--persen, 0) * 1.6px); border-radius: 4px 4px 0 0; background: #0369a1 } .batang[style] { min-height: 2px }
   .nilai { position: absolute; inset: -36px 0 auto; padding-bottom: 8px; background: #fff; opacity: 0; pointer-events: none }
   .per-jam li:is(:hover, :focus) .nilai { opacity: 1 } .per-jam:has(li:is(:hover, :focus)) li:not(:hover, :focus) .batang { opacity: .35 }
+  .per-jam:has(li:focus-visible) li:not(:focus-visible), .per-jam:not(:has(li:focus-visible)):has(li:hover) li:not(:hover) { .nilai { opacity: 0 } .batang { opacity: .35 } }
 
-  .struk { max-width: 480px } .struk .total td { padding-top: 16px; font-size: 1.25rem; font-weight: 600 }
+  .struk { max-width: 480px } .struk td { overflow-wrap: anywhere } .struk .total td { padding-top: 16px; font-size: 1.25rem; font-weight: 600 }
   .isian { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 12px } .isian > label { flex: 1 1 140px; min-width: 0; margin: 0 } .isian > label:has(> [type=search]) { flex-basis: 175px } .isian > label:has(> [type=checkbox]) { flex-wrap: nowrap; margin-bottom: 16px }
   .aksi { margin-bottom: 16px; white-space: nowrap } .aksi > * { margin: 0 }
 
@@ -50,7 +51,7 @@
   thead th, tfoot td { --pico-border-width: 1px; --pico-font-weight: 400 }
   thead th { --pico-color: #475569; font-size: .875rem }
   tbody tr:last-child > * { border-bottom: 0 }
-  .angka { text-align: right; white-space: nowrap }
+  .angka { text-align: right; white-space: nowrap } th.angka { white-space: normal }
 
   mark { display: inline-block; padding: 2px 10px; border-radius: 12px }
   mark.info { background: #e0f2fe; color: #075985 } mark.bahaya { background: #fee2e2; color: #991b1b }
