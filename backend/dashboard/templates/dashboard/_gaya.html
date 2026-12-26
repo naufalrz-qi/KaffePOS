@@ -48,6 +48,28 @@
   div:has(> [type=checkbox]) > :is(.helptext, .errorlist) { order: 1; flex-basis: 100% }
 
   nav, nav ul { flex-wrap: wrap }
+  nav :is(a, summary, button) { padding: 12px 14px; border: 0; border-radius: 999px; background: none; color: #0f172a; font-weight: 400; line-height: 1.5; text-decoration: none }
+  nav :is(a, summary, button):hover { background: #e2e8f0; color: #0f172a }
+  nav [aria-current] { background: #e0f2fe; color: #075985 }
+
+  .atas { padding: 8px 0; background: #f1f5f9 }
+  .atas .container { display: flex; position: relative; align-items: center; justify-content: space-between; gap: 24px; min-height: 48px }
+  .atas :is(nav, details, form), .atas details > summary { margin: 0 }
+  .atas summary::after { height: 24px; transform: none }
+  .lebar { display: none }
+  .sempit > summary { padding: 12px 14px; font-weight: 600; line-height: 1.5 }
+  .sempit > nav { display: block; position: absolute; z-index: 2; inset: 100% 16px auto; padding: 12px; border: 1px solid #cbd5e1; border-radius: 16px; background: #fff }
+  .sempit nav :is(a, button, summary), .kelola a { display: block; padding: 10px 12px; border-radius: 12px }
+  .atas .nama { display: block; padding: 12px 12px 0 }
+  .kelola { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 8px } .kelola small { display: block; padding: 4px 12px }
+  .sempit[open] > summary::before, .lebar details[open] > summary::before { position: fixed; z-index: 1; inset: 0; content: "" }
+  @media (min-width: 60rem) {
+    .atas { position: sticky; z-index: 3; top: 0 }
+    .sempit { display: none } .lebar { display: flex; flex: 1; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0 }
+    .lebar details { position: relative }
+    .lebar .kelola { position: absolute; z-index: 2; top: calc(100% + 8px); left: 0; grid-template-columns: repeat(3, 1fr); width: 480px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 16px; background: #fff }
+    .atas .lebar .nama { flex: 1; overflow: hidden; padding: 0; text-align: right; text-overflow: ellipsis; white-space: nowrap }
+  }
   @media (min-width: 48rem) { .container { padding-inline: 24px } }
   @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto } }
 </style>

@@ -1,0 +1,31 @@
+{# Isi menu. Dipakai dua kali di base.html: sebaris di layar lebar, dan di dalam tombol Menu di HP (terbuka=True). #}
+{% with bagian=request.resolver_match.url_name|cut:"_list"|cut:"_create"|cut:"_update"|cut:"_detail" %}
+<a href="{% url 'home' %}"{% if bagian == "home" %} aria-current="page"{% endif %}>Beranda</a>
+<a href="{% url 'transaksi' %}"{% if bagian == "transaksi" %} aria-current="page"{% endif %}>Transaksi</a>
+<a href="{% url 'laporan' %}"{% if bagian|slice:":7" == "laporan" %} aria-current="page"{% endif %}>Laporan</a>
+{% if request.user.role == "OWNER" %}
+<details{% if terbuka %} open{% endif %}><summary{% if bagian in "produk kategori modifier opsi staf member stamp usaha outlet device audit" %} aria-current="true"{% endif %}>Kelola</summary>
+  <div class="kelola">
+    <div><small>Katalog</small>
+      <a href="{% url 'produk_list' %}"{% if bagian == "produk" %} aria-current="page"{% endif %}>Produk</a>
+      <a href="{% url 'kategori_list' %}"{% if bagian == "kategori" %} aria-current="page"{% endif %}>Kategori</a>
+      <a href="{% url 'modifier_list' %}"{% if bagian == "modifier" %} aria-current="page"{% endif %}>Modifier</a>
+      <a href="{% url 'opsi_list' %}"{% if bagian == "opsi" %} aria-current="page"{% endif %}>Opsi</a>
+    </div>
+    <div><small>Orang</small>
+      <a href="{% url 'staf_list' %}"{% if bagian == "staf" %} aria-current="page"{% endif %}>Staf</a>
+      <a href="{% url 'member_list' %}"{% if bagian == "member" %} aria-current="page"{% endif %}>Member</a>
+      <a href="{% url 'stamp' %}"{% if bagian == "stamp" %} aria-current="page"{% endif %}>Stamp</a>
+    </div>
+    <div><small>Toko</small>
+      <a href="{% url 'usaha' %}"{% if bagian == "usaha" %} aria-current="page"{% endif %}>Usaha</a>
+      <a href="{% url 'outlet_list' %}"{% if bagian == "outlet" %} aria-current="page"{% endif %}>Outlet</a>
+      <a href="{% url 'device_list' %}"{% if bagian == "device" %} aria-current="page"{% endif %}>Device</a>
+      <a href="{% url 'audit' %}"{% if bagian == "audit" %} aria-current="page"{% endif %}>Audit log</a>
+    </div>
+  </div>
+</details>
+{% endif %}
+{% endwith %}
+<small class="nama">{{ request.user.display_name }}</small>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Keluar</button></form>

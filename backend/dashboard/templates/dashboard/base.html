@@ -8,33 +8,14 @@
   {% include "dashboard/_gaya.html" %}
 </head>
 <body>
+{% if request.user.is_authenticated %}
+<header class="atas"><div class="container">
+  <strong>Arunika Kaffe</strong>
+  <nav class="lebar" aria-label="Menu utama">{% include "dashboard/_menu.html" %}</nav>
+  <details class="sempit"><summary>Menu</summary><nav aria-label="Menu utama">{% include "dashboard/_menu.html" with terbuka=True %}</nav></details>
+</div></header>
+{% endif %}
 <main class="container">
-  {% if user.is_authenticated %}
-  <nav>
-    <ul><li><strong>Arunika Kaffe</strong></li></ul>
-    <ul>
-      <li><a href="{% url 'home' %}">Beranda</a></li>
-      <li><a href="{% url 'transaksi' %}">Transaksi</a></li>
-      <li><a href="{% url 'laporan' %}">Laporan</a></li>
-      {% if user.role == "OWNER" %}
-      <li><details class="dropdown"><summary>Kelola</summary><ul dir="rtl">
-        <li><a href="{% url 'usaha' %}">Usaha</a></li>
-        <li><a href="{% url 'outlet_list' %}">Outlet</a></li>
-        <li><a href="{% url 'kategori_list' %}">Kategori</a></li>
-        <li><a href="{% url 'produk_list' %}">Produk</a></li>
-        <li><a href="{% url 'modifier_list' %}">Modifier</a></li>
-        <li><a href="{% url 'opsi_list' %}">Opsi</a></li>
-        <li><a href="{% url 'member_list' %}">Member</a></li>
-        <li><a href="{% url 'stamp' %}">Stamp</a></li>
-        <li><a href="{% url 'staf_list' %}">Staf</a></li>
-        <li><a href="{% url 'device_list' %}">Device</a></li>
-        <li><a href="{% url 'audit' %}">Audit log</a></li>
-      </ul></details></li>
-      {% endif %}
-      <li><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="outline">Keluar</button></form></li>
-    </ul>
-  </nav>
-  {% endif %}
   {% for message in messages %}<p role="status"><mark class="info">{{ message }}</mark></p>{% endfor %}
   {% block content %}{% endblock %}
 </main>

@@ -5,7 +5,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 4. Papan yang sudah selesai: `docs/t
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
 | T26 | Dashboard memakai warna dan huruf yang sama dengan app kasir | B | T24 | Selesai |
-| T27 | Menu dashboard satu baris, dikelompokkan, dan menandai halaman aktif | B | T26 | Siap |
+| T27 | Menu dashboard satu baris, dikelompokkan, dan menandai halaman aktif | B | T26 | Selesai |
 | T28 | Daftar Kelola tidak melebar dari layar HP dan angkanya rata kanan | B | T27 | Siap |
 | T29 | Angka di beranda, laporan, dan transaksi rata kanan | B | T28 | Siap |
 | T30 | Stamp rata kanan, member diblokir dan saldo minus ditandai merah | A | T29 | Siap |
