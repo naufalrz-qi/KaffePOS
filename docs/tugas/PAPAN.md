@@ -8,7 +8,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 6. Papan sebelumnya: `docs/tugas/PAP
 | T45 | Tulisan di kartu terbaca di atas warna usaha apa pun | A | T44 | Selesai |
 | T46 | Petunjuk pasang dilipat, dan stamp muncul berurutan | A | T45 | Selesai |
 | T47 | Angka di tab Shift dijaga test | A | - | Selesai |
-| T48 | Gerbang kartu member | C | T44, T45, T46, T47 | Siap |
+| T48 | Gerbang kartu member | C | T44, T45, T46, T47 | Selesai |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -42,3 +42,8 @@ Gerak:
 - Semua kartu sudah dicoba berurutan di salinan bersih, termasuk semua perintah T48: 36 halaman tanpa salah di 7 ukuran layar, isi halaman sama, kartu tetap tampil saat server mati, 12 perusakan tertangkap, dan 281 test lulus.
 - Di luar jangkauan paket ini, tetapi wajib sebelum kartu dibagikan ke pelanggan: ikon layar utama dicoba di iPhone dan Android asli (PRD C-07), dan teks privasi diperiksa ahli hukum (PRD Q8).
 - T44–T47 selesai 26 Desember 2026, masing-masing lulus di percobaan pertama. Suite penuh server berturut-turut 268, 276, 280, dan 281 test. Tampilannya baru diukur di salinan sebelum kartu dikerjakan; pemeriksaan ulangnya di T48.
+- Gerbang T48, 26 Desember 2026: **lolos**. 6 file, 36 halaman tanpa salah di 7 ukuran layar, isi halaman tidak berubah, kartu tetap tampil saat server mati, 12 perusakan tertangkap, 281 test lulus. Data di luar contoh (125 halaman tambahan) dan 94 kunci kartu yang diubah juga tidak menemukan masalah.
+- Dua saran dari T48, belum diperbaiki. Keduanya sudah ada sebelum T44:
+  1. Kalau semua menu pilihan reward dinonaktifkan di halaman Produk, pelanggan yang stampnya cukup membaca "1 menu gratis siap ditukar! … Pilihannya: ." tanpa nama menu, dan kasir tidak bisa menukarnya (`backend/loyalty/stamps.py` menolak menu nonaktif). Sudah dibuktikan lewat form Produk di dashboard. Lokasi: `backend/card/templates/card/kartu.html`. Saran: kotak A.
+  2. Test privasi kartu masih sempit: no HP hanya dicek di halaman kartu, dan kunci palsu dicoba tanpa member kedua. Percobaan yang lebih luas tidak menemukan kebocoran. Saran: kotak A.
+- Dengan T48, keenam paket di `docs/RENCANA-UI.md` selesai di sisi kode. Yang tersisa adalah pemeriksaan di HP asli (bagian 5 rencana, PRD C-07) dan pemeriksaan hukum teks privasi (PRD Q8).
