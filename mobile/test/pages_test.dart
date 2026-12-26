@@ -63,6 +63,88 @@ void main() {
     expect(find.widgetWithText(Badge, '2'), findsOneWidget);
   });
 
+  testWidgets('ketukan beruntun tanpa jeda terhitung semua', (tester) async {
+    final state = await _state(tester);
+    await tester.pumpWidget(_app(PosPage(state)));
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.text('Americano'));
+    }
+    expect(state.cart.itemCount, 5);
+  });
+
+  testWidgets('penjualan tunai satu produk cukup 6 ketukan', (tester) async {
+    final state = await _state(tester);
+    await tester.runAsync(() async {
+      await state.store.saveSnapshot(1, snapshotJson());
+      await state.openShift(0);
+    });
+    await tester.pumpWidget(_app(PosPage(state)));
+    await tester.tap(find.text('Americano'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1 item'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bayar Rp15.000'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Uang pas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Selesai'));
+    await _waitFor(tester, find.text('Transaksi baru'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Transaksi baru'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PosPage), findsOneWidget);
+    expect(state.cart.isEmpty, isTrue);
+  });
+
+  testWidgets('status sync terlihat di layar jualan: online, offline, dan saat mencari', (tester) async {
+    final state = await _state(tester);
+    state.pending = 2;
+    await tester.pumpWidget(_app(PosPage(state)));
+    expect(find.text('Offline · menunggu 2 · belum sync').hitTestable(), findsOneWidget);
+    expect(find.text('Offline. Jualan tetap jalan, data dikirim nanti.').hitTestable(), findsOneWidget);
+
+    state
+      ..online = true
+      ..pending = 0
+      ..lastSyncAt = DateTime.utc(2026, 11, 19, 3, 5);
+    await tester.pumpWidget(_app(PosPage(state, key: const ValueKey('online'))));
+    expect(find.text('Andi'), findsOneWidget);
+    expect(find.text('Online · menunggu 0 · sync 10:05').hitTestable(), findsOneWidget);
+    expect(find.textContaining('Offline'), findsNothing);
+
+    await tester.tap(find.byTooltip('Cari menu'));
+    await tester.pump();
+    expect(find.text('Online · menunggu 0 · sync 10:05').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('cari menu: kolom di header, mencari di semua kategori, tombol kembali menutupnya', (tester) async {
+    final state = await _state(tester);
+    final json = snapshotJson();
+    (json['categories'] as List).add({'id': 'c2', 'name': 'Teh', 'sort': 2});
+    state.snapshot = Snapshot(2, json);
+    await tester.pumpWidget(_app(PosPage(state)));
+    await tester.tap(find.text('Teh'));
+    await tester.pump();
+    expect(find.text('Menu tidak ditemukan'), findsOneWidget); // kategori Teh masih kosong
+
+    await tester.tap(find.byTooltip('Cari menu'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'ameri');
+    await tester.pump();
+    expect(find.text('Americano'), findsOneWidget);
+    expect(find.text('Es Kopi Susu'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'xyz');
+    await tester.pump();
+    expect(find.text('Menu tidak ditemukan'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Semua'));
+    await tester.pump();
+    expect(find.text('Es Kopi Susu'), findsOneWidget); // kata cari ikut terhapus
+  });
+
   testWidgets('diskon persen dari dialog ikut turun saat qty dikurangi', (tester) async {
     final state = await _state(tester);
     state.staff = state.snapshot!.staff[1]; // manager: tidak perlu PIN persetujuan

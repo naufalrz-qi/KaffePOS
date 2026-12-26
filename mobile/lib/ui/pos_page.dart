@@ -16,6 +16,8 @@ import 'sync_status.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+const _tinggiHeader = 64.0;
+
 /// Layar jualan (PRD K-06): kategori, pencarian, grid menu bertombol besar, dan bar keranjang.
 class PosPage extends StatefulWidget {
   const PosPage(this.state, {super.key});
@@ -29,8 +31,14 @@ class PosPage extends StatefulWidget {
 class _PosPageState extends State<PosPage> {
   String? _category;
   var _search = '';
+  var _mencari = false;
 
   AppState get state => widget.state;
+
+  void _cari(bool buka) => setState(() {
+        _mencari = buka;
+        _search = '';
+      });
 
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
@@ -66,52 +74,30 @@ class _PosPageState extends State<PosPage> {
     final query = _search.toLowerCase();
     final products = [
       for (final p in snap.products)
-        if ((_category == null || p.categoryId == _category) && p.name.toLowerCase().contains(query)) p,
+        if ((_mencari || _category == null || p.categoryId == _category) && p.name.toLowerCase().contains(query)) p,
     ];
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(children: [
-          const Icon(Icons.account_circle),
-          const SizedBox(width: 8),
-          Flexible(child: Text(state.staff!.name, overflow: TextOverflow.ellipsis)),
-        ]),
-        actions: [
-          PopupMenuButton<VoidCallback>(
-            onSelected: (action) => action(),
-            itemBuilder: (_) => [
-              for (final (icon, label, action) in _menuItems())
-                PopupMenuItem(
-                  value: action,
-                  child: Row(children: [Icon(icon, color: Warna.teksRedup), const SizedBox(width: 12), Text(label)]),
-                ),
-            ],
-          ),
-        ],
-      ),
+    final layar = Scaffold(
+      appBar: _mencari ? _headerCari() : _header(),
       body: Column(children: [
-        SyncStatusBar(state),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: TextField(
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Cari menu', isDense: true),
-            onChanged: (v) => setState(() => _search = v),
+        // Header sedang dipakai kolom cari, jadi status sync turun ke sini (PRD K-27: selalu terlihat).
+        _mencari ? Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: BarisSync(state)) : PeringatanSync(state),
+        if (!_mencari)
+          SizedBox(
+            height: 52,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+              for (final (id, name) in [(null, 'Semua'), for (final c in snap.categories) (c.id, c.name)])
+                Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: ChoiceChip(label: Text(name), selected: _category == id, onSelected: (_) => setState(() => _category = id)),
+                ),
+            ]),
           ),
-        ),
-        SizedBox(
-          height: 52,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
-            for (final (id, name) in [(null, 'Semua'), for (final c in snap.categories) (c.id, c.name)])
-              Padding(
-                padding: const EdgeInsets.all(4),
-                child: ChoiceChip(label: Text(name), selected: _category == id, onSelected: (_) => setState(() => _category = id)),
-              ),
-          ]),
-        ),
         Expanded(
           child: ListenableBuilder(
             listenable: state.cart,
             builder: (context, _) {
               if (state.mustCloseShift) return _closeShiftNotice();
+              if (products.isEmpty) return const Center(child: Text('Menu tidak ditemukan'));
               final inCart = <String, int>{};
               for (final l in state.cart.lines) {
                 inCart[l.product.id] = (inCart[l.product.id] ?? 0) + l.qty;
@@ -137,7 +123,57 @@ class _PosPageState extends State<PosPage> {
         ListenableBuilder(listenable: state.cart, builder: (context, _) => _cartBar(context)),
       ]),
     );
+    // Tombol kembali menutup pencarian dulu, bukan keluar dari app.
+    return PopScope(
+      canPop: !_mencari,
+      onPopInvokedWithResult: (keluar, _) {
+        if (!keluar) _cari(false);
+      },
+      child: layar,
+    );
   }
+
+  /// Dua baris: nama staf dan status sync. Ketuk untuk sync sekarang (PRD K-26).
+  AppBar _header() => AppBar(
+        toolbarHeight: _tinggiHeader,
+        titleSpacing: 0,
+        title: InkWell(
+          onTap: state.syncNow,
+          child: Container(
+            height: _tinggiHeader,
+            padding: const EdgeInsets.only(left: 16),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(state.staff!.name, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
+              BarisSync(state),
+            ]),
+          ),
+        ),
+        actions: [
+          IconButton(tooltip: 'Cari menu', onPressed: () => _cari(true), icon: const Icon(Icons.search)),
+          PopupMenuButton<VoidCallback>(
+            onSelected: (action) => action(),
+            itemBuilder: (_) => [
+              for (final (icon, label, action) in _menuItems())
+                PopupMenuItem(
+                  value: action,
+                  child: Row(children: [Icon(icon, color: Warna.teksRedup), const SizedBox(width: 12), Text(label)]),
+                ),
+            ],
+          ),
+        ],
+      );
+
+  /// Kolom cari di tempat header. Mencari di semua kategori, jadi baris kategori disembunyikan.
+  AppBar _headerCari() => AppBar(
+        toolbarHeight: _tinggiHeader,
+        titleSpacing: 12,
+        title: TextField(
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Cari menu', isDense: true),
+          onChanged: (v) => setState(() => _search = v),
+        ),
+        actions: [IconButton(tooltip: 'Tutup pencarian', onPressed: () => _cari(false), icon: const Icon(Icons.close))],
+      );
 
   Widget _closeShiftNotice() => Center(
         child: SingleChildScrollView(

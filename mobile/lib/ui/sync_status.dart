@@ -6,9 +6,9 @@ import '../data/store.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Indikator sync yang selalu terlihat + peringatan (PRD K-27..K-29). Ketuk untuk sync sekarang.
-class SyncStatusBar extends StatelessWidget {
-  const SyncStatusBar(this.state, {super.key});
+/// Status sync satu baris: Online/Offline, jumlah menunggu, dan sync terakhir (PRD K-27).
+class BarisSync extends StatelessWidget {
+  const BarisSync(this.state, {super.key});
 
   final AppState state;
 
@@ -16,43 +16,77 @@ class SyncStatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final last = state.lastSyncAt;
     final tz = state.snapshot?.outlet.timezone ?? 'Asia/Jakarta';
-    final warnings = [
+    final sync = last == null ? 'belum sync' : 'sync ${jam(outletTime(last, tz))}';
+    return Row(children: [
+      Icon(Icons.circle, size: 8, color: state.online ? Warna.diSukses : Warna.diPeringatan),
+      const SizedBox(width: 6),
+      // Mengecil, bukan terpotong: ketiga keterangannya harus selalu terbaca.
+      Flexible(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('${state.online ? 'Online' : 'Offline'} · menunggu ${state.pending} · $sync',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Warna.teksRedup)),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Bar yang hanya muncul saat offline (kuning) atau ada peringatan (PRD K-27..K-29). Merah kalau ada data
+/// yang tidak akan terkirim. Ketuk untuk sync sekarang.
+class PeringatanSync extends StatelessWidget {
+  const PeringatanSync(this.state, {super.key});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final gawat = [
       if (state.revoked) 'Device ini dicabut owner. Data baru tidak bisa dikirim.',
+      if (state.rejectedCount > 0) '${state.rejectedCount} data ditolak server. Lihat menu Masalah sync.',
+    ];
+    final pesan = [
+      ...gawat,
+      if (!state.online && !state.revoked) 'Offline. Jualan tetap jalan, data dikirim nanti.',
       if (state.stalePending) 'Ada data belum terkirim lebih dari 24 jam. Cari sinyal lalu ketuk bar ini.',
       if (state.clockWarning) 'Jam HP selisih lebih dari 5 menit dari server. Perbaiki jam HP.',
-      if (state.rejectedCount > 0) '${state.rejectedCount} data ditolak server. Lihat menu Masalah sync.',
       if (state.needsUpdate) 'Versi aplikasi terlalu lama. Update sebelum buka shift berikutnya.',
     ];
-    // Tenang saat online, kuning saat offline supaya langsung terlihat beda.
-    final fg = state.online ? Warna.teksRedup : Warna.diPeringatan;
-    return Material(
-      color: state.online ? Warna.latar : Warna.peringatan,
-      child: InkWell(
-        onTap: state.syncNow,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: fg),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Icon(state.online ? Icons.cloud_done : Icons.cloud_off, size: 18, color: fg),
-                const SizedBox(width: 6),
-                Text(state.online ? 'Online' : 'Offline', style: const TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Wrap(alignment: WrapAlignment.end, spacing: 12, children: [
-                    Text('Menunggu ${state.pending}'),
-                    Text(last == null ? 'Belum pernah sync' : 'Sync ${jam(outletTime(last, tz))}'),
-                  ]),
-                ),
-              ]),
-              for (final w in warnings) Text(w, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+    if (pesan.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      child: Material(
+        color: gawat.isEmpty ? Warna.peringatan : Warna.bahaya,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: state.syncNow,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final p in pesan) Text(p, style: TextStyle(color: gawat.isEmpty ? Warna.diPeringatan : Warna.diBahaya)),
             ]),
           ),
         ),
       ),
     );
   }
+}
+
+/// Gabungan peringatan dan baris status, untuk layar yang headernya tidak memuat status. Ketuk untuk sync sekarang.
+class SyncStatusBar extends StatelessWidget {
+  const SyncStatusBar(this.state, {super.key});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        PeringatanSync(state),
+        InkWell(
+          onTap: state.syncNow,
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: BarisSync(state)),
+        ),
+      ]);
 }
 
 /// Data yang ditolak server (status REJECTED) beserta alasannya (PRD K-27).
