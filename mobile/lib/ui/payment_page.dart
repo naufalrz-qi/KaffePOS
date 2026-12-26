@@ -37,44 +37,41 @@ class _PaymentPageState extends State<PaymentPage> {
     final huruf = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Pembayaran')),
-      // Kembalian dan tombol utama di luar daftar yang bisa digulir, dan di atas keyboard: keduanya selalu terlihat.
-      body: Column(children: [
-        Expanded(
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            Text('Total · ${cart.itemCount} item',
-                textAlign: TextAlign.center, style: huruf.bodyMedium?.copyWith(color: Warna.teksRedup)),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(rp(total), style: huruf.displaySmall)),
-            const SizedBox(height: 12),
-            Row(children: [
-              for (final m in snap.paymentMethods)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: _MethodTile(m, selected: m == _method, onTap: () => setState(() => _method = m)),
-                  ),
-                ),
-            ]),
-            const SizedBox(height: 16),
-            GerakMasuk(
-              key: ValueKey(_method),
-              durasi: Durations.short4,
-              pudar: 0.2,
-              child: cash ? _tunai(total, tendered) : _nonTunai(qris),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Text('Total · ${cart.itemCount} item',
+            textAlign: TextAlign.center, style: huruf.bodyMedium?.copyWith(color: Warna.teksRedup)),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(rp(total), style: huruf.displaySmall)),
+        const SizedBox(height: 12),
+        Row(children: [
+          for (final m in snap.paymentMethods)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: _MethodTile(m, selected: m == _method, onTap: () => setState(() => _method = m)),
+              ),
             ),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: Column(children: [
-            if (cash) ...[_kembalian(total, tendered), const SizedBox(height: 8)],
-            TombolUtama(
-              icon: Icons.check,
-              label: cash ? 'Selesai' : 'Sudah dibayar',
-              onPressed: _busy || (cash && tendered < total) ? null : () => _pay(total, tendered),
-            ),
-          ]),
+        ]),
+        const SizedBox(height: 16),
+        GerakMasuk(
+          key: ValueKey(_method),
+          durasi: Durations.short4,
+          pudar: 0.2,
+          child: cash ? _tunai(total, tendered) : _nonTunai(qris),
         ),
       ]),
+      // Kembalian dan tombol utama selalu terlihat: di luar daftar yang bisa digulir, di atas keyboard (viewInsets),
+      // dan di bottomNavigationBar karena hanya bagian itu yang dihindari snackbar.
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (cash) ...[_kembalian(total, tendered), const SizedBox(height: 8)],
+          TombolUtama(
+            icon: Icons.check,
+            label: cash ? 'Selesai' : 'Sudah dibayar',
+            onPressed: _busy || (cash && tendered < total) ? null : () => _pay(total, tendered),
+          ),
+        ]),
+      ),
     );
   }
 

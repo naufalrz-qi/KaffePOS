@@ -11,7 +11,8 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 2. Papan Paket 1 yang sudah selesai 
 | T13 | Kembalian dan tombol Selesai selalu terlihat di layar Pembayaran | B | T12 | Selesai |
 | T14 | Layar Berhasil menonjolkan kembalian | A | T13 | Selesai |
 | T15 | Gerak singkat dan getar di alur jualan | B | T14 | Selesai |
-| T16 | Gerbang alur jualan | C | T09, T10, T11, T12, T13, T14, T15 | Siap |
+| T17 | Pesan gagal simpan tidak menutupi tombol Selesai | B | T15 | Selesai |
+| T16 | Gerbang alur jualan | C | T09, T10, T11, T12, T13, T14, T15, T17 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -31,7 +32,8 @@ Lembar opsi, keranjang, dan bayar:
 - Opsi terpilih diberi garis biru 2 dp di samping warna lembut dari contoh visual, supaya jelas di bawah matahari. Metode bayar terpilih tetap biru penuh dengan alasan yang sama.
 - Diskon per item saja tidak memunculkan rincian keranjang.
 - Nominal cepat tiga kolom, bukan dua seperti di contoh visual, karena jumlahnya bisa enam.
-- Kembalian dan tombol `Selesai` ikut naik di atas keyboard. Akibatnya, di posisi mendatar dengan keyboard terbuka tombolnya terpotong sekitar 36 dp; sebelumnya tombol itu tertutup keyboard sepenuhnya.
+- Kembalian dan tombol `Selesai` ikut naik di atas keyboard. Di posisi mendatar dengan keyboard terbuka, keduanya terlihat utuh tetapi kolom uangnya tertutup.
+- Pesan singkat di bawah layar dibatasi 5 baris untuk seluruh app (T17). Rincian lengkap error penyimpanan tetap dikirim lewat `reportError`.
 - Uang pas menampilkan `Kembalian` `Rp0` sebagai angka terbesar di layar Berhasil.
 - "Tinggi menyesuaikan halus" saat ganti metode bayar tidak dibuat, karena tidak ada isi di bawahnya yang bergeser.
 
@@ -46,3 +48,7 @@ Batas yang diterima:
 - Isi T09–T15 sudah dicoba berurutan di salinan terpisah. Setelah setiap kartu, suite penuh lulus (130, 133, 135, 136, 139, 140, lalu 143 test) dan `flutter analyze` bersih. Test baru di setiap kartu gagal kalau kode lamanya dikembalikan.
 - Setiap kartu diterapkan dengan `git apply` dari blok diff di kartunya, jadi kartu harus dikerjakan berurutan dan tidak disunting.
 - Yang belum bisa dibuktikan test dan perlu dicek di HP asli: kelancaran di RAM 2 GB, rasa getarnya, keterbacaan di luar ruangan, dan pemakaian satu tangan.
+- Gerbang T16 dijalankan 26 Desember 2026 pada commit `a44a92f`: semua butir "Kriteria selesai" terpenuhi, 143 test app dan 198 test server lulus, `flutter analyze` bersih, dan kelima perusakan tertangkap test. Ada satu temuan. Pemilik memilih memperbaikinya sekarang lewat T17, lalu T16 dijalankan ulang.
+  - **Temuan 1, akibat T13 (saran: Kotak B).** Kalau transaksi gagal disimpan, pesan `Transaksi gagal disimpan: …` menutupi tombol `Selesai` dan angka kembalian di layar Pembayaran, jadi kasir baru bisa mencoba lagi setelah pesannya hilang (sekitar 4 detik). Uang dan data tidak salah. Sebabnya: T13 memindahkan tombol dari `bottomNavigationBar` ke `body` (`payment_page.dart:66-76`), padahal snackbar mengambang (`theme.dart:104`) hanya menghindari `bottomNavigationBar`. Sebelum T09 tombolnya tidak tertutup.
+  - Saat menyusun T17, dua hal lain ikut ditemukan dan diperbaiki di kartu yang sama: pesan error database bisa ratusan huruf sehingga awalnya keluar dari atas layar kalau keyboard terbuka, dan pesan gagal ikut tampil di layar Berhasil kalau kasir mencoba lagi dan berhasil. Keduanya sudah ada sebelum T09.
+  - Bukan temuan paket ini: di 360×640 dp gambar QRIS harus digulir dulu supaya terlihat utuh. Ini sudah ada sebelum T09, dan sekarang sedikit lebih baik.

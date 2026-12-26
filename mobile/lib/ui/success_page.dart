@@ -24,6 +24,8 @@ class _SuccessPageState extends State<SuccessPage> {
   @override
   void initState() {
     super.initState();
+    // Pesan "Transaksi gagal disimpan" dari percobaan sebelumnya tidak boleh ikut tampil di layar Berhasil.
+    WidgetsBinding.instance.addPostFrameCallback((_) => ScaffoldMessenger.of(context).clearSnackBars());
     final printer = widget.state.printer;
     if (printer.autoPrint && printer.address != null) _print();
   }

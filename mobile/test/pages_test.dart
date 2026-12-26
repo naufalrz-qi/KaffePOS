@@ -289,6 +289,41 @@ void main() {
     expect(find.text('Kembalian'), findsNothing); // selain tunai tidak ada kembalian
   });
 
+  testWidgets('transaksi gagal disimpan: pesannya tidak menutupi Selesai, dan bisa langsung dicoba lagi', (tester) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(360, 640) * 2;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final state = await _state(tester);
+    await tester.runAsync(() async {
+      await state.store.saveSnapshot(1, snapshotJson());
+      await state.openShift(0);
+      await state.store.db.execute('PRAGMA query_only = 1'); // simpan gagal sungguhan, pesannya ratusan huruf
+    });
+    state.cart.add(state.snapshot!.products[1], const []); // 15.000
+    await tester.pumpWidget(_app(PaymentPage(state)));
+    await tester.enterText(find.byType(TextField), '50000');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600); // keyboard 300 dp: ruang untuk pesan paling sempit
+    await tester.pumpAndSettle();
+
+    final gagal = find.textContaining('Transaksi gagal disimpan');
+    await tester.tap(find.text('Selesai'));
+    await _waitFor(tester, gagal);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(gagal).top, greaterThanOrEqualTo(0), reason: 'awal pesan terbaca');
+    expect(find.text('Rp35.000').hitTestable(), findsOneWidget);
+    expect(find.text('Selesai').hitTestable(), findsOneWidget);
+
+    await tester.runAsync(() => state.store.db.execute('PRAGMA query_only = 0'));
+    await tester.tap(find.text('Selesai'));
+    await _waitFor(tester, find.text('Transaksi baru'));
+    await tester.pumpAndSettle();
+    expect(gagal, findsNothing, reason: 'pesan gagal tidak ikut ke layar Berhasil');
+    expect((await tester.runAsync(state.history))!.length, 1);
+  });
+
   testWidgets('berhasil: tunai menonjolkan kembalian, selain tunai menonjolkan total', (tester) async {
     final state = await _state(tester);
     Future<void> buka(Map<String, Object?> bayar) => tester.pumpWidget(_app(SuccessPage(state, key: UniqueKey(), {
