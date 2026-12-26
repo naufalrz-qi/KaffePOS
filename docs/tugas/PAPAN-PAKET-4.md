@@ -9,7 +9,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 4. Papan yang sudah selesai: `docs/t
 | T28 | Daftar Kelola tidak melebar dari layar HP dan angkanya rata kanan | B | T27 | Selesai |
 | T29 | Angka di beranda, laporan, dan transaksi rata kanan | B | T28 | Selesai |
 | T30 | Stamp rata kanan, member diblokir dan saldo minus ditandai merah | A | T29 | Selesai |
-| T31 | Gerbang fondasi dashboard | C | T26, T27, T28, T29, T30 | Siap |
+| T31 | Gerbang fondasi dashboard | C | T26, T27, T28, T29, T30 | Selesai |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -51,5 +51,5 @@ Tampilan:
 - Gerbang T31, putaran pertama, 26 Desember 2026: semua kriteria terpenuhi (14 file, teks 37 halaman sama, tidak ada halaman yang meluber di 5 ukuran layar, sembilan perusakan tertangkap, 230 test lulus, manager dan kasir ditolak di 26 alamat Kelola). Ada dua temuan ringan yang diperbaiki di T32, papan Paket 5:
   1. Angka minus di dalam lencana bergeser 10 px dari angka lain di kolomnya, karena padding `mark` di `_gaya.html`. Terlihat di kolom Selisih laporan shift dan kolom Stamp daftar member.
   2. Penolakan manager sudah benar, tetapi tidak dijaga test untuk `/usaha/`, `/device/…`, dan halaman tambah atau ubah data master. Ini sudah ada sebelum T26.
-- Status T31 tetap Siap. Pemeriksaannya diulang di dalam Gerbang T38 (Paket 5) dengan skrip yang sama ditambah kedua temuan tadi, jadi T31 ditutup bersama T38.
+- Gerbang T31 ditutup 26 Desember 2026. Kedua temuan sudah beres di T32 dan diperiksa ulang di dalam Gerbang T38 (Paket 5): angka minus lurus di kolomnya, dan 26 alamat Kelola menolak manager dengan test yang menjaganya. T38 sendiri belum lolos, tetapi temuannya bukan dari Paket 4.
 - Catatan kecil dari Gerbang, sudah ada sebelumnya: contoh isian di kotak cari member terpotong di 375 px.

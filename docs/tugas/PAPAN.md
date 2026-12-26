@@ -18,7 +18,7 @@ Status: Siap / Dikerjakan / Selesai / Macet
 
 Lingkup:
 
-- T32 memperbaiki dua temuan Gerbang T31. Ditaruh di sini, bukan di papan Paket 4, supaya pemeriksaan ulangnya cukup sekali di T38. Kalau T38 lolos, T31 ikut ditutup.
+- T32 memperbaiki dua temuan Gerbang T31. Ditaruh di sini, bukan di papan Paket 4, supaya pemeriksaan ulangnya cukup sekali di T38. T31 ditutup setelah keduanya terbukti beres di putaran pertama T38.
 - Rencana menyebut template loyalty di Paket 5, tetapi tidak ada satu pun poinnya yang menyentuh halaman member atau stamp. Jadi filenya tidak berubah.
 - Selisih kas yang minus tetap kuning, karena artinya perlu ditinjau. Merah hanya untuk yang ditolak, dibatalkan, diblokir, atau saldo stamp minus.
 
@@ -53,3 +53,11 @@ Detail transaksi:
 - Di luar paket ini, sudah ada sebelumnya: kalau penyimpanan gagal saat menutup shift di app kasir, tombol `Tutup shift` tetap mati tanpa pesan sampai layarnya dibuka ulang (`_close` di `shift_pages.dart`).
 - Di luar paket ini, sudah ada sebelumnya: contoh isian di kotak cari member terpotong di 375 px.
 - T32–T36 selesai 26 Desember 2026, masing-masing lulus di percobaan pertama. Suite penuh server berturut-turut 255, 257, 259, 260, dan 262 test. Tampilannya baru diukur di salinan sebelum kartu dikerjakan; pengukuran pada kode yang sudah di-commit ada di T38.
+- T37 selesai 26 Desember 2026, lulus di percobaan pertama. Suite penuh server 262 test.
+- Gerbang T38, putaran pertama, 26 Desember 2026: **belum lolos**. Semua perintah di kartu hasilnya sesuai (13 file, angka uang dan Excel sama, 44 halaman tanpa salah di 5 ukuran layar, 12 perusakan tertangkap, 262 test lulus), dan kedua temuan T31 beres. Percobaan di luar data contoh menemukan empat hal, semuanya sudah dibuktikan ulang di salinan:
+  1. Pembatasan outlet manager di beranda sudah benar, tetapi tidak dijaga test. Kalau `q.sales_today(outlets)` atau `q.device_status(ids)` di `backend/reports/views.py` (`Beranda`) diganti jadi semua outlet, suite penuh tetap lulus. Sudah ada sebelum T32. Saran: kotak A, satu test dengan penjualan hari ini di dua outlet, ditambah shift lama dan HP telat di outlet lain.
+  2. Ringkasan laporan keluar dari kartu putihnya kalau diskon dan void besar. Dengan diskon dan void Rp12.500.000, halaman melebar jadi 365 px di layar 320, 366 px di layar 360, dan 776 px di layar 768. Di 320 px sudah lewat 7 px dari kartu sejak Rp150.000. Baru, dari `.ringkas` di `_gaya.html` (T35) yang dipakai `laporan.html` (T36). Saran: kotak B.
+  3. Label jam di diagram laporan berdempetan di layar 960–1024 px kalau penjualannya 24 jam (jarak 1,3–2,6 px), karena diagramnya ada di kartu setengah lebar dan label hanya diselang di bawah 768 px. Baru, gabungan T34 dan T36. Saran: kotak B.
+  4. Tabel Device di beranda perlu digulir ke samping di layar 960–1280 px untuk melihat kolom Versi (butuh 521 px, tempatnya 393–504 px). Baru, dari T35. Saran: kotak A.
+- Data contoh di skrip T38 perlu ditambah diskon dan void besar, supaya temuan 2 tertangkap di putaran berikutnya.
+- Di luar paket ini, sudah ada sebelumnya: `/audit/?dari=0001-01-01` menghasilkan error server (`OverflowError`). Hanya owner yang bisa membukanya.
