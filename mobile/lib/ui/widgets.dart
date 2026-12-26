@@ -186,9 +186,11 @@ class ReceiptPaper extends StatelessWidget {
       );
 }
 
-/// Pesan singkat di bawah layar. Paling banyak 5 baris: pesan error database bisa ratusan huruf dan menutupi layar.
+/// Pesan singkat di bawah layar. Pesan terbaru menggantikan yang lama, tidak mengantre di belakangnya.
+/// Paling banyak 5 baris: pesan error database bisa ratusan huruf dan menutupi layar.
 void snack(BuildContext context, String message) => ScaffoldMessenger.of(context)
-    .showSnackBar(SnackBar(content: Text(message, maxLines: 5, overflow: TextOverflow.ellipsis)));
+  ..clearSnackBars()
+  ..showSnackBar(SnackBar(content: Text(message, maxLines: 5, overflow: TextOverflow.ellipsis)));
 
 /// Kolom nominal Rupiah: hanya angka, huruf besar.
 class MoneyField extends StatelessWidget {

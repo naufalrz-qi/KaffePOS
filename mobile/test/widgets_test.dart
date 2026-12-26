@@ -71,6 +71,22 @@ void main() {
     expect(tester.getSize(find.text('Batal')).height, tester.getSize(find.text('1')).height);
   });
 
+  testWidgets('pesan terbaru langsung menggantikan pesan lama, tidak mengantre', (tester) async {
+    late BuildContext layar;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) {
+      layar = context;
+      return const SizedBox();
+    }))));
+    for (final sisa in [4, 3, 2, 1]) {
+      snack(layar, 'PIN salah. Sisa $sisa kesempatan.');
+      await tester.pump(const Duration(milliseconds: 100)); // lebih cepat dari gerak pesannya
+    }
+    snack(layar, 'PIN salah 5 kali. Login dikunci 5 menit.');
+    await tester.pumpAndSettle(); // gerak ganti pesan selesai, jauh sebelum 4 detik
+    expect(find.textContaining('Login dikunci'), findsOneWidget);
+    expect(find.textContaining('Sisa'), findsNothing);
+  });
+
   testWidgets('kolom uang hanya menerima angka', (tester) async {
     final controller = TextEditingController();
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: MoneyField(controller: controller, label: 'Modal'))));

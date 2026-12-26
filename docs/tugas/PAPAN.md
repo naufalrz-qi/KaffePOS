@@ -9,7 +9,8 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 3. Papan yang sudah selesai: `docs/t
 | T21 | Tombol buka dan tutup shift terlihat saat keyboard terbuka | B | T20 | Selesai |
 | T22 | Riwayat dikelompokkan per hari dan void dicoret | B | T21 | Selesai |
 | T23 | Layar member, kartu QR, dan printer punya satu tombol utama di bawah | B | T22 | Selesai |
-| T24 | Gerbang layar pendukung kasir | C | T19, T20, T21, T22, T23 | Siap |
+| T25 | App dikunci tegak dan pesan terbaru langsung tampil | A | T23 | Selesai |
+| T24 | Gerbang layar pendukung kasir | C | T19, T20, T21, T22, T23, T25 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -44,10 +45,16 @@ Member dan printer:
 - QR kartu mengecil dari 260 ke 232 dp supaya keterangan masa berlakunya terlihat tanpa menggulir.
 - Label tombol printer menjadi `Tampilkan printer yang di-pair`, supaya satu baris di huruf normal.
 
+Posisi layar dan pesan (T25):
+
+- App dikunci tegak (diputuskan pemilik, 26 Desember 2026). Android 16 mengabaikan kunci ini di tablet, tetapi di tablet mendatar kolom isian tetap terlihat. Tablet dengan Android lama ikut terkunci tegak.
+- Pesan terbaru menggantikan pesan lama di seluruh app, tidak mengantre.
+
 Batas yang diterima:
 
 - Dijamin muat di lebar 360 dp sampai huruf 1,3×, juga dengan keyboard terbuka.
 - Di 360×640 dp dengan huruf 1,3× dan empat peringatan sekaligus, kolom modal awal baru terlihat setelah digulir.
+- Layar terbagi (dua app sekaligus) di HP tidak dijamin, karena tingginya bisa sependek posisi mendatar.
 
 ## Catatan
 
@@ -55,3 +62,10 @@ Batas yang diterima:
 - Setiap kartu diterapkan dengan `git apply` dari blok diff di kartunya, jadi kartu harus dikerjakan berurutan dan tidak disunting.
 - Yang belum bisa dibuktikan test dan perlu dicek di HP asli: mengetik PIN dengan satu tangan, scan QR kartu 232 dp dari HP pelanggan, dan keterbacaan di luar ruangan.
 - Di luar paket ini, sudah ada sebelumnya: kalau penyimpanan gagal saat menutup shift, tombol `Tutup shift` tetap mati tanpa pesan sampai layarnya dibuka ulang (`_close` di `shift_pages.dart`).
+- T19–T23 selesai 26 Desember 2026, masing-masing lulus di percobaan pertama.
+- Gerbang T24 dijalankan 26 Desember 2026 pada commit `950b473`: semua butir "Kriteria selesai" terpenuhi, 160 test app dan 198 test server lulus, `flutter analyze` bersih, dan kedelapan perusakan tertangkap test. Ada satu temuan dari paket ini, jadi T24 tetap Siap sampai pemilik memutuskan.
+  - **Temuan 1, akibat T20, T21, dan T23 (saran: kunci app ke posisi tegak, Kotak A).** Di posisi mendatar dengan keyboard terbuka, tombol utama menutupi kolom isian di aktivasi, buka shift, tutup shift, dan member. Kasir mengetik tanpa melihat angkanya. Paling berisiko di buka shift, karena modal awal langsung tersimpan tanpa konfirmasi. Sebabnya: tombol di `bottomNavigationBar` ikut naik di atas keyboard (`LayarTugas` di `widgets.dart`, dan `member_page.dart`), sehingga di layar 640×360 dp tempat isinya tinggal 8 dp. Buka shift juga kena di 800×400 dp dengan keyboard 180 dp; sebelum T19 kolomnya terlihat utuh di ukuran itu.
+  - Layar Pembayaran punya masalah yang sama sejak T13 dan sudah tercatat di Asumsi Paket 2. Mengunci posisi tegak menyelesaikan keduanya.
+  - Pilihan lain: tombol ikut tergulir bersama isi kalau layarnya pendek (Kotak B), atau diterima sebagai batas.
+  - **Di luar paket ini, sudah ada sebelum T19 (saran: Kotak A).** Pesan di bawah layar mengantre (`snack` di `widgets.dart`). Kalau kasir cepat salah PIN 5 kali, `Sisa 1 kesempatan` masih tampil 4 sampai 9 detik padahal login sudah terkunci.
+- Pemilik memilih mengunci posisi tegak untuk Temuan 1, dan memperbaiki pesan yang mengantre sekaligus. Keduanya di T25, lalu T24 dijalankan ulang.

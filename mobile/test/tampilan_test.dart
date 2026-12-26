@@ -419,6 +419,10 @@ void main() {
     });
   }
 
+  test('app dikunci tegak: di posisi mendatar tombol utama menutupi kolom isian saat keyboard terbuka', () {
+    expect(File('android/app/src/main/AndroidManifest.xml').readAsStringSync(), contains('android:screenOrientation="portrait"'));
+  });
+
   test('judul dialog 20 dan memakai jenis huruf tema', () {
     final tema = kasirTheme();
     final judul = tema.dialogTheme.titleTextStyle!;
