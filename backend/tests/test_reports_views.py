@@ -1,4 +1,5 @@
 import io
+import re
 
 import pytest
 from django.utils import timezone
@@ -54,6 +55,12 @@ def test_tab_laporan_manager_hanya_memuat_outletnya(manager_client, tctx, outlet
         make_sale(shift, 30000, discount=1000, items=((f"Kopi {nama}", "Kopi", 1),))
     isi = manager_client.get(path + Q).content.decode().split('class="ringkas"')[1]  # di bawah pilihan staf
     assert "Andi" in isi and "Budi" not in isi and "Kemang" not in isi
+
+
+def test_angka_tab_shift(owner_client, tctx, outlet):
+    make_shift(outlet, make_staff(tctx, outlet, "Andi"), opening=100000, counted=180000, expected=185000)
+    html = owner_client.get("/laporan/shift/" + Q).content.decode()
+    assert re.findall(r'<td class="angka">(?:<mark>)?(-?[\d.]+)', html) == ["100.000", "185.000", "180.000", "-5.000"]
 
 
 def test_beranda_manager_hanya_memuat_outletnya(manager_client, tctx, outlet):
