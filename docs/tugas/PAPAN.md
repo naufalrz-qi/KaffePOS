@@ -6,7 +6,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 2. Papan Paket 1 yang sudah selesai 
 |---|---|---|---|---|
 | T09 | Header layar jualan memuat status sync dan pencarian | B | - | Selesai |
 | T10 | Sepuluh produk terlihat sekaligus di layar jualan | B | T09 | Selesai |
-| T11 | Lembar opsi menunjukkan harga dan punya tombol selebar layar | B | T10 | Siap |
+| T11 | Lembar opsi menunjukkan harga dan punya tombol selebar layar | B | T10 | Selesai |
 | T12 | Keranjang mengelompokkan member, nama, dan diskon | A | T11 | Siap |
 | T13 | Kembalian dan tombol Selesai selalu terlihat di layar Pembayaran | B | T12 | Siap |
 | T14 | Layar Berhasil menonjolkan kembalian | A | T13 | Siap |

@@ -53,6 +53,7 @@ class _PosPageState extends State<PosPage> {
     final line = await showModalBottomSheet<CartLine>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true, // pilihan yang panjang tidak naik ke balik status bar
       builder: (_) => ModifierSheet(product: product, groups: groups),
     );
     if (line != null) state.cart.add(line.product, line.options, qty: line.qty, note: line.note);

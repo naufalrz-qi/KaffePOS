@@ -54,7 +54,7 @@ class TombolUtama extends StatelessWidget {
         ),
         onPressed: onPressed,
         icon: Icon(icon),
-        label: Text(label),
+        label: Text(label, textAlign: TextAlign.center),
       );
 }
 

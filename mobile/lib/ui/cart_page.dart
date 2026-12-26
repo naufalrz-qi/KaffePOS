@@ -144,6 +144,7 @@ class CartPage extends StatelessWidget {
     final line = await showModalBottomSheet<CartLine>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true, // pilihan yang panjang tidak naik ke balik status bar
       builder: (_) => ModifierSheet(product: product, groups: groups, isReward: true),
     );
     if (line != null) cart.addReward(line.product, line.options, note: line.note);
