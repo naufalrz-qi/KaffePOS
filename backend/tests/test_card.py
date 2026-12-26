@@ -1,5 +1,6 @@
 import io
 import json
+import re
 from datetime import timedelta
 
 import pytest
@@ -133,4 +134,17 @@ def test_username_is_escaped_and_ink_is_readable(web, member):
     Member.objects.update(username="<script>x")
     Tenant.objects.update(primary_color="#ffee00")
     page = web.get(opened(web)).content.decode()
-    assert "<script>x" not in page and "--ink: #1c1512" in page
+    assert "<script>x" not in page and "--ink: #000" in page
+
+
+@pytest.mark.parametrize("warna, tulisan", [("#6f4e37", "#fff"), ("#e11d48", "#fff"), ("#000000", "#fff"), ("#f97316", "#000"),
+                                            ("#16A34A", "#000"), ("#0ea5e9", "#000"), ("#ffffff", "#000")])
+def test_tulisan_kartu_terbaca_di_warna_usaha(web, member, warna, tulisan):
+    Tenant.objects.update(primary_color=warna)
+    assert f"--brand: {warna}; --ink: {tulisan};" in web.get(opened(web)).content.decode()
+
+
+def test_layar_pembuka_sewarna_dengan_halaman(web, member):
+    url = opened(web)
+    latar = re.search(r"body { margin: 0; background: (#\w+);", web.get(url).content.decode())[1]
+    assert json.loads(web.get(f"{url}manifest.webmanifest").content)["background_color"] == latar

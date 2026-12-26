@@ -31,11 +31,11 @@ def _message(request, title, text, tenant=None, status=200, **ctx):
 
 
 def _ink(tenant):
-    """Warna tulisan yang terbaca di atas warna usaha."""
+    """Hitam atau putih, mana yang lebih kontras di atas warna usaha. Selalu minimal 4,5:1 (WCAG AA)."""
     if tenant is None:
         return "#fff"
-    r, g, b = bytes.fromhex(tenant.primary_color[1:])
-    return "#1c1512" if (r * 299 + g * 587 + b * 114) / 1000 > 150 else "#fff"
+    r, g, b = (c / 3294.6 if c < 11 else ((c / 255 + .055) / 1.055) ** 2.4 for c in bytes.fromhex(tenant.primary_color[1:]))
+    return "#000" if .2126 * r + .7152 * g + .0722 * b > .179 else "#fff"
 
 
 def with_member(view):
@@ -131,7 +131,7 @@ def manifest(request, member):
     tenant, url = member.tenant, reverse("card", args=[request.card_key])
     return JsonResponse({
         "name": f"Kartu {tenant.name}", "short_name": tenant.name[:12], "lang": "id", "start_url": url, "scope": "/",
-        "display": "standalone", "background_color": "#faf6f0", "theme_color": tenant.primary_color,
+        "display": "standalone", "background_color": "#f1f5f9", "theme_color": tenant.primary_color,
         "icons": [{"src": reverse("card_icon", args=[tenant.pk, n]), "sizes": f"{n}x{n}", "type": "image/png"}
                   for n in (192, 512)],
     }, content_type="application/manifest+json")

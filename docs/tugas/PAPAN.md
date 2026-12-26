@@ -5,7 +5,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 6. Papan sebelumnya: `docs/tugas/PAP
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
 | T44 | Halaman kartu member memakai latar netral, dengan jarak dan sudut yang seragam | A | - | Selesai |
-| T45 | Tulisan di kartu terbaca di atas warna usaha apa pun | A | T44 | Siap |
+| T45 | Tulisan di kartu terbaca di atas warna usaha apa pun | A | T44 | Selesai |
 | T46 | Petunjuk pasang dilipat, dan stamp muncul berurutan | A | T45 | Siap |
 | T47 | Angka di tab Shift dijaga test | A | - | Siap |
 | T48 | Gerbang kartu member | C | T44, T45, T46, T47 | Siap |
