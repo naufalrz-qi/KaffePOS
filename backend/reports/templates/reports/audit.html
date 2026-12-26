@@ -2,14 +2,14 @@
 {% block content %}
 <h2>Audit log</h2>
 <form method="get">
-  <div class="grid">
+  <div class="isian">
     <label>Aksi <select name="aksi"><option value="">Semua aksi</option>
       {% for value, label in actions %}<option value="{{ value }}" {% if value == aksi %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
     <label>Dari <input type="date" name="dari" value="{{ dari }}"></label>
     <label>Sampai <input type="date" name="sampai" value="{{ sampai }}"></label>
+    <div class="aksi"><button type="submit">Tampilkan</button></div>
   </div>
-  <button type="submit">Tampilkan</button>
 </form>
 <div class="overflow-auto"><table><thead><tr><th>Waktu (WIB)</th><th>Pelaku</th><th>Aksi</th><th>Objek</th><th>Rincian</th></tr></thead><tbody>
 {% for log in object_list %}<tr><td>{{ log.at|date:"d/m/y H:i" }}</td>

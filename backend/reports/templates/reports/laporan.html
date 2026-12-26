@@ -6,49 +6,55 @@
 {% if not has_outlets %}<p>Belum ada outlet yang ditugaskan. Minta owner menambahkan outlet di halaman Staf.</p>
 {% elif s %}
 <p><small>Angka mencakup data sampai sync terakhir tiap HP.</small></p>
-<div class="grid">
-  <article><small>Omzet</small><h3>Rp{{ s.omzet|rupiah }}</h3><small>Sebelum pajak Rp{{ s.sebelum_pajak|rupiah }}<br>Pajak terkumpul Rp{{ s.pajak|rupiah }}</small></article>
-  <article><small>Transaksi</small><h3>{{ s.transaksi }}</h3>{% if s.member %}<small>Dari member {{ s.member }} ({{ s.member_persen }}%)</small>{% endif %}</article>
-  <article><small>Diskon</small><h3>Rp{{ s.diskon|rupiah }}</h3></article>
-  <article><small>Void</small><h3>{{ s.void_jumlah }} · Rp{{ s.void_nilai|rupiah }}</h3></article>
-</div>
+<article>
+  <dl class="ringkas">
+    <div><dt>Omzet</dt><dd>Rp{{ s.omzet|rupiah }}</dd><dd><small>Sebelum pajak Rp{{ s.sebelum_pajak|rupiah }}<br>Pajak terkumpul Rp{{ s.pajak|rupiah }}</small></dd></div>
+    <div><dt>Transaksi</dt><dd>{{ s.transaksi }}</dd>{% if s.member %}<dd><small>Dari member {{ s.member }} ({{ s.member_persen }}%)</small></dd>{% endif %}</div>
+    <div><dt>Diskon</dt><dd>Rp{{ s.diskon|rupiah }}</dd></div>
+    <div><dt>Void</dt><dd>Rp{{ s.void_nilai|rupiah }}</dd><dd><small>{{ s.void_jumlah }} transaksi</small></dd></div>
+  </dl>
+</article>
 
 {% if tab == "laporan" %}
-<h4>Per hari</h4>
+<div class="dua">
+<article><h4>Per hari</h4>
 <div class="overflow-auto"><table><thead><tr><th>Tanggal</th><th class="angka">Transaksi</th><th class="angka">Omzet</th></tr></thead><tbody>
 {% for r in harian %}<tr><td>{{ r.label|date:"d/m/Y" }}</td><td class="angka">{{ r.transaksi }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div>
-<h4>Per outlet</h4>
+</tbody></table></div></article>
+<article><h4>Per outlet</h4>
 <div class="overflow-auto"><table><thead><tr><th>Outlet</th><th class="angka">Transaksi</th><th class="angka">Omzet</th></tr></thead><tbody>
 {% for r in per_outlet %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.transaksi }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div>
-<h4>Per metode bayar</h4>
+</tbody></table></div></article>
+<article><h4>Per metode bayar</h4>
 <div class="overflow-auto"><table><thead><tr><th>Metode</th><th class="angka">Transaksi</th><th class="angka">Jumlah</th></tr></thead><tbody>
 {% for r in per_metode %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.transaksi }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div>
-<h4>Per staf</h4>
+</tbody></table></div></article>
+<article><h4>Per staf</h4>
 <div class="overflow-auto"><table><thead><tr><th>Staf</th><th class="angka">Transaksi</th><th class="angka">Omzet</th></tr></thead><tbody>
 {% for r in per_staf %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.transaksi }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div>
+</tbody></table></div></article>
 <article><h4>Per jam</h4>
 {% include "reports/_per_jam.html" %}</article>
+</div>
 
 {% elif tab == "laporan_produk" %}
-<h4>Per produk</h4>
+<div class="dua">
+<article><h4>Per produk</h4>
 <div class="overflow-auto"><table><thead><tr><th>Produk</th><th class="angka">Qty</th><th class="angka">Nilai item</th></tr></thead><tbody>
 {% for r in produk %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.qty }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div>
-<h4>Per kategori</h4>
+</tbody></table></div></article>
+<article><h4>Per kategori</h4>
 <div class="overflow-auto"><table><thead><tr><th>Kategori</th><th class="angka">Qty</th><th class="angka">Nilai item</th></tr></thead><tbody>
 {% for r in kategori %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.qty }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div>
-<h4>Per modifier</h4>
+</tbody></table></div></article>
+<article><h4>Per modifier</h4>
 <div class="overflow-auto"><table><thead><tr><th>Modifier</th><th class="angka">Qty</th><th class="angka">Nilai item</th></tr></thead><tbody>
 {% for r in modifier %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.qty }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div>
+</tbody></table></div></article>
+</div>
 
 {% elif tab == "laporan_shift" %}
-<h4>Shift</h4>
+<article><h4>Shift</h4>
 <p><small>Selisih kas menjadi tanggung jawab staf yang membuka shift. "Data lengkap" membandingkan jumlah &amp; total penjualan versi HP saat shift ditutup dengan yang diterima server.</small></p>
 <div class="overflow-auto"><table><thead><tr><th>Outlet</th><th>Dibuka oleh</th><th>Buka</th><th>Tutup</th><th>Ditutup oleh</th><th class="angka">Modal</th><th class="angka">Kas seharusnya</th><th class="angka">Kas fisik</th><th class="angka">Selisih</th><th>Data lengkap</th></tr></thead><tbody>
 {% for r in shifts %}<tr><td>{{ r.outlet }}</td><td>{{ r.staf }}</td><td>{{ r.buka|date:"d/m/y H:i" }}</td>
@@ -58,17 +64,17 @@
 <td class="angka">{% if r.selisih is None %}-{% elif r.selisih < 0 %}<mark>{{ r.selisih|rupiah }}</mark>{% else %}{{ r.selisih|rupiah }}{% endif %}</td>
 <td>{% if r.cocok %}Ya{% elif r.cocok is None %}-{% else %}<mark>Tidak: HP {{ r.hp.0 }} struk, Rp{{ r.hp.1|rupiah }} · server {{ r.server.0 }} struk, Rp{{ r.server.1|rupiah }}</mark>{% endif %}</td></tr>
 {% empty %}<tr><td colspan="10">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div>
+</tbody></table></div></article>
 
 {% else %}
-<h4>Void</h4>
+<article><h4>Void</h4>
 <div class="overflow-auto"><table><thead><tr><th>No struk</th><th>Waktu</th><th class="angka">Nilai</th><th>Alasan</th><th>Pelaku</th><th>Penyetuju</th></tr></thead><tbody>
 {% for r in voids %}<tr><td><a href="{% url 'transaksi_detail' r.pk %}">{{ r.struk }}</a></td><td>{{ r.waktu|date:"d/m/y H:i" }}</td><td class="angka">{{ r.nilai|rupiah }}</td><td>{{ r.alasan|default:"-" }}</td><td>{{ r.oleh }}</td><td>{{ r.disetujui }}</td></tr>{% empty %}<tr><td colspan="6">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div>
-<h4>Diskon</h4>
+</tbody></table></div></article>
+<article><h4>Diskon</h4>
 <div class="overflow-auto"><table><thead><tr><th>No struk</th><th>Waktu</th><th class="angka">Nilai</th><th>Alasan</th><th>Kasir</th><th>Penyetuju</th></tr></thead><tbody>
 {% for r in discounts %}<tr><td><a href="{% url 'transaksi_detail' r.pk %}">{{ r.struk }}</a></td><td>{{ r.waktu|date:"d/m/y H:i" }}</td><td class="angka">{{ r.nilai|rupiah }}</td><td>{{ r.alasan|default:"-" }}</td><td>{{ r.oleh }}</td><td>{{ r.disetujui }}</td></tr>{% empty %}<tr><td colspan="6">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div>
+</tbody></table></div></article>
 {% endif %}
 {% endif %}
 {% endblock %}

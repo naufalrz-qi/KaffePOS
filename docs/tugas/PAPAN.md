@@ -8,7 +8,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 5. Papan sebelumnya: `docs/tugas/PAP
 | T33 | Jam tanpa penjualan ikut tampil dengan nilai 0 | A | T32 | Selesai |
 | T34 | Penjualan per jam tampil sebagai diagram batang | B | T33 | Selesai |
 | T35 | Beranda menonjolkan omzet, dan peringatan jadi satu kotak | B | T34 | Selesai |
-| T36 | Filter laporan satu baris dengan pilihan cepat di atas | B | T35 | Siap |
+| T36 | Filter laporan satu baris dengan pilihan cepat di atas | B | T35 | Selesai |
 | T37 | Detail transaksi disusun seperti struk | B | T36 | Siap |
 | T38 | Gerbang beranda dan laporan | C | T32, T33, T34, T35, T36, T37 | Siap |
 
@@ -52,3 +52,4 @@ Detail transaksi:
 - Di browser lama tanpa dukungan `:has()`, label jam tidak berselang dan batang lain tidak memudar saat satu batang disentuh. Angkanya tetap terbaca.
 - Di luar paket ini, sudah ada sebelumnya: kalau penyimpanan gagal saat menutup shift di app kasir, tombol `Tutup shift` tetap mati tanpa pesan sampai layarnya dibuka ulang (`_close` di `shift_pages.dart`).
 - Di luar paket ini, sudah ada sebelumnya: contoh isian di kotak cari member terpotong di 375 px.
+- T32–T36 selesai 26 Desember 2026, masing-masing lulus di percobaan pertama. Suite penuh server berturut-turut 255, 257, 259, 260, dan 262 test. Tampilannya baru diukur di salinan sebelum kartu dikerjakan; pengukuran pada kode yang sudah di-commit ada di T38.

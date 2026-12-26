@@ -40,6 +40,9 @@
   .nilai { position: absolute; inset: -36px 0 auto; padding-bottom: 8px; background: #fff; opacity: 0; pointer-events: none }
   .per-jam li:is(:hover, :focus) .nilai { opacity: 1 } .per-jam:has(li:is(:hover, :focus)) li:not(:hover, :focus) .batang { opacity: .35 }
 
+  .isian { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 12px } .isian > label { flex: 1 1 140px; min-width: 0; margin: 0 } .isian > label:has(> [type=search]) { flex-basis: 175px } .isian > label:has(> [type=checkbox]) { flex-wrap: nowrap; margin-bottom: 16px }
+  .aksi { margin-bottom: 16px; white-space: nowrap } .aksi > * { margin: 0 }
+
   .overflow-auto { padding: 4px 8px }
   table { margin: 0 }
   td, th { padding: 12px; background: none }
@@ -63,7 +66,7 @@
   div > [type=checkbox] { order: -1 } div:has(> [type=checkbox]) > label { flex: 1; margin: 0; padding: 12px 0 }
   div:has(> [type=checkbox]) > :is(.helptext, .errorlist) { order: 1; flex-basis: 100% }
 
-  nav, nav ul { flex-wrap: wrap }
+  nav, nav ul { flex-wrap: wrap } main nav { margin-bottom: 16px } main nav li { padding: 0 } main nav a { margin: 0 }
   nav :is(a, summary, button) { padding: 12px 14px; border: 0; border-radius: 999px; background: none; color: #0f172a; font-weight: 400; line-height: 1.5; text-decoration: none }
   nav :is(a, summary, button):hover { background: #e2e8f0; color: #0f172a }
   nav [aria-current] { background: #e0f2fe; color: #075985 }
@@ -90,7 +93,7 @@
     .container { padding-inline: 24px }
     .ringkas { grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 24px } .ringkas > :first-child { grid-column: auto } .ringkas dt + dd { font-size: 1.75rem }
   }
-  @media (max-width: 47.99rem) { article { padding: 16px } .per-jam:has(> :nth-child(13)) > :nth-child(even) > small:last-child { color: transparent } }
+  @media (max-width: 47.99rem) { article { padding: 16px } main nav a { padding-inline: 10px } .per-jam:has(> :nth-child(13)) > :nth-child(even) > small:last-child { color: transparent } }
   @media (prefers-reduced-motion: no-preference) {
     @view-transition { navigation: auto }
     .batang { transform-origin: bottom; animation: tumbuh .3s ease-out } @keyframes tumbuh { from { transform: scaleY(0) } }

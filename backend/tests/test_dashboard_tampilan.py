@@ -142,3 +142,22 @@ def test_peringatan_beranda_satu_kotak_dan_hilang_kalau_kosong(owner_client, tct
     assert html.count('class="peringatan"') == 1
     kotak = html.split('<div class="peringatan">')[1].split("</div>")[0]
     assert "Shift Andi" in kotak and "ada 3 data menunggu" in kotak
+
+
+def test_pilihan_cepat_ditandai_dan_membawa_filter(owner_client, tctx, outlet):
+    hari = timezone.localdate()
+    html = owner_client.get(reverse("laporan")).content.decode()
+    assert re.findall(r'aria-current="true">([^<]+)</a>', html) == ["Hari ini"] + (["Bulan ini"] if hari.day == 1 else [])
+    assert "Unduh Excel" in html
+    kemarin = hari - timedelta(1)
+    html = owner_client.get(reverse("transaksi"), {"dari": kemarin, "sampai": kemarin, "outlet": outlet.pk}).content.decode()
+    assert re.findall(r'aria-current="true">([^<]+)</a>', html) == ["Kemarin"]
+    assert html.count(f"&amp;outlet={outlet.pk}") == 4 and "Unduh Excel" not in html
+    html = owner_client.get(reverse("laporan"), {"dari": "2026-11-21", "sampai": "2026-11-01"}).content.decode()
+    assert "harus sebelum" in html and 'aria-current="true"' not in html
+
+
+def test_ringkasan_laporan(owner_client, penjualan):
+    html = owner_client.get(reverse("laporan")).content.decode()
+    assert "<dt>Omzet</dt><dd>Rp18.000</dd>" in html and "<dt>Diskon</dt><dd>Rp2.000</dd>" in html
+    assert "<dt>Void</dt><dd>Rp20.000</dd><dd><small>1 transaksi</small></dd>" in html
