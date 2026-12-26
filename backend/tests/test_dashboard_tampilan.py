@@ -112,3 +112,16 @@ def test_member_rata_kanan_dan_yang_bermasalah_merah(owner_client, tctx):
     html = owner_client.get(reverse("member_detail", args=[member.pk])).content.decode()
     assert kolom_angka(html) == {"Stamp"} and '<mark class="bahaya"><strong>-3</strong></mark>' in html
     assert '<mark class="bahaya">Diblokir' in html
+
+
+@pytest.mark.parametrize("halaman", ["home", "laporan"])
+def test_diagram_per_jam_bisa_dibaca_sebagai_teks(owner_client, tctx, outlet, halaman):
+    assert "Belum ada penjualan." in owner_client.get(reverse(halaman)).content.decode()
+    shift = make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=timezone.localdate())
+    make_sale(shift, 30000, hour=8)
+    make_sale(shift, 60000, hour=11)
+    html = owner_client.get(reverse(halaman)).content.decode()
+    assert re.findall(r'<small class="nilai">(.*?)</small>', html) == [
+        "08:00 · 1 transaksi · Rp30.000", "09:00 · 0 transaksi · Rp0", "10:00 · 0 transaksi · Rp0", "11:00 · 1 transaksi · Rp60.000"]
+    assert re.findall(r"--persen: (\d+)", html) == ["50", "100"]  # jam kosong tidak punya batang
+    assert "Paling ramai 11:00 · Rp60.000" in html

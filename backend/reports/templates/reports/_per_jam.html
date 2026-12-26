@@ -1,0 +1,8 @@
+{# Diagram batang per jam. Angka tiap jam selalu ada sebagai teks; di layar tampil saat batangnya disentuh, ditunjuk, atau difokus. #}
+{% load rupiah %}{% if per_jam %}
+{% with ramai=per_jam|dictsortreversed:"omzet"|first %}<p class="ramai"><small>Paling ramai {{ ramai.label|stringformat:"02d" }}:00 · Rp{{ ramai.omzet|rupiah }}</small></p>{% endwith %}
+<ol class="per-jam">
+  {% for r in per_jam %}<li tabindex="0"><small class="nilai">{{ r.label|stringformat:"02d" }}:00 · {{ r.transaksi }} transaksi · Rp{{ r.omzet|rupiah }}</small><span class="batang"{% if r.omzet %} style="--persen: {{ r.persen }}"{% endif %}></span><small aria-hidden="true">{{ r.label|stringformat:"02d" }}</small></li>
+  {% endfor %}
+</ol>
+{% else %}<p>Belum ada penjualan.</p>{% endif %}

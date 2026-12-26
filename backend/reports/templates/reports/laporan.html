@@ -30,8 +30,8 @@
 <div class="overflow-auto"><table><thead><tr><th>Staf</th><th class="angka">Transaksi</th><th class="angka">Omzet</th></tr></thead><tbody>
 {% for r in per_staf %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.transaksi }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
 </tbody></table></div>
-<h4>Per jam</h4>
-{% for r in per_jam %}<label>{{ r.label|stringformat:"02d" }}:00 · {{ r.transaksi }} transaksi · Rp{{ r.omzet|rupiah }}<progress value="{{ r.persen }}" max="100"></progress></label>{% empty %}<p>Belum ada data.</p>{% endfor %}
+<article><h4>Per jam</h4>
+{% include "reports/_per_jam.html" %}</article>
 
 {% elif tab == "laporan_produk" %}
 <h4>Per produk</h4>

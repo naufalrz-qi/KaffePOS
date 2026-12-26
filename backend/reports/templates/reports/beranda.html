@@ -11,8 +11,8 @@
   <article><small>Item terjual</small><h3>{{ s.item }}</h3></article>
   <article><small>Rata-rata</small><h3>Rp{{ s.rata_rata|rupiah }}</h3></article>
 </div>
-<h4>Per jam</h4>
-{% for r in per_jam %}<label>{{ r.label|stringformat:"02d" }}:00 · Rp{{ r.omzet|rupiah }}<progress value="{{ r.persen }}" max="100"></progress></label>{% empty %}<p>Belum ada penjualan hari ini.</p>{% endfor %}
+<article><h4>Per jam</h4>
+{% include "reports/_per_jam.html" %}</article>
 <h4>Per outlet</h4>
 <div class="overflow-auto"><table><thead><tr><th>Outlet</th><th class="angka">Transaksi</th><th class="angka">Omzet</th></tr></thead><tbody>
 {% for r in per_outlet %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.transaksi }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}

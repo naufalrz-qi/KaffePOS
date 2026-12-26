@@ -18,11 +18,19 @@
   small { color: #475569; font-size: .875rem }
   .container { max-width: 1168px; padding-inline: 16px }
   svg { max-width: 100%; height: auto }
-  :is(a, button, summary, [type=checkbox]):focus-visible { outline: 3px solid #0369a1; outline-offset: 2px }
+  :is(a, button, summary, [type=checkbox], [tabindex]):focus-visible { outline: 3px solid #0369a1; outline-offset: 2px }
 
   article, .overflow-auto { margin-bottom: 24px; border-radius: 16px; background: #fff }
   article { padding: 24px }
   article > :last-child, article form > :last-child { margin-bottom: 0 }
+
+  .ramai { margin-bottom: 12px }
+  .per-jam { display: flex; position: relative; margin: 0; padding: 0 }
+  .per-jam li { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; height: 192px; margin: 0; border-radius: 8px; list-style: none }
+  .per-jam li > small:last-child { display: flex; justify-content: center; width: 100%; padding-top: 6px; border-top: 1px solid #cbd5e1; white-space: nowrap }
+  .batang { width: 56%; max-width: 40px; height: calc(var(--persen, 0) * 1.6px); border-radius: 4px 4px 0 0; background: #0369a1 } .batang[style] { min-height: 2px }
+  .nilai { position: absolute; inset: -36px 0 auto; padding-bottom: 8px; background: #fff; opacity: 0; pointer-events: none }
+  .per-jam li:is(:hover, :focus) .nilai { opacity: 1 } .per-jam:has(li:is(:hover, :focus)) li:not(:hover, :focus) .batang { opacity: .35 }
 
   .overflow-auto { padding: 4px 8px }
   table { margin: 0 }
@@ -71,5 +79,9 @@
     .atas .lebar .nama { flex: 1; overflow: hidden; padding: 0; text-align: right; text-overflow: ellipsis; white-space: nowrap }
   }
   @media (min-width: 48rem) { .container { padding-inline: 24px } }
-  @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto } }
+  @media (max-width: 47.99rem) { article { padding: 16px } .per-jam:has(> :nth-child(13)) > :nth-child(even) > small:last-child { color: transparent } }
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto }
+    .batang { transform-origin: bottom; animation: tumbuh .3s ease-out } @keyframes tumbuh { from { transform: scaleY(0) } }
+  }
 </style>
