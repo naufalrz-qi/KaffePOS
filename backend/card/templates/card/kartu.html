@@ -11,11 +11,11 @@
   {% if member.is_blocked %}<p class="ready">Kartu ini sedang diblokir. Tanyakan ke kasir.</p>
   {% elif per %}
   {% if rewards %}<p class="ready"><strong>{{ rewards }} menu gratis siap ditukar!</strong><br>Bilang ke kasir sebelum bayar. Pilihannya: {% for p in choices %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
-  <p style="margin:14px 0 0"><strong>{{ filled }} dari {{ per }} stamp</strong><br>{{ left }} stamp lagi untuk 1 menu gratis{% if rewards %} berikutnya{% endif %}</p>
+  <p><strong>{{ filled }} dari {{ per }} stamp</strong><br>{{ left }} stamp lagi untuk 1 menu gratis{% if rewards %} berikutnya{% endif %}</p>
   <ul class="slots" aria-hidden="true">{% for on in slots %}<li{% if on %} class="on"{% endif %}></li>{% endfor %}</ul>
   {% endif %}
   {% if member.stamp_balance < 0 %}<p class="ready">Saldo kamu {{ member.stamp_balance }} stamp karena ada transaksi yang dibatalkan.</p>{% endif %}
-  {% if expires %}<p style="margin:12px 0 0"><small>Stamp hangus {{ expires|date:"j F Y" }} kalau tidak ada transaksi sampai tanggal itu.</small></p>{% endif %}
+  {% if expires %}<p><small>Stamp hangus {{ expires|date:"j F Y" }} kalau tidak ada transaksi sampai tanggal itu.</small></p>{% endif %}
 </div>
 <p class="muted">Tunjukkan QR ini ke kasir setiap beli. Diperbarui {{ now|date:"j M, H:i" }} WIB.</p>
 <div class="box install">
