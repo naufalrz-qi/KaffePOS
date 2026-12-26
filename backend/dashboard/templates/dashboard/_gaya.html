@@ -1,0 +1,53 @@
+{# Gaya dashboard, menimpa Pico (docs/RENCANA-UI.md bagian 2). Ditulis di halaman karena server produksi belum menyajikan file statis. #}
+<style>
+  :root[data-theme=light] {
+    --pico-font-size: 100%; --pico-border-radius: 12px;
+    --pico-background-color: #f1f5f9; --pico-color: #0f172a; --pico-muted-color: #475569; --pico-muted-border-color: #cbd5e1;
+    --pico-h2-color: #0f172a; --pico-h3-color: #0f172a; --pico-h4-color: #0f172a;
+    --pico-primary: #0369a1; --pico-primary-background: #0369a1; --pico-primary-hover: #075985; --pico-primary-hover-background: #075985;
+    --pico-primary-underline: #0369a180; --pico-primary-focus: transparent;
+    --pico-secondary-background: #fff; --pico-secondary-border: #64748b; --pico-secondary-inverse: #0f172a;
+    --pico-secondary-hover-background: #e2e8f0; --pico-secondary-hover-border: #64748b; --pico-secondary-focus: transparent;
+    --pico-form-element-background-color: #fff; --pico-form-element-border-color: #64748b; --pico-form-element-color: #0f172a;
+    --pico-card-background-color: #fff; --pico-card-box-shadow: none;
+    --pico-mark-background-color: #fef3c7; --pico-mark-color: #78350f; --pico-progress-background-color: #e2e8f0;
+    --pico-accordion-open-summary-color: #0f172a; --pico-accordion-active-summary-color: #0f172a;
+  }
+  body { font-variant-numeric: tabular-nums; overflow-wrap: break-word }
+  h2, h3 { --pico-font-size: 1.75rem; --pico-font-weight: 600 } h4 { --pico-font-weight: 600 } h2 { --pico-typography-spacing-top: 0 }
+  small { color: #475569; font-size: .875rem }
+  .container { max-width: 1168px; padding-inline: 16px }
+  svg { max-width: 100%; height: auto }
+  :is(a, button, summary, [type=checkbox]):focus-visible { outline: 3px solid #0369a1; outline-offset: 2px }
+
+  article, .overflow-auto { margin-bottom: 24px; border-radius: 16px; background: #fff }
+  article { padding: 24px }
+  article > :last-child, article form > :last-child { margin-bottom: 0 }
+
+  .overflow-auto { padding: 4px 8px }
+  table { margin: 0 }
+  td, th { padding: 12px; background: none }
+  thead th, tfoot td { --pico-border-width: 1px; --pico-font-weight: 400 }
+  thead th { --pico-color: #475569; font-size: .875rem }
+  tbody tr:last-child > * { border-bottom: 0 }
+  .angka { text-align: right; white-space: nowrap }
+
+  mark { display: inline-block; padding: 2px 10px; border-radius: 12px }
+  mark.info { background: #e0f2fe; color: #075985 } mark.bahaya { background: #fee2e2; color: #991b1b }
+  td mark { font-size: .875rem }
+
+  form[method=post] { max-width: 640px }
+  button[type=submit], details summary[role=button] { width: fit-content } form { margin-bottom: 16px } .grid > form { margin-bottom: 0 }
+  [role=search] > [type=search] { border-radius: 999px 0 0 999px !important }
+  .helptext { margin-bottom: 6px; color: #475569; font-size: .875rem }
+  .errorlist { margin-bottom: 6px; padding: 0; color: #991b1b } .errorlist li { color: inherit; list-style: none }
+  [type=checkbox] { flex: none; width: 24px; height: 24px; margin: 0; border-radius: 6px }
+  label:has(> [type=checkbox]), form div:has(> [type=checkbox]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-bottom: 8px }
+  label:has(> [type=checkbox]) { min-height: 48px; margin: 0 }
+  div > [type=checkbox] { order: -1 } div:has(> [type=checkbox]) > label { flex: 1; margin: 0; padding: 12px 0 }
+  div:has(> [type=checkbox]) > :is(.helptext, .errorlist) { order: 1; flex-basis: 100% }
+
+  nav, nav ul { flex-wrap: wrap }
+  @media (min-width: 48rem) { .container { padding-inline: 24px } }
+  @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto } }
+</style>

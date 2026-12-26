@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Arunika Kaffe{% endblock %}</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.blue.min.css">
-  <style>nav, nav > ul { flex-wrap: wrap }</style>  {# menu tidak keluar layar di HP #}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.blue.min.css" integrity="sha384-pY1aH5nN4z9hXcKYWYs2q6ehemCEbSaOocJJYvhCOLn9dDxuToTCHVNPGS4baLpI" crossorigin="anonymous">
+  {% include "dashboard/_gaya.html" %}
 </head>
 <body>
 <main class="container">
@@ -35,7 +35,7 @@
     </ul>
   </nav>
   {% endif %}
-  {% for message in messages %}<p role="status"><mark>{{ message }}</mark></p>{% endfor %}
+  {% for message in messages %}<p role="status"><mark class="info">{{ message }}</mark></p>{% endfor %}
   {% block content %}{% endblock %}
 </main>
 </body>
