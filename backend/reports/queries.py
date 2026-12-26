@@ -72,7 +72,9 @@ def by_method(sales):
 
 
 def by_hour(sales):
-    rows = _group(sales, "local_hour", int)
+    """Jam kosong di antara jam pertama dan terakhir ikut tampil dengan nilai 0, supaya jam sepi terlihat."""
+    ada = {r["label"]: r for r in _group(sales, "local_hour", int)}
+    rows = [ada.get(jam, {"label": jam, "omzet": 0, "transaksi": 0}) for jam in range(min(ada), max(ada) + 1)] if ada else []
     top = max((r["omzet"] for r in rows), default=0)
     for r in rows:
         r["persen"] = round(r["omzet"] * 100 / top) if top else 0

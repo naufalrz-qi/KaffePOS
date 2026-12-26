@@ -127,3 +127,15 @@ def test_average_rounds_half_up(tctx, outlet):
     make_sale(shift, 2)
     make_sale(shift, 3)
     assert q.summary(q.sales_between([outlet.pk], DAY, DAY))["rata_rata"] == 3  # 2,5 -> 3 (bukan 2)
+
+
+def test_jam_kosong_di_antara_penjualan_bernilai_nol(tctx, outlet):
+    shift = make_shift(outlet, make_staff(tctx, outlet))
+    make_sale(shift, 30000, hour=8)
+    make_sale(shift, 15000, hour=11)
+    make_sale(shift, 99000, hour=13, voided=True)  # void tidak memperpanjang diagram
+    sales = q.sales_between([outlet.pk], DAY, DAY)
+    assert q.by_hour(sales) == [
+        {"label": 8, "omzet": 30000, "transaksi": 1, "persen": 100}, {"label": 9, "omzet": 0, "transaksi": 0, "persen": 0},
+        {"label": 10, "omzet": 0, "transaksi": 0, "persen": 0}, {"label": 11, "omzet": 15000, "transaksi": 1, "persen": 50}]
+    assert q.by_hour(sales.none()) == []

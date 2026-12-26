@@ -5,7 +5,7 @@ Sumber rencana: `docs/RENCANA-UI.md`, Paket 5. Papan sebelumnya: `docs/tugas/PAP
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
 | T32 | Selisih minus lurus di kolomnya, dan penolakan manager dijaga test | A | T30 | Selesai |
-| T33 | Jam tanpa penjualan ikut tampil dengan nilai 0 | A | T32 | Siap |
+| T33 | Jam tanpa penjualan ikut tampil dengan nilai 0 | A | T32 | Selesai |
 | T34 | Penjualan per jam tampil sebagai diagram batang | B | T33 | Siap |
 | T35 | Beranda menonjolkan omzet, dan peringatan jadi satu kotak | B | T34 | Siap |
 | T36 | Filter laporan satu baris dengan pilihan cepat di atas | B | T35 | Siap |

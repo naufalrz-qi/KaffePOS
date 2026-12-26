@@ -55,3 +55,10 @@ def test_waktu_void_dan_diskon_dalam_wib(tctx, outlet):
     wb = _wb(outlet)
     assert wb["Void"]["B2"].value == datetime(2026, 11, 19, 8, 0)
     assert wb["Diskon"]["B2"].value == datetime(2026, 11, 19, 8, 0)
+
+
+def test_sheet_per_jam_memuat_jam_kosong(tctx, outlet):
+    shift = make_shift(outlet, make_staff(tctx, outlet))
+    make_sale(shift, 30000, hour=8)
+    make_sale(shift, 12000, hour=10)
+    assert list(_wb(outlet)["Per jam"].iter_rows(min_row=2, values_only=True)) == [(8, 1, 30000), (9, 0, 0), (10, 1, 12000)]
