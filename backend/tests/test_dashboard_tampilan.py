@@ -4,6 +4,8 @@ import re
 import pytest
 from django.urls import reverse
 
+from catalog.models import Category, Product
+from core.models import Device
 from tests.factories import make_staff
 
 
@@ -38,3 +40,32 @@ def test_menu_tetap_milik_owner_saat_mengubah_kasir(owner_client, tctx, outlet):
     html = menu(owner_client, reverse("staf_update", args=[kasir.pk]))
     assert html.count(">Kelola</summary>") == 2
     assert html.count('<small class="nama">Pak Owner</small>') == 2 and "Andi" not in html
+
+
+def kolom_angka(html):
+    """Judul kolom yang rata kanan. Sekaligus memastikan tiap tabel bisa digulir dan isinya sejajar dengan judulnya."""
+    assert html.count("<table") == html.count('<div class="overflow-auto"><table>') > 0
+    judul_angka = set()
+    for tabel in re.findall(r"<table>.*?</table>", html, re.S):
+        judul = re.findall(r"<th( [^>]*)?>(.*?)</th>", tabel)
+        for baris in re.findall(r"<tr>\s*<td.*?</tr>", tabel, re.S):
+            sel = re.findall(r"<td( [^>]*)?>", baris)
+            if "colspan" not in baris:
+                assert [a for a, _ in judul] == sel, baris
+            elif len(sel) == 2:  # baris jumlah di bawah tabel
+                assert sel[1] == ' class="angka"', baris
+        judul_angka |= {isi for atribut, isi in judul if atribut == ' class="angka"'}
+    return judul_angka
+
+
+@pytest.mark.parametrize("halaman, angka", [
+    ("produk_list", {"Harga"}), ("kategori_list", {"Urutan"}), ("outlet_list", set()), ("staf_list", set()),
+    ("device_list", {"Data menunggu (saat sync terakhir)"})])
+def test_daftar_bisa_digulir_dan_angkanya_rata_kanan(owner_client, outlet, halaman, angka):
+    kopi = Category.objects.create(name="Kopi", sort=1000)
+    Product.objects.create(category=kopi, name="Biji Kopi 1 kg", price=1250000)
+    Device.objects.create(outlet=outlet, name="HP Kasir 1")
+    html = owner_client.get(reverse(halaman)).content.decode()
+    assert kolom_angka(html) == angka
+    if halaman == "produk_list":
+        assert '<td class="angka">1.250.000</td>' in html

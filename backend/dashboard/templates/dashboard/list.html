@@ -1,15 +1,15 @@
-{% extends "dashboard/base.html" %}
+{% extends "dashboard/base.html" %}{% load rupiah %}
 {% block content %}
 <h2>{{ title }}</h2>
 <p><a href="{% url prefix|add:'_create' %}" role="button">Tambah</a></p>
-<table>
-  <thead><tr>{% for h in headers %}<th>{{ h|capfirst }}</th>{% endfor %}<th></th></tr></thead>
+<div class="overflow-auto"><table>
+  <thead><tr>{% for h, angka in headers %}<th{% if angka %} class="angka"{% endif %}>{{ h|capfirst }}</th>{% endfor %}<th></th></tr></thead>
   <tbody>
   {% for pk, cells in rows %}
-    <tr>{% for c in cells %}<td>{{ c }}</td>{% endfor %}<td><a href="{% url prefix|add:'_update' pk %}">Ubah</a></td></tr>
+    <tr>{% for c, angka in cells %}{% if angka %}<td class="angka">{{ c|rupiah }}</td>{% else %}<td>{{ c }}</td>{% endif %}{% endfor %}<td><a href="{% url prefix|add:'_update' pk %}">Ubah</a></td></tr>
   {% empty %}
     <tr><td colspan="99">Belum ada data.</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endblock %}

@@ -1,6 +1,6 @@
 """Halaman daftar/tambah/ubah generik untuk data master. Semua query lewat manager ber-tenant,
 jadi objek usaha lain otomatis 404 dan tidak muncul di pilihan form."""
-from django.db.models import BinaryField
+from django.db.models import BinaryField, IntegerField
 from django.forms import ModelForm, modelform_factory
 from django.urls import path, reverse_lazy
 from django.views.generic import CreateView, ListView, UpdateView
@@ -34,10 +34,12 @@ def crud(model_cls, form_fields, columns, prefix, title, manager="objects", form
 
         def get_context_data(self, **kwargs):
             ctx = super().get_context_data(**kwargs)
+            fields = [model_cls._meta.get_field(c) for c in columns]
+            numeric = [isinstance(f, IntegerField) for f in fields]  # rata kanan di tabel
             ctx.update(
                 title=title, prefix=prefix,
-                headers=[model_cls._meta.get_field(c).verbose_name for c in columns],
-                rows=[(o.pk, [display(o, c) for c in columns]) for o in ctx["object_list"]],
+                headers=[(f.verbose_name, n) for f, n in zip(fields, numeric)],
+                rows=[(o.pk, [(display(o, c), n) for c, n in zip(columns, numeric)]) for o in ctx["object_list"]],
             )
             return ctx
 
