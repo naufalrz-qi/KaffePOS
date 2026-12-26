@@ -54,6 +54,40 @@ void main() {
     expect(tester.testTextInput.isVisible, isFalse);
   });
 
+  testWidgets('versi terlalu lama: buka shift mati, peringatannya satu dan tampil di atas', (tester) async {
+    final state = await _state(tester);
+    await tester.pumpWidget(_app(OpenShiftPage(state)));
+    TombolUtama tombol() => tester.widget(find.byType(TombolUtama));
+    expect(tombol().onPressed, isNotNull);
+    expect(find.textContaining('Gerobak Sudirman'), findsOneWidget);
+
+    state.minAppVersion = '9.0.0';
+    await tester.pumpWidget(_app(OpenShiftPage(state)));
+    expect(tombol().onPressed, isNull);
+    final pesan = find.textContaining('Versi aplikasi terlalu lama');
+    expect(pesan, findsOneWidget);
+    expect(tester.getRect(pesan).bottom, lessThan(tester.getRect(find.text('Halo, Andi')).top));
+  });
+
+  testWidgets('tutup shift tidak bisa ditekan selama uang fisik belum diisi', (tester) async {
+    final state = await _state(tester);
+    await tester.pumpWidget(_app(CloseShiftPage(state)));
+    VoidCallback? tekan() => tester.widget<TombolUtama>(find.byType(TombolUtama)).onPressed;
+    expect(tekan(), isNull);
+    await tester.enterText(find.byType(TextField), '0'); // laci kosong tetap hitungan yang sah
+    await tester.pump();
+    expect(tekan(), isNotNull);
+  });
+
+  testWidgets('kas masuk/keluar: keyboard di Jumlah punya tombol lanjut ke Catatan', (tester) async {
+    final state = await _state(tester);
+    await tester.pumpWidget(_app(Scaffold(
+        body: Builder(builder: (context) => TextButton(onPressed: () => askCashMove(context, state), child: const Text('buka'))))));
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.setClientArgs!['inputAction'], 'TextInputAction.next');
+  });
+
   testWidgets('aktivasi gagal: keyboard ditutup supaya pesan error di bawah kolom terlihat', (tester) async {
     final store = (await tester.runAsync(memoryStore))!;
     final state = AppState(store: store, api: Api('http://server/api/v1', client: FakeServer().client), autoSync: false);

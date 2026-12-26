@@ -271,8 +271,9 @@ class _OpenShiftPageState extends State<OpenShiftPage> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    return Scaffold(
-      appBar: AppBar(title: Text('Halo, ${state.staff!.name}'), actions: [
+    return LayarTugas(
+      konteks: 'Buka shift',
+      aksi: [
         TextButton.icon(
           onPressed: state.logout,
           icon: const Icon(Icons.switch_account),
@@ -287,36 +288,23 @@ class _OpenShiftPageState extends State<OpenShiftPage> {
             ),
           ],
         ),
-      ]),
-      body: ListView(padding: const EdgeInsets.all(24), children: [
-        if (state.needsUpdate) ...[
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.system_update),
-              title: Text('Versi aplikasi terlalu lama'),
-              subtitle: Text('Update aplikasi dulu sebelum membuka shift baru.'),
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.storefront),
-            title: Text(state.snapshot!.outlet.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: const Text('Hitung uang modal di laci/kantong, lalu buka shift.'),
-          ),
-        ),
-        const SizedBox(height: 16),
-        // Tanpa autofocus: halaman ini juga dibangun di belakang rekap tutup shift, dan keyboard tidak boleh muncul di sana.
-        MoneyField(controller: _cash, label: 'Modal awal'),
-        const SizedBox(height: 16),
+      ],
+      peringatan: PeringatanSync(state),
+      judul: 'Halo, ${state.staff!.name}',
+      penjelasan: 'Hitung uang modal di laci atau kantong, lalu buka shift di ${state.snapshot!.outlet.name}.',
+      // Tanpa autofocus: halaman ini juga dibangun di belakang rekap tutup shift, dan keyboard tidak boleh muncul di sana.
+      isi: [MoneyField(controller: _cash, label: 'Modal awal')],
+      bawah: [
         TombolUtama(
           icon: Icons.play_arrow,
           label: 'Buka shift',
           onPressed: _busy || state.needsUpdate ? null : _open,
         ),
-      ]),
-      bottomNavigationBar: SafeArea(child: SyncStatusBar(state)),
+        InkWell(
+          onTap: state.syncNow,
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: BarisSync(state)),
+        ),
+      ],
     );
   }
 }

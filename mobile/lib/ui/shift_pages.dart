@@ -41,7 +41,9 @@ class _CashMoveDialogState extends State<_CashMoveDialog> {
             selected: {_direction},
             onSelectionChanged: (s) => setState(() => _direction = s.first),
           ),
-          MoneyField(controller: _amount, label: 'Jumlah', autofocus: true, onChanged: (_) => setState(() {})),
+          const SizedBox(height: 8),
+          MoneyField(controller: _amount, label: 'Jumlah', autofocus: true, aksiKeyboard: TextInputAction.next, onChanged: (_) => setState(() {})),
+          const SizedBox(height: 8),
           TextField(
             controller: _note,
             maxLength: 120,
@@ -77,24 +79,18 @@ class _CloseShiftPageState extends State<CloseShiftPage> {
   var _busy = false;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Tutup shift')),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('Hitung semua uang tunai di laci, termasuk modal awal. Kas seharusnya dan selisihnya tampil '
-              'setelah shift ditutup.', style: TextStyle(fontSize: 16)),
-          const SizedBox(height: 16),
-          MoneyField(controller: _counted, label: 'Uang fisik dihitung', onChanged: (_) => setState(() {})),
-        ]),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: TombolUtama(
-              icon: Icons.lock_clock,
-              label: 'Tutup shift',
-              onPressed: _busy || _counted.text.isEmpty ? null : _close,
-            ),
+  Widget build(BuildContext context) => LayarTugas(
+        konteks: 'Tutup shift',
+        judul: 'Hitung uang tunai',
+        penjelasan: 'Semua uang di laci atau kantong, termasuk modal awal. Kas seharusnya dan selisihnya tampil setelah shift ditutup.',
+        isi: [MoneyField(controller: _counted, label: 'Uang fisik dihitung', onChanged: (_) => setState(() {}))],
+        bawah: [
+          TombolUtama(
+            icon: Icons.lock_clock,
+            label: 'Tutup shift',
+            onPressed: _busy || _counted.text.isEmpty ? null : _close,
           ),
-        ),
+        ],
       );
 
   Future<void> _close() async {

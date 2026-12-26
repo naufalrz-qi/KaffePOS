@@ -32,7 +32,7 @@ class EmptyState extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 64, color: Warna.garisIsian),
             const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: Warna.teksRedup)),
+            Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Warna.teksRedup)),
           ]),
         ),
       );
@@ -192,20 +192,22 @@ void snack(BuildContext context, String message) => ScaffoldMessenger.of(context
 
 /// Kolom nominal Rupiah: hanya angka, huruf besar.
 class MoneyField extends StatelessWidget {
-  const MoneyField({super.key, required this.controller, required this.label, this.onChanged, this.autofocus = false});
+  const MoneyField({super.key, required this.controller, required this.label, this.onChanged, this.autofocus = false, this.aksiKeyboard});
 
   final TextEditingController controller;
   final String label;
   final ValueChanged<String>? onChanged;
   final bool autofocus;
+  final TextInputAction? aksiKeyboard; // `next` kalau masih ada isian lain di bawahnya
 
   @override
   Widget build(BuildContext context) => TextField(
         controller: controller,
         autofocus: autofocus,
         keyboardType: TextInputType.number,
+        textInputAction: aksiKeyboard,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(9)],
-        style: const TextStyle(fontSize: 24),
+        style: Theme.of(context).textTheme.headlineSmall,
         decoration: InputDecoration(labelText: label, prefixText: 'Rp '),
         onChanged: onChanged,
       );
@@ -232,6 +234,7 @@ Future<bool> confirm(BuildContext context, String title, String message) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
+      scrollable: true, // di tempat sempit teksnya bisa digulir, tidak terpotong diam-diam
       title: Text(title),
       content: Text(message),
       actions: [
@@ -249,6 +252,7 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
+      scrollable: true, // isian tetap terjangkau saat keyboard terbuka
       title: Text(title),
       content: SizedBox(width: 320, child: TextField(controller: controller, autofocus: true, maxLength: maxLength)),
       actions: [

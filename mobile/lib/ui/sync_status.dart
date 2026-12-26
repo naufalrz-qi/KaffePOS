@@ -73,22 +73,6 @@ class PeringatanSync extends StatelessWidget {
   }
 }
 
-/// Gabungan peringatan dan baris status, untuk layar yang headernya tidak memuat status. Ketuk untuk sync sekarang.
-class SyncStatusBar extends StatelessWidget {
-  const SyncStatusBar(this.state, {super.key});
-
-  final AppState state;
-
-  @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-        PeringatanSync(state),
-        InkWell(
-          onTap: state.syncNow,
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: BarisSync(state)),
-        ),
-      ]);
-}
-
 /// Data yang ditolak server (status REJECTED) beserta alasannya (PRD K-27).
 class SyncProblemsPage extends StatelessWidget {
   const SyncProblemsPage(this.state, {super.key});

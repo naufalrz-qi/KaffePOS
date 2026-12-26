@@ -15,7 +15,7 @@ void main() {
       ..revoked = true
       ..clockSkewMs = 6 * 60 * 1000
       ..rejectedCount = 2;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SyncStatusBar(state))));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Column(children: [PeringatanSync(state), BarisSync(state)]))));
     expect(find.text('Offline · menunggu 3 · belum sync'), findsOneWidget);
     expect(find.textContaining('dicabut'), findsOneWidget);
     expect(find.textContaining('data dikirim nanti'), findsNothing); // device dicabut: tidak akan terkirim
@@ -28,7 +28,7 @@ void main() {
       ..clockSkewMs = 0
       ..rejectedCount = 0
       ..lastSyncAt = DateTime.utc(2026, 11, 19, 3, 5);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SyncStatusBar(state))));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Column(children: [PeringatanSync(state), BarisSync(state)]))));
     expect(find.text('Online · menunggu 3 · sync 10:05'), findsOneWidget);
     expect(find.descendant(of: find.byType(PeringatanSync), matching: find.byType(Text)), findsNothing);
   });
@@ -47,14 +47,5 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: PeringatanSync(state))));
     expect(find.text('1 data ditolak server. Lihat menu Masalah sync.'), findsOneWidget);
     expect(warna(), Warna.bahaya);
-  });
-
-  testWidgets('bar status sebagai bottomNavigationBar setinggi isinya, tidak memenuhi layar', (tester) async {
-    final store = (await tester.runAsync(memoryStore))!;
-    final state = AppState(store: store, api: Api('http://server/api/v1'), autoSync: false);
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: const Text('isi halaman'), bottomNavigationBar: SyncStatusBar(state)),
-    ));
-    expect(tester.getSize(find.byType(SyncStatusBar)).height, lessThan(100));
   });
 }

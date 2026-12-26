@@ -71,6 +71,7 @@ void main() {
     'riwayat': () => HistoryPage(state),
     'member': () => MemberPage(state),
     'tutup shift': () => CloseShiftPage(state),
+    'shift ditutup': () => ShiftClosedPage(state, List.filled(40, 'Kas seharusnya           100.000')),
     'device dicabut': () => DownloadPage(state..revoked = true), // terakhir, karena mengubah state
   };
 
@@ -96,6 +97,8 @@ void main() {
   /// Layar dengan satu isian: tombol utama → layarnya.
   final isian = <String, Widget Function()>{
     'Aktifkan': () => ActivationPage(state),
+    'Buka shift': () => OpenShiftPage(state),
+    'Tutup shift': () => CloseShiftPage(state),
   };
 
   for (final skala in const [1.0, 1.3]) {
@@ -128,6 +131,9 @@ void main() {
   final lembar = <String, void Function(BuildContext)>{
     'kas masuk / keluar': (context) => askCashMove(context, state),
     'diskon': (context) => askDiscount(context, 1250000),
+    'catatan': (context) => askText(context, 'Nama pelanggan / no. antrean'),
+    'konfirmasi': (context) => confirm(context, 'Tutup shift?',
+        'Uang fisik Rp1.250.000. Setelah ditutup, angka ini tidak bisa diubah dan shift tidak bisa dibuka lagi.'),
     'pilih opsi': (context) => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
@@ -161,7 +167,7 @@ void main() {
           await tester.tap(find.text('buka'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: nama);
-          final tombol = nama == 'pilih opsi' ? 'Pilih Ukuran, Tingkat kemanisan' : 'Simpan';
+          final tombol = switch (nama) { 'pilih opsi' => 'Pilih Ukuran, Tingkat kemanisan', 'konfirmasi' => 'Ya', _ => 'Simpan' };
           expect(find.widgetWithText(FilledButton, tombol).hitTestable(), findsOneWidget, reason: '$nama: tombol $tombol terlihat');
         }
       });
@@ -193,6 +199,27 @@ void main() {
       expect(find.text('PIN manager untuk diskon').hitTestable(), findsOneWidget);
     });
   }
+
+  testWidgets('dialog tidak meluber di posisi mendatar dengan keyboard terbuka', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 2;
+    tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
+    tester.view.padding = const FakeViewPadding(top: 48); // bar bawah tertutup keyboard
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400); // keyboard 200 dp
+    addTearDown(tester.view.reset);
+    await siapkan(tester);
+    for (final nama in ['catatan', 'konfirmasi']) {
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(nama),
+        theme: kasirTheme(),
+        builder: keepAboveSystemBars,
+        home: Scaffold(body: Builder(builder: (context) => TextButton(onPressed: () => lembar[nama]!(context), child: const Text('buka')))),
+      ));
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: nama);
+    }
+  });
 
   testWidgets('mencari menu dengan keyboard terbuka: produk masih terlihat utuh di 360×640, huruf ×1.3', (tester) async {
     tester.view.physicalSize = const Size(720, 1280);
