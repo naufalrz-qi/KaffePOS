@@ -1,10 +1,9 @@
-{% extends "dashboard/base.html" %}{% load rupiah %}
-{% block content %}
-<h2>{{ item.name }}</h2>
+{% extends "stock/base.html" %}{% load rupiah %}
+{% block isi %}
+<h2>{{ item }}</h2>
 {% if item.qty < 0 %}<p><mark class="bahaya">Stok minus: ada barang masuk yang belum dicatat.</mark></p>{% elif item.is_low %}<p><mark>Menipis: di bawah {{ item.min_qty|rupiah }} {{ item.unit }}.</mark></p>{% endif %}
 <p>Stok: <strong>{{ item.qty|rupiah }} {{ item.unit }}</strong><br>Harga rata-rata: <strong>{{ item.cost_label }}</strong><br>Nilai stok: <strong>{{ item.value|rupiah }}</strong></p>
-<p><a href="{% url 'bahan_list' %}">Semua bahan</a></p>
-{% if blank %}<h4>Stok awal</h4>
+{% if can_open %}<h4>Stok awal</h4>
 <form method="post">{% csrf_token %}{{ form.as_div }}<button type="submit" name="opening" value="1">Simpan stok awal</button></form>{% endif %}
 <h4>Riwayat stok</h4>
 <div class="overflow-auto"><table><thead><tr><th>Waktu (WIB)</th><th>Kejadian</th><th class="angka">Jumlah ({{ item.unit }})</th><th class="angka">Nilai</th><th>Oleh</th></tr></thead><tbody>

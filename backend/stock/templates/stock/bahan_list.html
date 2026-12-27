@@ -1,5 +1,5 @@
-{% extends "dashboard/base.html" %}{% load rupiah %}
-{% block content %}
+{% extends "stock/base.html" %}{% load rupiah %}
+{% block isi %}
 <h2>Stok bahan</h2>
 <p><a href="{% url 'bahan_create' %}" role="button">Tambah bahan</a></p>
 <div class="overflow-auto"><table><thead><tr><th>Nama</th><th class="angka">Stok</th><th class="angka">Harga rata-rata</th><th class="angka">Nilai stok</th><th></th></tr></thead><tbody>

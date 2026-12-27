@@ -4,6 +4,7 @@ import re
 import pytest
 from django.urls import reverse
 
+from catalog.models import Category, Product
 from core.models import AuditLog
 from stock import ledger
 from stock.models import Item, StockEntry
@@ -16,9 +17,14 @@ def kopi(tctx):
     return Item.objects.create(name="Kopi", min_qty=500)
 
 
-def baris(client, nama):
-    """Teks satu baris di daftar bahan."""
-    html = client.get(reverse("bahan_list")).content.decode()
+@pytest.fixture
+def es(tctx):
+    return Product.objects.create(category=Category.objects.create(name="Minuman"), name="Es Kopi Susu", price=18_000)
+
+
+def baris(client, nama, halaman="bahan_list"):
+    """Teks satu baris di daftar bahan, atau di halaman stok lain."""
+    html = client.get(reverse(halaman)).content.decode()
     tr = next(tr for tr in re.findall(r"<tr>.*?</tr>", html, re.S) if nama in tr)
     return " ".join(re.sub(r"<[^>]+>", " ", tr).split())
 
@@ -89,3 +95,43 @@ def test_stok_awal_salah_ditolak(owner_client, kopi, salah):
     r = owner_client.post(reverse("bahan_stok", args=[kopi.pk]), {"opening": 1, "qty": 1000, "value": 180_000} | salah)
     assert r.status_code == 200 and 'class="errorlist"' in r.content.decode()
     assert not kopi.entries.exists()
+
+
+def test_stok_awal_yang_sebagian_terpakai_bisa_diisi_ulang(owner_client, kopi):
+    url = reverse("bahan_stok", args=[kopi.pk])
+    owner_client.post(url, {"opening": 1, "qty": 1000, "value": "1.800.000"})  # salah ketik, harusnya 180.000
+    ledger.issue(kopi.pk, Kind.USE, 400)
+    owner_client.post(url, {"cancel": 1})
+    assert "Simpan stok awal" in owner_client.get(url).content.decode()
+    owner_client.post(url, {"opening": 1, "qty": 1000, "value": "180.000"})
+    kopi.refresh_from_db()
+    assert (kopi.qty, kopi.value, kopi.unit_cost) == (600, 108_000, 180)
+
+
+def test_stok_awal_ditolak_kalau_sudah_ada_riwayat(owner_client, kopi):
+    ledger.receive(kopi.pk, Kind.PURCHASE, 10, 1000)
+    r = owner_client.post(reverse("bahan_stok", args=[kopi.pk]), {"opening": 1, "qty": 5, "value": 500}, follow=True)
+    assert "sudah punya riwayat stok" in r.content.decode() and "Simpan stok awal" not in r.content.decode()
+    assert kopi.entries.count() == 1
+
+
+def test_stok_botol_per_lokasi(owner_client, kopi, es, outlet):
+    assert baris(owner_client, "Es Kopi Susu", "botol_list") == "Es Kopi Susu 0 0 - 18.000"
+    r = owner_client.get(reverse("botol", args=[es.pk]), follow=True)
+    html = r.content.decode()
+    assert "<h2>Es Kopi Susu (Gudang)</h2>" in html and 'aria-current="page">Botol</a>' in html
+    owner_client.post(r.redirect_chain[0][0], {"opening": 1, "qty": 20, "value": "159.100"})
+    ledger.issue(Item.bottle(es).pk, Kind.SEND, 12)
+    ledger.receive(Item.bottle(es, outlet).pk, Kind.SEND, 12, 95_460)
+    assert baris(owner_client, "Es Kopi Susu", "botol_list") == "Es Kopi Susu 8 12 7.955 / pcs 18.000"
+    ledger.issue(Item.bottle(es).pk, Kind.SEND, 9)
+    assert baris(owner_client, "Es Kopi Susu", "botol_list").startswith("Es Kopi Susu Minus -1 12")
+    assert "Es Kopi Susu" not in owner_client.get(reverse("bahan_list")).content.decode()
+    assert owner_client.get(reverse("bahan_update", args=[Item.bottle(es).pk])).status_code == 404  # botol bukan bahan
+
+
+def test_menu_nonaktif_tampil_selama_botolnya_masih_ada(owner_client, es):
+    Product.objects.update(is_active=False)
+    assert "Es Kopi Susu" not in owner_client.get(reverse("botol_list")).content.decode()
+    ledger.receive(Item.bottle(es).pk, Kind.OPENING, 3, 24_000)
+    assert baris(owner_client, "Es Kopi Susu", "botol_list").startswith("Es Kopi Susu Nonaktif 3")

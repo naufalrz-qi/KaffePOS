@@ -5,7 +5,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 8. Papan sebelumnya: `doc
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
 | T61 | Buku stok mengenal botol jadi dan catatan gudang | C | - | Selesai |
-| T62 | Owner melihat stok botol di gudang dan tiap outlet | B | T61 | Siap |
+| T62 | Owner melihat stok botol di gudang dan tiap outlet | B | T61 | Selesai |
 | T63 | Owner menyusun resep dan melihat perkiraan HPP | B | T62 | Siap |
 | T64 | Owner mencatat pembelian | C | T63 | Siap |
 | T65 | Owner mencatat racik dan mendapat HPP per botol | C | T64 | Siap |

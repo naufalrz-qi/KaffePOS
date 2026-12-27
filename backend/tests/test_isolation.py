@@ -14,7 +14,7 @@ from stock.models import Item
 from tests.factories import make_sale, make_shift, make_staff
 
 LIST_PAGES = ["outlet_list", "kategori_list", "produk_list", "modifier_list", "opsi_list", "staf_list", "device_list",
-              "member_list", "stamp", "bahan_list"]
+              "member_list", "stamp", "bahan_list", "botol_list"]
 
 
 @pytest.fixture
@@ -56,6 +56,7 @@ def test_dashboard_never_shows_other_tenant(client, two_tenants):
     assert client.get(detail).status_code == client.post(detail, {"card": 1}).status_code == 404
     stok = reverse("bahan_stok", args=[two_tenants["b"]["objects"]["bahan"].pk])
     assert client.get(stok).status_code == client.post(stok, {"opening": 1, "qty": 1, "value": 1}).status_code == 404
+    assert client.get(reverse("botol", args=[two_tenants["b"]["objects"]["produk"].pk])).status_code == 404
 
 
 def test_api_snapshot_never_contains_other_tenant(client, two_tenants):
