@@ -15,7 +15,7 @@ from tests.factories import make_sale, make_shift, make_staff
 
 LIST_PAGES = ["outlet_list", "kategori_list", "produk_list", "modifier_list", "opsi_list", "staf_list", "device_list",
               "member_list", "stamp", "bahan_list", "botol_list", "resep_list",
-              "pembelian_list", "pembelian_create", "racik_list"]
+              "pembelian_list", "pembelian_create", "racik_list", "kirim_list"]
 
 
 @pytest.fixture
@@ -60,6 +60,9 @@ def test_dashboard_never_shows_other_tenant(client, two_tenants):
     assert client.get(stok).status_code == client.post(stok, {"opening": 1, "qty": 1, "value": 1}).status_code == 404
     for name in ("botol", "resep", "racik_create"):
         assert client.get(reverse(name, args=[two_tenants["b"]["objects"]["produk"].pk])).status_code == 404, name
+    for name in ("kirim_create", "retur_create"):
+        assert client.get(reverse(name, args=[two_tenants["b"]["objects"]["outlet"].pk])).status_code == 404, name
+        assert "RAHASIA" not in client.get(reverse(name, args=[two_tenants["a"]["objects"]["outlet"].pk])).content.decode()
     assert "RAHASIA" not in client.get(reverse("resep", args=[two_tenants["a"]["objects"]["produk"].pk])).content.decode()
 
 

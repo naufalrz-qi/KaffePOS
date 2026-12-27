@@ -3,6 +3,7 @@ import uuid
 from datetime import timedelta
 
 from django import forms
+from django.db.models import Q
 from django.utils import timezone
 
 from catalog.models import Product
@@ -149,6 +150,34 @@ class CookForm(DocForm):
         doc = self.doc(actor)
         doc.kind, doc.product, doc.planned = StockDoc.Kind.COOK, self.recipe.product, self.cleaned_data["planned"]
         warehouse.cook(doc, self.recipe, self.cleaned_data["made"])
+
+
+class MoveForm(DocForm):
+    empty = "Isi jumlah minimal satu menu."
+
+    def __init__(self, *args, kind, outlet, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.kind, self.outlet = kind, outlet
+        source = None if kind == StockDoc.Kind.SEND else outlet  # None = gudang
+        self.stock = {item.product_id: item for item in Item.objects.exclude(product=None).filter(outlet=source)}
+        shown = Q(pk__in=[pk for pk, item in self.stock.items() if item.qty])
+        if source is None:
+            shown |= Q(is_active=True)
+        for menu in Product.objects.filter(shown).defer("photo").order_by("name"):
+            item = self.stock.get(menu.pk)
+            self.add_row(menu, f"{menu} (stok {rupiah(item.qty if item else 0)})", qty=NumberField(label="Jumlah", min_value=1, max_value=MAX_BOTTLES))
+
+    def clean(self):
+        super().clean()
+        for menu, _ in self.filled:
+            item = self.stock.get(menu.pk)
+            if item is None or item.unit_cost is None:
+                self.add_error(f"qty_{menu.pk.hex}", "HPP-nya belum diketahui. Catat racik, pembelian, atau stok awalnya dulu.")
+
+    def save(self, actor):
+        doc = self.doc(actor)
+        doc.kind, doc.outlet = self.kind, self.outlet
+        warehouse.move(doc, [(menu, row["qty"]) for menu, row in self.filled])
 
 
 class PaidForm(forms.Form):

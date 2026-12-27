@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from catalog.models import Category, Product
-from core.models import AuditLog
+from core.models import AuditLog, Outlet
 from stock import ledger
 from stock.models import Item, Recipe, StockDoc, StockEntry
 
@@ -334,3 +334,60 @@ def test_racik_ditolak_kalau_harga_bahan_belum_diketahui(owner_client, resep):
 def test_menu_nonaktif_tidak_bisa_diracik(owner_client, resep):
     Product.objects.update(is_active=False)
     assert owner_client.get(resep).status_code == 404 and resep not in owner_client.get(reverse("racik_list")).content.decode()
+
+
+def pindah(*isian, **lain):
+    """Isian form kirim dan retur. `isian`: (menu, jumlah)."""
+    return {"id": uuid.uuid4(), "business_date": timezone.localdate()} | {f"qty_{menu.pk.hex}": n for menu, n in isian} | lain
+
+
+def test_kirim_dan_retur_membawa_hpp(owner_client, es, outlet):
+    ledger.receive(Item.bottle(es).pk, Kind.OPENING, 20, 159_100)
+    kirim, retur = reverse("kirim_create", args=[outlet.pk]), reverse("retur_create", args=[outlet.pk])
+    assert "Tidak ada botol yang bisa dipindahkan." in teks(owner_client, retur)
+    assert "Es Kopi Susu (stok 20)" in teks(owner_client, kirim)
+    data = pindah((es, 12))
+    url = owner_client.post(kirim, data).url
+    owner_client.post(kirim, data)  # tombol tertekan dua kali
+    gudang, gerobak = Item.bottle(es), Item.bottle(es, outlet)
+    assert (gudang.qty, gudang.value, gerobak.qty, gerobak.value) == (8, 63_640, 12, 95_460)
+    isi = teks(owner_client, url)
+    assert "Outlet: Gerobak Sudirman" in isi
+    assert "Es Kopi Susu (Gudang) -12 pcs -95.460 7.955 / pcs Es Kopi Susu (Gerobak Sudirman) +12 pcs +95.460 7.955 / pcs" in isi
+    ledger.receive(gudang.pk, Kind.COOK, 8, 80_000)  # HPP di gudang naik, yang diretur tetap membawa HPP lamanya
+    assert "Es Kopi Susu (stok 12)" in teks(owner_client, retur)
+    url = owner_client.post(retur, pindah((es, 2))).url
+    gudang.refresh_from_db(), gerobak.refresh_from_db()
+    assert (gudang.qty, gudang.value, gerobak.qty, gerobak.value) == (18, 63_640 + 80_000 + 15_910, 10, 79_550)
+    hari = f"{timezone.localdate():%d/%m/%Y}"
+    assert f"{hari} Gerobak Sudirman Retur 2 15.910 {hari} Gerobak Sudirman Kirim 12 95.460" in teks(owner_client, reverse("kirim_list"))
+    owner_client.post(url, {"cancel": 1})
+    gudang.refresh_from_db(), gerobak.refresh_from_db()
+    assert (gudang.qty, gudang.value, gerobak.qty, gerobak.value) == (16, 63_640 + 80_000, 12, 95_460)
+    assert Item.objects.filter(entries__kind=Kind.COST_FIX).count() == 0
+
+
+def test_kirim_melebihi_stok_boleh_dan_ditandai(owner_client, es, outlet):
+    ledger.receive(Item.bottle(es).pk, Kind.OPENING, 10, 80_000)
+    url = owner_client.post(reverse("kirim_create", args=[outlet.pk]), pindah((es, 15))).url
+    assert "Es Kopi Susu (Gudang) Stok minus -15 pcs -120.000" in teks(owner_client, url)
+    assert Item.bottle(es, outlet).value == 120_000
+
+
+def test_kirim_salah_ditolak(owner_client, es, outlet):
+    kirim = reverse("kirim_create", args=[outlet.pk])
+    for isian, pesan in ((pindah(), "Isi jumlah minimal satu menu."), (pindah((es, 0)), "lebih besar"), (pindah((es, "1,5")), "Isi dengan bilangan bulat"),
+                         (pindah((es, 5)), "HPP-nya belum diketahui.")):
+        r = owner_client.post(kirim, isian)
+        assert r.status_code == 200 and pesan in r.content.decode()
+    assert not StockDoc.objects.exists() and not StockEntry.objects.exists()
+
+
+def test_outlet_nonaktif_hanya_bisa_retur(owner_client, es, outlet):
+    ledger.receive(Item.bottle(es, outlet).pk, Kind.OPENING, 5, 40_000)
+    Outlet.objects.update(is_active=False)
+    halaman = owner_client.get(reverse("kirim_list")).content.decode()
+    assert reverse("retur_create", args=[outlet.pk]) in halaman and reverse("kirim_create", args=[outlet.pk]) not in halaman
+    assert owner_client.get(reverse("kirim_create", args=[outlet.pk])).status_code == 404
+    owner_client.post(reverse("retur_create", args=[outlet.pk]), pindah((es, 5)))
+    assert Item.bottle(es).qty == 5 and "Gerobak Sudirman" not in owner_client.get(reverse("botol_list")).content.decode()

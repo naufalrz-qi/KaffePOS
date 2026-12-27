@@ -14,7 +14,7 @@ from dashboard.forms import NumberField
 from dashboard.views import OwnerRequired
 
 from . import ledger, warehouse
-from .forms import CookForm, PaidForm, RecipeForm
+from .forms import CookForm, MoveForm, PaidForm, RecipeForm
 from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry
 
 Kind = StockEntry.Kind
@@ -24,7 +24,7 @@ class StockPage(OwnerRequired):
     """Halaman di menu Stok. `tab` adalah tautan yang ditandai di stock/base.html."""
     tab = "bahan_list"
     tabs = [("bahan_list", "Bahan"), ("pembelian_list", "Pembelian"), ("resep_list", "Resep"), ("racik_list", "Racik"),
-            ("botol_list", "Botol")]
+            ("botol_list", "Botol"), ("kirim_list", "Kirim")]
 
 
 class ItemList(StockPage, ListView):
@@ -190,7 +190,8 @@ class DocCreate(StockPage, FormView):
 
 class DocDetail(StockPage, TemplateView):
     template_name = "stock/catatan.html"
-    TABS = {StockDoc.Kind.PURCHASE: "pembelian_list", StockDoc.Kind.COOK: "racik_list"}
+    TABS = {StockDoc.Kind.PURCHASE: "pembelian_list", StockDoc.Kind.COOK: "racik_list",
+            StockDoc.Kind.SEND: "kirim_list", StockDoc.Kind.RETURN: "kirim_list"}
 
     def get_context_data(self, pk, **kwargs):
         doc = get_object_or_404(docs(), pk=pk)
@@ -245,3 +246,31 @@ class CookCreate(DocCreate):
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(recipe=self.recipe, **kwargs)
+
+
+class MoveList(DocList):
+    template_name = "stock/kirim_list.html"
+    kinds = [StockDoc.Kind.SEND, StockDoc.Kind.RETURN]
+    tab = "kirim_list"
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(outlets=bottle_outlets(), **kwargs)
+
+
+class MoveCreate(DocCreate):
+    template_name = "stock/kirim_form.html"
+    form_class = MoveForm
+    tab = "kirim_list"
+    kind = StockDoc.Kind.SEND
+
+    @cached_property
+    def outlet(self):
+        outlets = bottle_outlets()
+        return get_object_or_404(outlets.filter(is_active=True) if self.kind == StockDoc.Kind.SEND else outlets, pk=self.kwargs["pk"])
+
+    def get_form_kwargs(self):
+        return super().get_form_kwargs() | {"kind": self.kind, "outlet": self.outlet}
+
+    def get_context_data(self, **kwargs):
+        title = f"Kirim ke {self.outlet.name}" if self.kind == StockDoc.Kind.SEND else f"Retur dari {self.outlet.name}"
+        return super().get_context_data(title=title, **kwargs)

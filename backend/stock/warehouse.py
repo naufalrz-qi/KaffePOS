@@ -31,6 +31,17 @@ def cook(doc, recipe, made):
     ledger.receive(Item.bottle(doc.product).pk, Kind.COOK, made, cost, **_origin(doc))
 
 
+def move(doc, lines):
+    """Kirim ke outlet, atau retur ke gudang. `lines`: (menu, jumlah). Nilainya ikut pindah, jadi HPP di tujuan mengikuti asalnya."""
+    doc.save(force_insert=True)
+    for product, qty in lines:
+        source, target = Item.bottle(product), Item.bottle(product, doc.outlet)
+        if doc.kind == StockDoc.Kind.RETURN:
+            source, target = target, source
+        worth = -ledger.issue(source.pk, doc.kind, qty, **_origin(doc)).value
+        ledger.receive(target.pk, doc.kind, qty, worth, **_origin(doc))
+
+
 def cancel(doc, actor):
     """Batalkan semua entri satu catatan. False kalau catatannya sudah pernah dibatalkan."""
     StockBook.lock()

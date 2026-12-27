@@ -6,6 +6,7 @@
 {% if doc.kind == "PURCHASE" %}Total: <strong>{{ doc.nilai|rupiah }}</strong><br>{% endif %}
 {% if doc.product %}Menu: <strong>{{ doc.product.name }}</strong>, takaran untuk <strong>{{ doc.planned|rupiah }} botol</strong><br>
 Jadi: <strong>{{ doc.masuk|rupiah }} botol</strong><br>HPP per botol: <strong>{{ doc.bottle_cost|rupiah }}</strong><br>{% endif %}
+{% if doc.outlet %}Outlet: <strong>{{ doc.outlet.name }}</strong><br>{% endif %}
 {% if doc.supplier %}Beli di: <strong>{{ doc.supplier }}</strong><br>{% endif %}
 {% if doc.note %}Catatan: <strong>{{ doc.note }}</strong><br>{% endif %}
 Dicatat oleh {{ doc.actor.display_name }}, {{ doc.at|date:"d/m/Y H:i" }}

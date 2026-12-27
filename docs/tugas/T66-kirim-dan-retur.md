@@ -35,7 +35,7 @@ File lain tidak boleh diubah.
 ## Kontrak
 
 - `warehouse.move(doc, lines)`: untuk setiap menu, nilai yang keluar dari asal masuk utuh ke tujuan. `RETURN` membalik arahnya.
-- Form kirim menampilkan menu aktif dan menu yang botolnya masih ada di gudang. Form retur hanya menu yang botolnya ada di outlet itu.
+- Form kirim menampilkan menu aktif, dan menu nonaktif yang stoknya di gudang bukan 0. Form retur hanya menu yang stoknya di outlet itu bukan 0. Stok minus ikut tampil, karena kirimannya mungkin belum dicatat padahal botolnya ada.
 - Kirim hanya ke outlet aktif. Outlet nonaktif masih bisa diretur selama botolnya ada.
 - Kirim melebihi stok boleh, dan asalnya menjadi minus bertanda merah. Ditolak kalau HPP di asal belum diketahui: `HPP-nya belum diketahui. Catat racik, pembelian, atau stok awalnya dulu.`
 

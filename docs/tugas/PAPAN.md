@@ -9,7 +9,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 8. Papan sebelumnya: `doc
 | T63 | Owner menyusun resep dan melihat perkiraan HPP | B | T62 | Selesai |
 | T64 | Owner mencatat pembelian | C | T63 | Selesai |
 | T65 | Owner mencatat racik dan mendapat HPP per botol | C | T64 | Selesai |
-| T66 | Owner mencatat kirim ke outlet dan retur ke gudang | C | T65 | Siap |
+| T66 | Owner mencatat kirim ke outlet dan retur ke gudang | C | T65 | Selesai |
 | T67 | Gerbang gudang | C | T61, T62, T63, T64, T65, T66 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
@@ -36,6 +36,7 @@ Resep dan racik:
 - HPP di halaman Resep adalah perkiraan dengan harga bahan sekarang. HPP sebenarnya muncul setelah racik dicatat, karena botol yang gagal ikut menaikkannya.
 - Botol yang jadi minimal 1. Racik yang gagal seluruhnya dicatat sebagai barang rusak di Paket 9.
 - Stok boleh minus, sesuai rencana, dan bertanda merah. Tetapi racik dan kirim ditolak kalau harga bahan atau botolnya belum pernah diketahui, karena HPP-nya akan terlalu kecil tanpa ada yang sadar.
+- Retur dari outlet yang stoknya minus tetap bisa dicatat. Biasanya berarti kirimannya belum dicatat, padahal botolnya ada.
 - Racik yang sudah dicatat tidak berubah kalau resepnya diubah.
 - Bahan yang keluar dibulatkan ke satuan terdekat (g, ml, atau pcs). Takaran yang jauh lebih kecil dari resepnya bisa membulatkan bahan yang sedikit menjadi 0.
 
