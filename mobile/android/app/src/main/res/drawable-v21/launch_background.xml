@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Splash saat app dibuka: biru langit. Android 12+ memakai warna ini sebagai latar splash bawaan sistem,
+<!-- Splash saat app dibuka: biru aksen. Android 12+ memakai warna ini sebagai latar splash bawaan sistem,
      dengan ikon app di tengahnya. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/ic_launcher_background" />
