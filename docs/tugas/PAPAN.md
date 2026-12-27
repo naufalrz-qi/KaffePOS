@@ -8,7 +8,11 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 7. Papan sebelumnya: `doc
 | T53 | Buku stok menghitung stok dan HPP rata-rata | C | T52 | Selesai |
 | T54 | Owner mengelola daftar bahan di menu Stok | B | T53 | Selesai |
 | T55 | Owner mengisi stok awal dan melihat riwayat stok | C | T54 | Selesai |
-| T56 | Gerbang buku stok | C | T52, T53, T54, T55 | Siap |
+| T56 | Gerbang buku stok | C | T52, T53, T54, T55, T57, T58, T59, T60 | Siap |
+| T57 | Form Ubah bahan tidak menimpa stok yang masuk bersamaan | C | T55 | Siap |
+| T58 | Angka boleh diketik dengan titik ribuan | B | T57 | Siap |
+| T59 | Pembatalan menghitung ulang stok seolah entrinya tidak pernah ada | C | T58 | Siap |
+| T60 | Stok minus terlihat di samping nama bahan | A | T59 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -32,8 +36,14 @@ Data:
 Hitungan:
 
 - Harga stok awal wajib diisi, minimal Rp1. Kalau boleh kosong, HPP menjadi terlalu kecil tanpa ada yang sadar.
-- Pembelian salah yang dibatalkan setelah sebagian terpakai tidak mengubah HPP yang sudah tercatat. Bedanya masuk Koreksi HPP, jadi total biayanya tetap benar.
+- Pembelian salah yang dibatalkan setelah sebagian terpakai tidak mengubah HPP yang sudah tercatat. Bedanya masuk Koreksi HPP. Sejak T59, sisa stok dihitung ulang dari entri yang masih berlaku, jadi total biayanya tetap benar.
+- Setiap pembatalan membaca seluruh buku barang itu. Cukup cepat sampai ratusan ribu entri per barang.
 - Gerakan stok tidak masuk audit log. Buku stok sudah menyimpan pencatat dan waktunya, dan tidak bisa diubah.
+
+Perbaikan setelah Gerbang (T57–T60):
+
+- Titik ribuan juga berlaku untuk tarif pajak outlet, walaupun tidak disebut di temuan. Penyebabnya sama, dan `1.000` di sana tersimpan menjadi pajak 0,01%.
+- Satuan yang diubah tepat saat stok pertama masuk tidak dijaga khusus. Hasilnya sama dengan satuan diubah dulu, lalu stok diisi.
 
 ## Catatan
 
@@ -49,4 +59,6 @@ Hitungan:
   - **B1 (C), sebelum Paket 8:** pembatalan bisa membuat nilai stok lebih besar dari uang yang dibayar, kalau harga belinya berbeda-beda atau stoknya sempat minus. Contoh: beli 10 seharga 1.000, pakai 15, beli 5 seharga 1.000, batalkan pakai. Stok 15 bernilai 3.000, seharusnya 2.000. Kodenya sesuai §7.6, jadi yang perlu diubah rancangannya. Asumsi "total biayanya tetap benar" di atas tidak berlaku untuk kasus ini. Belum bisa terjadi lewat halaman.
   - **B2 (C):** HPP dari pembelian yang dibatalkan bisa tertinggal walaupun stok dan riwayatnya sudah kosong. Belum bisa terjadi lewat halaman.
   - **B3 (A):** di layar 375 px, nama bahan yang panjang mendorong kolom Stok keluar layar, jadi tanda minus tidak langsung terlihat.
+- T57–T60 memperbaiki semua temuan dan saran di atas. Sudah dicoba berurutan di salinan: 336 test lulus, kode lama gagal di uji bersamaan dan urutan acak yang baru, kode baru lulus.
+- **Di luar paket ini, sebaiknya sebelum Paket 8:** setiap pencarian lewat ID menelusuri seluruh tabel. Kolom ID bertipe `char(32)`, tetapi nilainya dikirim sebagai `nvarchar`, sehingga SQL Server tidak bisa memakai index-nya. Terukur 23 ms di 200.000 baris, seharusnya 0,2 ms. Sudah begitu sejak awal proyek. Selain makin lambat, penguncian satu barang ikut menunggu barang lain, dan racik di Paket 8 mengunci beberapa barang sekaligus.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.

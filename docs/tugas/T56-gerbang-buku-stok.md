@@ -2,7 +2,7 @@
 
 - Kotak: C
 - Fitur: Buku stok (Paket 7)
-- Bergantung pada: T52, T53, T54, T55
+- Bergantung pada: T52, T53, T54, T55, T57, T58, T59, T60
 
 ## Tujuan
 
@@ -13,7 +13,7 @@ Memastikan stok dan HPP selalu benar sebelum pembelian, racik, dan penjualan dib
 - `docs/RENCANA-STOK-KEUANGAN.md`: bagian 2, 3, dan 7
 - `docs/DESAIN-TEKNIS.md`: §7.6
 - `docs/tugas/PAPAN.md`: bagian Asumsi, supaya keputusan yang disengaja tidak dilaporkan sebagai temuan
-- Seluruh perubahan T52–T55: perintah pertama di "Cara cek", tanpa `--stat`
+- Seluruh perubahan T52–T60: perintah pertama di "Cara cek", tanpa `--stat`
 
 ## Boleh diubah
 
@@ -23,15 +23,16 @@ Tidak ada. Temuan ditulis di laporan. Semua percobaan dilakukan di folder sement
 
 - `backend/.env` berisi sandi database. Isinya tidak boleh ditampilkan, disalin, atau ditulis di laporan. `jalankan.py` membacanya langsung ke memori.
 - Server beta yang sedang berjalan di Docker (`deploy/`) tidak boleh disentuh. Isinya data asli.
+- Temuan yang sudah tercatat sebagai "untuk Paket 8" atau "di luar paket" di Catatan papan tidak perlu dilaporkan lagi.
 - Percobaan memakai database sementara berawalan `test_kaffepos_gerbang`, yang dihapus sendiri oleh skripnya.
 - `mobile/`, `shared/`, `deploy/`, `backend/api/`, dan `backend/sales/` tidak boleh berubah sejak sebelum T52.
 
 ## Langkah
 
 1. Jalankan semua perintah di "Cara cek" berurutan, lalu bandingkan dengan hasil yang diharapkan.
-2. Baca `backend/stock/ledger.py` baris demi baris dan cocokkan dengan §7.6. Hitung sendiri dengan tangan minimal tiga urutan yang tidak ada di test, termasuk satu dengan stok minus dan satu dengan pembatalan.
+2. Baca `backend/stock/ledger.py` baris demi baris dan cocokkan dengan §7.6. Hitung sendiri dengan tangan minimal empat urutan yang tidak ada di test: satu dengan stok minus, satu membatalkan barang masuk setelah sebagian terpakai, satu membatalkan barang keluar, dan satu dengan dua pembatalan.
 3. Lihat gambar di `gerbang-t56/gambar`, minimal `375-daftar`, `375-stok_minus`, `375-stok_salah`, `1280-daftar`, dan `keyboard-960`.
-4. Coba juga masukan di luar contoh: nama berisi `<b>` dan emoji, jumlah dengan titik ribuan, form dikirim tanpa isi, dan `cancel` saat tidak ada stok awal.
+4. Coba juga masukan di luar contoh: nama berisi `<b>` dan emoji, angka dengan titik ribuan di semua form dashboard yang berisi harga, tarif pajak, atau stok, form dikirim tanpa isi, dan `cancel` saat tidak ada stok awal.
 5. Periksa setiap butir di "Kriteria selesai" dan tulis buktinya (file dan baris, atau hasil perintah).
 6. Tulis laporan. Setiap temuan memuat: file dan baris, apa yang salah, akibatnya bagi pemilik usaha, dan apakah sudah ada sebelum T52. Pisahkan pelanggaran "Kriteria selesai" dari saran.
 
@@ -39,7 +40,10 @@ Tidak ada. Temuan ditulis di laporan. Semua percobaan dilakukan di folder sement
 
 | Input | Hasil yang harus berlaku |
 |---|---|
-| Ribuan urutan acak beli, keluar, dan batal | Buku stok selalu cocok, HPP selalu di antara harga beli yang sah |
+| Ribuan urutan acak beli, keluar, dan batal | Buku stok selalu cocok, dan hasilnya sama dengan pembanding yang ditulis terpisah |
+| Form Ubah bahan disimpan 20 kali sambil 100 pembelian masuk | Tidak ada pembelian yang hilang, dan tidak ada permintaan yang gagal |
+| Ketik harga `18.000` | Tersimpan 18.000, bukan 18 |
+| Ketik harga `18.00` atau `18,000` (salah) | Ditolak dengan pesan, harga lama tetap |
 | Enam permintaan stok awal pada saat yang sama | Hanya satu yang tercatat |
 | Enam pencatat menggerakkan satu bahan bersamaan | Tidak ada gerakan yang hilang |
 | Stok 1.000.000.000 ml seharga 100.000.000.000 | Tampil utuh, tanpa menggeser halaman |
@@ -47,15 +51,17 @@ Tidak ada. Temuan ditulis di laporan. Semua percobaan dilakukan di folder sement
 
 ## Kriteria selesai
 
-- [ ] Hanya file yang disebut di T52–T55 yang berubah.
+- [ ] Hanya file yang disebut di T52–T55 dan T57–T60 yang berubah.
 - [ ] Migration hanya membuat dua tabel baru. Tabel lama tidak berubah.
 - [ ] Jumlah dan nilai stok selalu sama dengan jumlah buku stok, juga di urutan acak dan saat bersamaan.
-- [ ] HPP stok yang ada selalu di antara harga beli terendah dan tertinggi yang masih sah.
+- [ ] HPP stok yang ada selalu di antara harga beli terendah dan tertinggi yang masih sah, dan nilai stok tidak pernah melebihi total harga barang masuk yang masih sah.
+- [ ] Setelah pembatalan, stok, nilai, dan HPP sama seperti kalau entri itu tidak pernah ada.
 - [ ] Harga modal hanya terlihat oleh owner. Manager 403, usaha lain 404.
 - [ ] Gerakan stok tidak menaikkan versi data menu di HP.
+- [ ] Angka dengan titik ribuan tersimpan utuh di semua form harga, tarif pajak, dan stok. Angka yang meragukan ditolak.
 - [ ] Isian salah ditolak dengan pesan jelas, tanpa menyimpan apa pun dan tanpa status 500.
 - [ ] Tidak ada halaman yang lebih lebar dari layarnya di 320, 360, 375, 768, 960, 1024, dan 1280 px, dan semua isi menu terjangkau.
-- [ ] Kedua puluh perusakan tertangkap test.
+- [ ] Semua perusakan di blok 5 tertangkap test.
 - [ ] Suite penuh server lulus.
 
 ## Cara cek
@@ -94,7 +100,7 @@ rm "$KERJA"/salinan/backend/tests/test_bersamaan.py "$KERJA"/salinan/backend/tes
 node "$KERJA/alat/ukur.mjs" "$KERJA/hasil" "$KERJA/gambar"
 ```
 
-Blok 5, rusak kode di salinan. Sekitar satu menit:
+Blok 5, rusak kode di salinan. Sekitar satu setengah menit:
 
 ```bash
 KERJA="$(cygpath -m "${TMPDIR:-/tmp}")/gerbang-t56"; PYTHONIOENCODING=utf-8 backend/.venv/Scripts/python.exe "$KERJA/alat/rusak.py" backend "$KERJA/salinan/backend" "$KERJA/rusak"
@@ -109,12 +115,12 @@ git status --porcelain
 
 Hasil yang diharapkan:
 
-- Blok 1: 4 file di `docs/` dan 18 file di `backend/`, lalu `0`.
+- Blok 1: 4 file di `docs/` dan 20 file di `backend/`, lalu `0`.
 - Blok 2: `acak.py`, `jalankan.py`, `rusak.py`, `test_bersamaan.py`, `test_halaman_stok.py`, `ukur.mjs`.
 - Blok 3: empat baris yang berakhir `SEMUA LULUS`.
 - Blok 4: `2 passed` dan `1 passed`, tujuh baris `11 halaman, 0 salah`, lalu semua baris `keyboard` berakhir `semua isi menu terjangkau true`.
-- Blok 5: `20 dari 20 perusakan tertangkap`.
-- Blok 6: `316 passed`, `No changes detected`, dan tidak ada file yang berubah selain di `docs/tugas/`.
+- Blok 5: `27 dari 27 perusakan tertangkap`.
+- Blok 6: `336 passed`, `No changes detected`, dan tidak ada file yang berubah selain di `docs/tugas/`.
 
 ## Berhenti jika
 
@@ -158,6 +164,7 @@ isi["DATABASES"] = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": 
 settings.configure(**isi)
 import django; django.setup()
 from decimal import Decimal
+from fractions import Fraction
 from django.db import connection
 from django.db.models import Sum
 from core.models import Outlet, Tenant, User
@@ -171,6 +178,17 @@ t = Tenant.objects.create(name="Uji"); activate_tenant(t.pk)
 K = StockEntry.Kind; r = random.Random(int(sys.argv[2])); selesai = time.time() + float(sys.argv[3]); salah = {}; n = langkah = 0
 def cek(benar, jenis, info):
     if not benar: salah.setdefault(jenis, []).append(info)
+def harusnya(hidup):
+    """Pembanding yang ditulis terpisah: rata-rata bergerak dengan pecahan utuh, hanya dari entri yang tidak dibatalkan."""
+    q, v, h = 0, Fraction(0), None
+    for e in sorted(hidup, key=lambda e: e.pk):
+        if e.qty > 0:
+            v = Fraction(e.value, e.qty) * (q + e.qty) if q < 0 else v + e.value
+            q += e.qty; h = Fraction(e.value, e.qty) if q <= 0 else v / q
+        else:
+            k = -e.qty; punya = max(0, min(k, q))
+            v -= (v * punya / q if punya else 0) + (h or 0) * (k - punya); q -= k
+    return q, v, h
 while time.time() < selesai:
     n += 1; it = Item.objects.create(name=f"b{n}"); jejak = []; hidup = []
     mode = n % 3
@@ -191,6 +209,10 @@ while time.time() < selesai:
         cek(it.qty != 0 or it.value == 0, "habis tapi bernilai", (it.value, jejak[:]))
         cek(it.qty <= 0 or it.value >= 0, "nilai minus", (it.qty, it.value, jejak[:]))
         cek(it.qty <= 0 or it.unit_cost is not None, "ada stok tanpa HPP", jejak[:])
+        q, v, h = harusnya(hidup)
+        cek(q == it.qty and abs(v - it.value) <= 30, "beda dari pembanding", (it.qty, it.value, q, round(float(v), 2), jejak[:]))
+        cek((h is None) == (it.unit_cost is None), "HPP tertinggal", (it.unit_cost, h, jejak[:]))
+        cek(it.qty <= 0 or it.value <= sum(e.value for e in hidup if e.qty > 0), "nilai melebihi uang yang dibayar", (it.value, jejak[:]))
         if harga and it.unit_cost is not None and it.qty > 0:
             lo, hi = min(harga), max(harga); tol = Decimal(langkah and 30) / it.qty + Decimal("0.01")
             cek(lo - tol <= it.unit_cost <= hi + tol, "HPP di luar harga beli sah", (round(it.unit_cost, 2), round(lo, 2), round(hi, 2), it.qty, jejak[:]))
@@ -263,7 +285,20 @@ def test_bersamaan(snapshot):
                 with transaction.atomic():
                     ledger.receive(susu.pk, Kind.PURCHASE, 10, 100 + n) if (n + i) % 2 else ledger.issue(susu.pk, Kind.USE, 7)
     serentak(gerak, 6)
+    ubah = reverse("bahan_update", args=[kopi.pk])
+
+    def catat(n):  # satu orang menyimpan form Ubah berulang kali, yang lain mencatat pembelian
+        with tenant_context(t.pk):
+            for i in range(20):
+                if n == 0:
+                    assert klien[0].post(ubah, {"name": f"Kopi {i}", "unit": "g", "min_qty": i, "is_active": "on"}).status_code == 302
+                else:
+                    with transaction.atomic():
+                        ledger.receive(kopi.pk, Kind.PURCHASE, 10, 1000)
+    serentak(catat, 6)
     with tenant_context(t.pk):
+        kopi.refresh_from_db()
+        assert (kopi.name, kopi.qty, kopi.value, kopi.unit_cost) == ("Kopi 19", 1000, 100_000, 100)
         susu.refresh_from_db()
         assert susu.entries.exclude(kind=Kind.COST_FIX).count() == 90
         assert (susu.qty, susu.value) == tuple(susu.entries.aggregate(q=Sum("qty"), v=Sum("value")).values())
@@ -399,7 +434,7 @@ process.exit(0);
 
 ```python rusak.py
 """rusak.py <backend proyek> <backend salinan> <folder kerja>. Merusak satu aturan di salinan, lalu memastikan ada test yang gagal.
-Tiga pekerja, masing-masing dengan salinan dan database sementara sendiri."""
+Empat pekerja, masing-masing dengan salinan dan database sementara sendiri."""
 import os
 import shutil
 import subprocess
@@ -410,31 +445,42 @@ from queue import Queue
 
 asli, salinan, kerja = (Path(a).resolve() for a in sys.argv[1:4])
 alat = Path(__file__).with_name("jalankan.py").resolve()
-L, M, V, G = "stock/ledger.py", "stock/models.py", "stock/views.py", "dashboard/templates/dashboard/_menu.html"
+L, M, V = "stock/ledger.py", "stock/models.py", "stock/views.py"
+G, D, F, C = "dashboard/templates/dashboard/_menu.html", "stock/templates/stock/bahan_list.html", "dashboard/forms.py", "dashboard/crud.py"
 RUSAK = [
-    ("stok minus tidak dinilai ulang", L, "minus = item.qty < 0", "minus = False"),
-    ("koreksi HPP kehilangan tanggal dan pencatat", L, "/ qty, minus, **extra)", "/ qty, minus)"),
-    ("stok habis boleh masih bernilai", L, "if revalue or item.qty <= 0:", "if revalue:"),
-    ("koreksi HPP tidak ditulis di buku", L, "_write(item, Kind.COST_FIX, 0, gap, **extra)", "item.value += gap"),
-    ("barang keluar dihitung dari HPP lama", L, "half_up(item.value * owned, item.qty)", "_worth(item.unit_cost, owned)"),
-    ("kelebihan keluar tidak dinilai", L, " - _worth(item.unit_cost, qty - owned)", ""),
+    ("stok minus tidak dinilai ulang", L, "was_minus = item.qty < 0", "was_minus = False"),
+    ("koreksi HPP tidak ditulis di buku", L, "    if fix:\n", "    if False:\n"),
+    ("koreksi HPP kehilangan tanggal dan pencatat", L, 'ref=f"{Kind.COST_FIX}:{uuid.uuid4()}", **extra)',
+     'ref=f"{Kind.COST_FIX}:{uuid.uuid4()}", item=item, business_date=timezone.localdate())'),
+    ("barang keluar dihitung dari HPP lama", L, "(half_up(item.value * owned, item.qty) if owned else 0)", "_worth(item.unit_cost, owned)"),
+    ("kelebihan keluar tidak dinilai", L, " + _worth(item.unit_cost, qty - owned)", ""),
     ("entri bisa dibatalkan dua kali", L, "    if _cancelled(entry):\n        return None\n", ""),
-    ("batal tidak melihat barang yang sudah keluar", L, "revalue = revalue or since.filter(qty__lt=0).exclude(kind=Kind.CANCEL).exists()", "pass"),
-    ("harga dari pembelian yang dibatalkan dipakai", L, "if not _cancelled(e)), None)", "), None)"),
-    ("HPP salah ketik tertinggal", L, "price = None  # tidak ada lagi harga yang sah", "pass"),
+    ("entri yang dibatalkan ikut dihitung", L, "if pk != entry.pk and pk not in void:", "if pk not in void:"),
+    ("pembatalan sebelumnya dilupakan", L, "if pk != entry.pk and pk not in void:", "if pk != entry.pk:"),
+    ("urutan buku terbalik saat dihitung ulang", L, '.order_by("pk").values_list', '.order_by("-pk").values_list'),
+    ("selisih pembatalan tidak dikoreksi", L, "fix = item.value - (before - entry.value)", "fix = 0"),
     ("stok awal dianggap kosong terus", L, "return entries.count() == 2 * entries.filter(kind=Kind.CANCEL).count()", "return True"),
+    ("form Ubah menimpa saldo", M, 'kwargs["update_fields"] = [f.name for f in self._meta.fields if f.editable]', "pass"),
     ("nama kembar diterima", M, "if Item.objects.filter(name=self.name)", "if False and Item.objects.filter(name=self.name)"),
     ("satuan bisa diubah", M, "if self.entries.exists() and", "if False and"),
-    ("minus ikut ditandai menipis", M, "return 0 <= self.qty < self.min_qty", "return self.qty < self.min_qty"),
+    ("minus tidak didahulukan dari menipis", D, "{% elif b.is_low and b.is_active %}", "{% endif %}{% if b.is_low and b.is_active %}"),
+    ("titik ribuan dibuang diam-diam", F, 'if isinstance(value, str) and "." in value:', "if False:"),
+    ("angka yang meragukan diterima", F, r'r"-?[1-9]\d{0,2}(\.\d{3})+"', r'r"[-\d.]+"'),
+    ("tarif pajak membaca 1.000 sebagai 1", F, 'field_classes = {"tax_rate_bp": NumberField}', "field_classes = {}"),
+    ("harga produk membaca 18.000 sebagai 18", C, ", field_classes=numbers)", ")"),
+    ("harga stok awal membaca 180.000 sebagai 180", V, "value = NumberField(label", "value = forms.IntegerField(label"),
     ("manager bisa membuka daftar", V, "class ItemList(OwnerRequired, ListView)", "class ItemList(ListView)"),
     ("manager bisa membuka stok", V, "class ItemStock(OwnerRequired, TemplateView)", "class ItemStock(TemplateView)"),
     ("stok awal bisa diisi dua kali", V, "if not ledger.is_blank(item):", "if False:"),
     ("bahan usaha lain terlihat", V, "Item.objects.order_by", "Item.all_tenants.order_by"),
-    ("jumlah nol diterima", V, "qty = forms.IntegerField(min_value=1,", "qty = forms.IntegerField("),
+    ("jumlah nol diterima", V, "qty = NumberField(min_value=1,", "qty = NumberField("),
     ("menu Stok tidak ditandai", G, 'bagian|slice:":5" == "bahan"', "bagian == 0"),
+    ("tanda Minus hilang dari daftar", D, "{% if b.qty < 0 %} <mark", "{% if False %} <mark"),
 ]
+CRUD = "tests/test_dashboard_crud.py::"
 TEST = ["tests/test_stock.py", "tests/test_stock_pages.py", "tests/test_isolation.py::test_dashboard_never_shows_other_tenant",
-        "tests/test_dashboard_tampilan.py::test_menu_menandai_halaman_yang_dibuka", "tests/test_dashboard_crud.py::test_manager_cannot_open_master_data_pages"]
+        "tests/test_dashboard_tampilan.py::test_menu_menandai_halaman_yang_dibuka", CRUD + "test_manager_cannot_open_master_data_pages",
+        CRUD + "test_angka_boleh_diketik_dengan_titik_ribuan", CRUD + "test_angka_yang_meragukan_ditolak"]
 antre = Queue()
 
 
@@ -470,10 +516,10 @@ def coba(isi):
         antre.put((folder, db))
 
 
-with ThreadPoolExecutor(3) as pekerja:
-    list(pekerja.map(siapkan, range(3)))
+with ThreadPoolExecutor(4) as pekerja:
+    list(pekerja.map(siapkan, range(4)))
     semua = list(pekerja.map(coba, RUSAK))
-    list(pekerja.map(lambda n: pytest(kerja / f"rusak{n}", f"kaffepos_gerbang_rusak{n}", "--create-db"), range(3)))  # menghapus database sementaranya
+    list(pekerja.map(lambda n: pytest(kerja / f"rusak{n}", f"kaffepos_gerbang_rusak{n}", "--create-db"), range(4)))  # menghapus database sementaranya
 for nama, hasil in semua:
     print(f"{hasil:<12} {nama}")
 print(f"{sum(h == 'tertangkap' for _, h in semua)} dari {len(RUSAK)} perusakan tertangkap")
