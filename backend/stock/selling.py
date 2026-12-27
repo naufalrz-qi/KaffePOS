@@ -1,4 +1,4 @@
-"""Penjualan dari HP menggerakkan stok botol outletnya (desain §7.6)."""
+"""Penjualan dan void menggerakkan stok botol outletnya (desain §7.6)."""
 import logging
 from contextlib import contextmanager
 
@@ -44,3 +44,10 @@ def sell(sale):
             if cost is not None:  # tanpa HPP menunya, HPP modifier saja akan membuat labanya terlihat terlalu besar
                 cost += item.qty * sum(extras.get(m.option_id) or 0 for m in item.modifiers.all())
                 SaleItem.objects.filter(pk=item.pk).update(cost=cost)
+
+
+def unsell(sale, actor):
+    """Kembalikan botolnya dengan nilai semula. Bertanggal hari penjualannya, karena laporan hari itu juga tidak menghitungnya lagi."""
+    with _sale_first(sale):
+        for entry in StockEntry.objects.filter(sale=sale).exclude(kind__in=ledger.DERIVED).order_by("-pk"):
+            ledger.cancel(entry, sale=sale, actor=actor, business_date=sale.business_date)

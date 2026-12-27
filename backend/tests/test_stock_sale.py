@@ -5,14 +5,17 @@ import pytest
 from django.db import DatabaseError, connection
 from django.db.models import Sum
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
 
 from catalog.models import Category, ModifierGroup, ModifierOption, Product
 from core.models import Tenant
 from core.tenancy import tenant_context
 from sales.models import Sale, SaleItem
+from sales.shifts import void_sale
 from stock import ledger
 from stock.models import Item, StockEntry
-from tests.test_api_push import kasir, push, sale_event, shift_opened  # noqa: F401
+from tests.test_api_push import kasir, push, sale_event, sale_voided, shift_closed, shift_opened  # noqa: F401
 
 Kind = StockEntry.Kind
 
@@ -158,3 +161,50 @@ def test_push_mengunci_buku_stok_paling_awal(client, auth, kasir, shift, es, bot
     with CaptureQueriesContext(connection) as q:
         push(client, auth, jual(shift, kasir, (es, 1))[1])
     assert dikunci_dulu(q.captured_queries, ["sales_"])
+
+
+def test_void_mengembalikan_botol_dengan_nilai_semula(client, auth, kasir, shift, es, botol):  # noqa: F811
+    pk, event = jual(shift, kasir, (es, 2), (es, 3))
+    push(client, auth, event, jual(shift, kasir, (es, 1))[1])
+    ledger.receive(botol.pk, Kind.SEND, 14, 224_000)  # harga naik sesudah terjual
+    assert push(client, auth, sale_voided(pk, kasir), sale_voided(pk, kasir))[0] == ["ok", "duplicate"]
+    # Seolah tidak pernah terjual: 20 @8.000, terjual 1, lalu masuk 14 seharga 224.000
+    assert isi(botol) == (33, 376_000)
+    batal = StockEntry.objects.filter(kind=Kind.CANCEL)
+    assert sorted((e.qty, e.value) for e in batal) == [(2, 16_000), (3, 24_000)]
+    assert {(e.sale_id, e.actor, e.business_date.isoformat()) for e in batal} == {(pk, kasir, "2026-11-19")}
+    assert Sale.objects.get(pk=pk).flags == ""
+
+
+def test_void_dari_dashboard_mengembalikan_stok(owner_client, owner, auth, kasir, shift, es, botol):  # noqa: F811
+    pk, event = jual(shift, kasir, (es, 2))
+    push(owner_client, auth, event, shift_closed(shift, kasir, counted=0))
+    lama = Sale.objects.get(pk=pk)
+    assert isi(botol) == (18, 144_000)
+    for _ in range(2):
+        assert owner_client.post(reverse("transaksi_detail", args=[pk]), {"alasan": "salah input"}).status_code == 302
+    assert isi(botol) == (20, 160_000) and StockEntry.objects.get(kind=Kind.CANCEL).actor == owner
+    # Transaksi dari sebelum fitur stok dipasang tidak punya entri, jadi tidak ada yang dikembalikan
+    lama.pk, lama.status = uuid.uuid4(), Sale.Status.COMPLETED
+    lama.save(force_insert=True)
+    assert void_sale(lama, by=owner, at=timezone.now(), reason="x") and isi(botol) == (20, 160_000)
+
+
+def test_void_mengunci_buku_stok_lebih_dulu(owner_client, auth, kasir, shift, es, botol):  # noqa: F811
+    (satu, a), (dua, b) = jual(shift, kasir, (es, 1)), jual(shift, kasir, (es, 1))
+    push(owner_client, auth, a, b, shift_closed(shift, kasir, counted=0))
+    with CaptureQueriesContext(connection) as q:
+        push(owner_client, auth, sale_voided(satu, kasir))
+    assert dikunci_dulu(q.captured_queries, ["sales_"])
+    with CaptureQueriesContext(connection) as q:
+        owner_client.post(reverse("transaksi_detail", args=[dua]), {"alasan": "salah input"})
+    assert dikunci_dulu(q.captured_queries, ["UPDATE [sales_sale]"]) and isi(botol) == (20, 160_000)
+
+
+def test_void_tetap_diterima_walaupun_stoknya_gagal(client, auth, kasir, shift, es, botol, monkeypatch):  # noqa: F811
+    pk, event = jual(shift, kasir, (es, 2))
+    push(client, auth, event)
+    monkeypatch.setattr(ledger, "LIMIT", 150_000)  # nilai sesudah dikembalikan menjadi 160.000
+    assert push(client, auth, sale_voided(pk, kasir))[0] == ["ok"]
+    sale = Sale.objects.get(pk=pk)
+    assert (sale.status, sale.flags) == (Sale.Status.VOIDED, "stock_failed") and isi(botol) == (18, 144_000)

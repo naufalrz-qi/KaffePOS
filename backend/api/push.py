@@ -328,7 +328,7 @@ def redeem_cancelled(device, data):
     return "ok"
 
 
-MOVES_STOCK = {"sale.completed"}
+MOVES_STOCK = {"sale.completed", "sale.voided"}
 HANDLERS = {
     "shift.opened": shift_opened,
     "cash.moved": cash_moved,
