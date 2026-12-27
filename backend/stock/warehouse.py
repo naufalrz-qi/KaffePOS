@@ -1,5 +1,6 @@
 """Catatan gudang (desain §7.6). Satu catatan menulis beberapa entri buku stok sekaligus, dan dibatalkan sekaligus."""
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils import timezone
 
 from sales.totals import half_up
@@ -47,8 +48,9 @@ def move(doc, lines):
         ledger.receive(target.pk, doc.kind, qty, worth, **_origin(doc))
 
 
+@transaction.atomic
 def cancel(doc, actor):
-    """Batalkan semua entri satu catatan. False kalau catatannya sudah pernah dibatalkan."""
+    """Batalkan semua entri satu catatan. False kalau catatannya sudah pernah dibatalkan. Kalau satu entri ditolak, semuanya tidak jadi."""
     StockBook.lock()
     if not StockDoc.objects.filter(pk=doc.pk, cancelled_at=None).update(cancelled_at=timezone.now()):
         return False

@@ -29,7 +29,7 @@ File lain tidak boleh diubah.
 
 ## Kontrak
 
-- `LIMIT` = 10^12. Jumlah stok, nilai stok, dan nilai setiap perubahan harus di bawahnya. Kolom database jauh lebih besar dari itu, jadi jumlah di daftar catatan juga selalu muat.
+- `LIMIT` = 10^12. Jumlah stok, nilai stok, dan nilai setiap perubahan harus di bawahnya. Entri COST_FIX tidak diperiksa sendiri: nilainya selisih dari angka yang sudah diperiksa, jadi paling besar tiga kali batas. Kolom database jauh lebih besar dari itu, jadi jumlah di daftar catatan juga selalu muat.
 - `_post` melempar `ValidationError` sebelum menyimpan apa pun. Pesannya: `Angkanya terlalu besar untuk dihitung. Periksa lagi jumlah dan harganya.`
 - Pembatalan yang ditolak menampilkan: `Belum bisa dibatalkan, karena sisa stoknya menjadi terlalu besar untuk dihitung. Batalkan dulu catatan lain yang jumlah atau harganya salah.`
 - `warehouse.cancel` berjalan di dalam savepoint. Kalau satu entri ditolak, entri lain di catatan itu dan tanda batalnya ikut tidak jadi.

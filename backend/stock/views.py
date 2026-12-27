@@ -2,7 +2,7 @@
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db import DataError, transaction
+from django.db import transaction
 from django.db.models import F, Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
@@ -20,6 +20,7 @@ from .forms import CookForm, MoveForm, PaidForm, RecipeForm
 from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry
 
 Kind = StockEntry.Kind
+CANCEL_REFUSED = "Belum bisa dibatalkan, karena sisa stoknya menjadi terlalu besar untuk dihitung. Batalkan dulu catatan lain yang jumlah atau harganya salah."
 
 
 class StockPage(OwnerRequired):
@@ -90,11 +91,18 @@ class ItemStock(StockPage, TemplateView):
             elif not form.is_valid():
                 return self.render_to_response(self.get_context_data(pk=pk, form=form))
             else:
-                ledger.receive(item.pk, Kind.OPENING, form.cleaned_data["qty"], form.cleaned_data["value"], actor=request.user)
+                try:
+                    ledger.receive(item.pk, Kind.OPENING, form.cleaned_data["qty"], form.cleaned_data["value"], actor=request.user)
+                except ValidationError as error:
+                    form.add_error(None, error)
+                    return self.render_to_response(self.get_context_data(pk=pk, form=form))
         elif "cancel" in request.POST:
             opening = ledger.live_opening(item)
             if opening:
-                ledger.cancel(opening, actor=request.user)
+                try:
+                    ledger.cancel(opening, actor=request.user)
+                except ValidationError:
+                    messages.error(request, CANCEL_REFUSED)
         return redirect("bahan_stok", pk=pk)
 
 
@@ -195,8 +203,6 @@ class DocCreate(StockPage, FormView):
                 form.save(self.request.user)
         except ValidationError as error:
             form.add_error(None, error)
-        except (DataError, OverflowError):  # tiap angkanya sah, tetapi hasil kalinya melebihi kolom database
-            form.add_error(None, "Angkanya terlalu besar untuk dihitung. Periksa lagi jumlah dan harganya.")
         else:
             return redirect("catatan", pk=form.cleaned_data["id"])
         return self.form_invalid(form)
@@ -218,7 +224,10 @@ class DocDetail(StockPage, TemplateView):
         StockBook.lock()  # sebelum catatannya dibaca, supaya yang baru saja dibatalkan orang lain tidak ikut terbayar
         doc = get_object_or_404(StockDoc, pk=pk)
         if "cancel" in request.POST:
-            warehouse.cancel(doc, request.user)
+            try:
+                warehouse.cancel(doc, request.user)
+            except ValidationError:
+                messages.error(request, CANCEL_REFUSED)
         elif "pay" in request.POST and doc.kind == StockDoc.Kind.PURCHASE and not doc.cancelled_at:
             form = PaidForm(request.POST, doc=doc)
             if not form.is_valid():

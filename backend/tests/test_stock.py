@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.db.models import Sum
 
 from catalog.models import Category, Product
@@ -213,3 +214,21 @@ def test_setiap_perubahan_stok_memegang_kunci_usaha(kopi, tctx):
     pakai(kopi, 1)
     kopi.save()
     assert list(StockBook.objects.values_list("pk", "version")) == [(tctx.pk, 3)]
+
+
+@pytest.mark.parametrize("keluar, masuk, nilai", [
+    (0, ledger.LIMIT, 1), (0, 1, ledger.LIMIT), (100, 1, ledger.LIMIT // 50), (1, 1, ledger.LIMIT)])
+def test_angka_di_luar_batas_ditolak_tanpa_menyimpan(kopi, keluar, masuk, nilai):
+    """Jumlah, nilai, nilai stok yang minus, dan harga saat stoknya tepat menjadi 0."""
+    if keluar:
+        ledger.issue(kopi.pk, Kind.USE, keluar)
+    with pytest.raises(ValidationError, match="terlalu besar"):
+        ledger.receive(kopi.pk, Kind.PURCHASE, masuk, nilai)
+    kopi.refresh_from_db()
+    assert (kopi.qty, kopi.value, kopi.unit_cost, kopi.entries.count()) == (-keluar, 0, None, bool(keluar))
+
+
+def test_angka_tepat_di_bawah_batas_tersimpan(kopi):
+    ledger.receive(kopi.pk, Kind.PURCHASE, 1, ledger.LIMIT - 1)
+    kopi.refresh_from_db()
+    assert kopi.unit_cost == kopi.value == ledger.LIMIT - 1

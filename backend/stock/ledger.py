@@ -5,6 +5,7 @@ stok sekarang. Selisih karena stok minus atau pembatalan ditulis sebagai entri C
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from sales.totals import half_up
@@ -12,6 +13,7 @@ from sales.totals import half_up
 from .models import Item, StockBook, StockEntry
 
 Kind = StockEntry.Kind
+LIMIT = 10**12  # jumlah dan nilai satu barang harus di bawah ini, supaya hitungannya dan jumlah di daftar tidak melebihi kolom database
 DERIVED = (Kind.CANCEL, Kind.COST_FIX)  # ditulis oleh hitungan sendiri, jadi tidak dihitung ulang dan tidak bisa dibatalkan
 
 
@@ -54,7 +56,9 @@ def _take(item, qty):
 
 
 def _post(item, kind, qty, value, fix=0, ref=None, business_date=None, **extra):
-    """Simpan barang, tulis entrinya, lalu koreksi HPP-nya kalau ada."""
+    """Simpan barang, tulis entrinya, lalu koreksi HPP-nya kalau ada. ValidationError kalau angkanya melewati LIMIT, sebelum ada yang tersimpan."""
+    if max(abs(item.qty), abs(item.value), abs(value)) >= LIMIT:
+        raise ValidationError("Angkanya terlalu besar untuk dihitung. Periksa lagi jumlah dan harganya.")
     item.save(update_fields=["qty", "value", "unit_cost"])
     extra |= {"item": item, "business_date": business_date or timezone.localdate()}
     entry = StockEntry.objects.create(kind=kind, qty=qty, value=value, ref=ref or f"{kind}:{uuid.uuid4()}", **extra)

@@ -448,3 +448,22 @@ def test_nama_panjang_dipecah_supaya_angkanya_terlihat_di_hp(owner_client, resep
     for url in (*map(reverse, ("bahan_list", "botol_list", "resep_list", "racik_list")), resep, catatan):
         html = owner_client.get(url).content.decode()
         assert html.count('<th class="barang">') == 1 and html.count('<td class="barang">') == html.count("<tr>") - 1 > 0, url
+
+
+def test_stok_awal_dan_pembatalan_dengan_angka_terlalu_besar_ditolak(owner_client, kopi, es):
+    """Tiap angkanya sah. Yang terlalu besar baru hasilnya, saat stok minus dinilai dengan harga yang salah ketik."""
+    ledger.receive(kopi.pk, Kind.OPENING, 10**9, 10**9)
+    ledger.issue(kopi.pk, Kind.USE, 10**9)
+    ledger.receive(kopi.pk, Kind.PURCHASE, 1, 10**11)
+    r = owner_client.post(reverse("bahan_stok", args=[kopi.pk]), {"cancel": 1}, follow=True)
+    assert "Belum bisa dibatalkan" in r.content.decode() and ledger.live_opening(kopi)
+    beli_awal = owner_client.post(reverse("pembelian_create"), beli((kopi, 1000, 10**6, 10**9), (es, 1, 24, 96_000))).url
+    ledger.issue(kopi.pk, Kind.USE, 10**9)
+    r = owner_client.post(beli_awal, {"cancel": 1}, follow=True)
+    assert "Belum bisa dibatalkan" in r.content.decode() and "Batalkan catatan</button>" in r.content.decode()
+    assert not StockDoc.objects.get().cancelled_at and not StockEntry.objects.filter(kind=Kind.CANCEL).exists() and Item.bottle(es).qty == 24
+    susu = Item.objects.create(name="Susu")
+    ledger.cancel(ledger.receive(susu.pk, Kind.OPENING, 1, 1))
+    ledger.issue(susu.pk, Kind.USE, 10**9)
+    r = owner_client.post(reverse("bahan_stok", args=[susu.pk]), {"opening": 1, "qty": 1, "value": 10**11})
+    assert r.status_code == 200 and "Angkanya terlalu besar untuk dihitung." in r.content.decode() and not ledger.live_opening(susu)

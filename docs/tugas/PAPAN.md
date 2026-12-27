@@ -14,7 +14,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 8. Papan sebelumnya: `doc
 | T68 | Baris yang sudah tidak ada di form tidak hilang diam-diam | C | T66 | Selesai |
 | T69 | Form catatan selalu menjawab dengan pesan yang benar | C | T68 | Selesai |
 | T70 | Nama yang panjang tidak mendorong angka stok keluar layar HP | A | T69 | Selesai |
-| T71 | Angka yang terlalu besar ditolak di buku stok | C | T70 | Siap |
+| T71 | Angka yang terlalu besar ditolak di buku stok | C | T70 | Selesai |
 | T72 | Resep yang sudah berubah tidak tertimpa form lama | C | T71 | Siap |
 | T73 | Nama pemasok dan outlet yang panjang tidak mendorong angka keluar layar HP | A | T72 | Siap |
 
