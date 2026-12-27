@@ -7,8 +7,8 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 7. Papan sebelumnya: `doc
 | T52 | PRD dan desain teknis memuat stok, HPP, dan keuangan | A | - | Selesai |
 | T53 | Buku stok menghitung stok dan HPP rata-rata | C | T52 | Selesai |
 | T54 | Owner mengelola daftar bahan di menu Stok | B | T53 | Selesai |
-| T55 | Owner mengisi stok awal dan melihat riwayat stok | C | T54 | Dikerjakan |
-| T56 | Gerbang buku stok | C | T52, T53, T54, T55 | Siap |
+| T55 | Owner mengisi stok awal dan melihat riwayat stok | C | T54 | Selesai |
+| T56 | Gerbang buku stok | C | T52, T53, T54, T55 | Dikerjakan |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -41,4 +41,5 @@ Hitungan:
 - Semua kartu sudah dicoba berurutan di salinan bersih, termasuk semua perintah T56: lebih dari 30.000 langkah acak cocok, permintaan bersamaan tidak menggandakan stok, 11 halaman tanpa salah di 7 ukuran layar, 20 perusakan tertangkap, dan 316 test lulus.
 - Percobaan itu menemukan dua cacat yang sudah diperbaiki di dalam kartu: barang yang keluar sebelum harganya diketahui membuat hitungan gagal, dan isi menu Kelola keluar dari layar 960 px karena tergeser tautan Stok.
 - T53 diperbaiki saat dikerjakan (27 Desember 2026): koreksi HPP dari barang masuk sekarang memakai tanggal dan pencatat yang sama dengan barang masuknya. Sebelumnya selalu bertanggal hari ini tanpa pencatat, sehingga bisa jatuh di periode laporan yang salah. Kartu, test, dan §7.6 ikut diperbarui.
+- Untuk Paket 8 (dari T55): stok awal yang dibatalkan setelah sebagian stoknya terpakai tidak bisa diisi ulang, padahal teks konfirmasinya menjanjikan bisa. Sekarang belum bisa terjadi, karena belum ada halaman yang mengurangi stok. Putuskan sebelum halaman racik dibuat: tolak pembatalannya, atau izinkan isi ulang.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.

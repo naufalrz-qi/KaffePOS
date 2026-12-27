@@ -51,3 +51,29 @@ def test_daftar_menandai_menipis_minus_dan_nonaktif(owner_client, kopi):
     assert '<mark class="bahaya">-1 g</mark>' in owner_client.get(reverse("bahan_list")).content.decode()
     Item.objects.create(name="Sirup lama", is_active=False)
     assert baris(owner_client, "Sirup lama") == "Sirup lama Nonaktif 0 g - 0 Ubah"
+
+
+def test_stok_awal_diisi_sekali_dan_bisa_dibatalkan(owner_client, owner, kopi):
+    url = reverse("bahan_stok", args=[kopi.pk])
+    assert "Simpan stok awal" in owner_client.get(url).content.decode()
+    assert owner_client.post(url, {"opening": 1, "qty": 1000, "value": 180_000}).url == url
+    html = owner_client.get(url).content.decode()
+    assert "Simpan stok awal" not in html and "180.000 / kg" in html and "Pak Owner" in html
+    assert html.count('aria-current="page">Stok</a>') == 2
+    r = owner_client.post(url, {"opening": 1, "qty": 1000, "value": 180_000}, follow=True)  # tombol tertekan dua kali
+    assert "Stok awal sudah diisi." in r.content.decode()
+    kopi.refresh_from_db()
+    assert (kopi.qty, kopi.value) == (1000, 180_000)
+    owner_client.post(url, {"cancel": 1})
+    owner_client.post(url, {"cancel": 1})
+    kopi.refresh_from_db()
+    assert (kopi.qty, kopi.value, kopi.unit_cost) == (0, 0, None)
+    html = owner_client.get(url).content.decode()
+    assert "Simpan stok awal" in html and "Batalkan stok awal" not in html and "Dibatalkan" in html
+
+
+@pytest.mark.parametrize("salah", [{"qty": 0}, {"qty": -5}, {"qty": ""}, {"qty": "1,5"}, {"value": 0}, {"value": 10**12}])
+def test_stok_awal_salah_ditolak(owner_client, kopi, salah):
+    r = owner_client.post(reverse("bahan_stok", args=[kopi.pk]), {"opening": 1, "qty": 1000, "value": 180_000} | salah)
+    assert r.status_code == 200 and 'class="errorlist"' in r.content.decode()
+    assert not kopi.entries.exists()

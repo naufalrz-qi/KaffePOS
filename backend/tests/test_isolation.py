@@ -54,6 +54,8 @@ def test_dashboard_never_shows_other_tenant(client, two_tenants):
     assert "RAHASIA" not in client.post(reverse("member_list"), {"cari": "RAHASIA member"}).content.decode().replace('"RAHASIA member"', "")
     detail = reverse("member_detail", args=[two_tenants["b"]["member"].pk])
     assert client.get(detail).status_code == client.post(detail, {"card": 1}).status_code == 404
+    stok = reverse("bahan_stok", args=[two_tenants["b"]["objects"]["bahan"].pk])
+    assert client.get(stok).status_code == client.post(stok, {"opening": 1, "qty": 1, "value": 1}).status_code == 404
 
 
 def test_api_snapshot_never_contains_other_tenant(client, two_tenants):
