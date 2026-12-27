@@ -164,6 +164,8 @@ KaffePOS/
 | `stock_item` | name, unit (g/ml/pcs), min_qty, is_active, product_id & outlet_id (hanya botol jadi; outlet NULL = gudang), qty, value (Rupiah), unit_cost (HPP per satuan, `decimal(18,6)`, NULL = belum diketahui) | index product_id, outlet_id |
 | `stock_stockentry` | item_id, doc_id (NULL untuk stok awal), at, business_date, kind, qty (+/−), value (+/−), ref, actor_id | unik (tenant, ref); index item_id, doc_id |
 | `stock_stockdoc` | kind (PURCHASE/COOK/SEND/RETURN), business_date, at, actor_id, note, supplier, paid_on (NULL = belum dibayar), product_id, planned, outlet_id, cancelled_at | index (tenant, kind, business_date) |
+| `stock_recipe` | product_id, yield_qty | unik product_id |
+| `stock_recipeline` | recipe_id, item_id, qty | unik (recipe_id, item_id) |
 | `stock_stockbook` | tenant_id (PK), version (naik setiap kali stok berubah) | — |
 
 - `kind`: OPENING, PURCHASE, USE, COOK, SEND, RETURN, CANCEL, COST_FIX.
@@ -489,6 +491,7 @@ Django templates + satu file CSS ringan tanpa proses build (Pico.css). Tanpa HTM
 | `/laporan/…` | Penjualan (termasuk pajak terkumpul & omzet sebelum pajak), produk & modifier, kategori, metode bayar, staf, shift, void & diskon; ekspor `.xlsx` |
 | `/transaksi/`, `/transaksi/<id>/` | Cari no struk, filter, hanya yang perlu ditinjau; detail transaksi; void oleh owner (§7.5) |
 | `/bahan/`, `/bahan/<id>/stok/` | Stok bahan, stok awal, dan riwayatnya (§7.6); hanya owner |
+| `/resep/`, `/resep/<id produk>/` | Takaran sekali racik dan perkiraan HPP per menu; perubahannya masuk audit log; hanya owner |
 | `/botol/`, `/botol/<id produk>/` | Stok botol di gudang dan tiap outlet, HPP, dan harga jual. Alamat kedua menuju riwayat botol itu di gudang; hanya owner |
 | `/outlet`, `/device`, `/menu`, `/staf`, `/stamp`, `/member`, `/audit`, `/usaha` | Kelola data master, member, audit log, profil usaha |
 

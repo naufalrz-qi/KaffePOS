@@ -1,0 +1,9 @@
+{% extends "stock/base.html" %}
+{% block isi %}
+<h2>Resep {{ product.name }}</h2>
+<form method="post">{% csrf_token %}{% include "stock/_isian.html" %}
+<p><small>Isi takaran untuk sekali racik, termasuk botol, tutup, dan label. Bahan yang tidak dipakai dikosongkan.</small></p>
+{% if form.rows %}{% include "stock/_baris.html" with judul="Takaran" %}{% else %}<p>Belum ada bahan. <a href="{% url 'bahan_create' %}">Tambah bahan</a> dulu.</p>{% endif %}
+<button type="submit">Simpan resep</button></form>
+{% if recipe %}<form method="post" onsubmit="return confirm('Hapus resep {{ product.name|escapejs }}? Racik yang sudah dicatat tidak berubah.')">{% csrf_token %}<button name="delete" value="1" class="secondary">Hapus resep</button></form>{% endif %}
+{% endblock %}

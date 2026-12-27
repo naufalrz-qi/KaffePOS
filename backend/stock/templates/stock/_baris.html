@@ -1,0 +1,4 @@
+{# Satu baris isian per barang. Dipakai form resep, kirim, dan retur. `judul` = judul kolom isiannya. #}
+<div class="overflow-auto"><table><thead><tr><th>Barang</th><th>{{ judul }}</th></tr></thead><tbody>
+{% for label, isian in form.rows %}<tr><td>{{ label }}</td><td>{% for f in isian %}{{ f }}{{ f.errors }}{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>

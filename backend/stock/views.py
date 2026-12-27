@@ -1,17 +1,21 @@
 """Halaman stok di dashboard. Hanya owner, karena menampilkan harga modal."""
 from django import forms
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect
-from django.views.generic import ListView, TemplateView, View
+from django.urls import reverse_lazy
+from django.utils.functional import cached_property
+from django.views.generic import FormView, ListView, TemplateView, View
 
 from catalog.models import Product
-from core.models import Outlet
+from core.audit import record
+from core.models import AuditLog, Outlet
 from dashboard.forms import NumberField
 from dashboard.views import OwnerRequired
 
 from . import ledger
-from .models import Item, StockEntry
+from .forms import RecipeForm
+from .models import Item, Recipe, RecipeLine, StockBook, StockEntry
 
 Kind = StockEntry.Kind
 
@@ -19,7 +23,7 @@ Kind = StockEntry.Kind
 class StockPage(OwnerRequired):
     """Halaman di menu Stok. `tab` adalah tautan yang ditandai di stock/base.html."""
     tab = "bahan_list"
-    tabs = [("bahan_list", "Bahan"), ("botol_list", "Botol")]
+    tabs = [("bahan_list", "Bahan"), ("resep_list", "Resep"), ("botol_list", "Botol")]
 
 
 class ItemList(StockPage, ListView):
@@ -89,3 +93,66 @@ class ItemStock(StockPage, TemplateView):
             if opening:
                 ledger.cancel(opening, actor=request.user)
         return redirect("bahan_stok", pk=pk)
+
+
+class RecipeList(StockPage, ListView):
+    template_name = "stock/resep_list.html"
+    tab = "resep_list"
+
+    def get_queryset(self):
+        return Product.objects.filter(is_active=True).defer("photo").order_by("name").select_related("recipe").prefetch_related(
+            Prefetch("recipe__lines", RecipeLine.objects.select_related("item")))
+
+    @staticmethod
+    def figures(menu):
+        """(resep, HPP, selisih, persen selisih). None kalau belum bisa dihitung."""
+        recipe = getattr(menu, "recipe", None)
+        if recipe is None or recipe.unit_cost is None:
+            return recipe, None, None, None
+        margin = menu.price - round(recipe.unit_cost)
+        return recipe, round(recipe.unit_cost), margin, round(100 * margin / menu.price) if menu.price else 0
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["rows"] = [(menu, *self.figures(menu)) for menu in context["object_list"]]
+        return context
+
+
+class RecipeEdit(StockPage, FormView):
+    template_name = "stock/resep_form.html"
+    form_class = RecipeForm
+    tab = "resep_list"
+    success_url = reverse_lazy("resep_list")
+
+    @cached_property
+    def product(self):
+        return get_object_or_404(Product.objects.defer("photo"), pk=self.kwargs["pk"])
+
+    @cached_property
+    def recipe(self):
+        return Recipe.objects.filter(product=self.product).first()
+
+    def get_form_kwargs(self):
+        return super().get_form_kwargs() | {"recipe": self.recipe}
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(product=self.product, recipe=self.recipe, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        StockBook.lock()  # dua penyimpanan resep yang sama bergantian, bukan saling menimpa separuh
+        if "delete" not in request.POST:
+            return super().post(request, *args, **kwargs)
+        if self.recipe:
+            record(AuditLog.Action.UPDATE, self.product, f"Resep {self.product}: dihapus", actor=request.user)
+            self.recipe.delete()
+        return redirect(self.success_url)
+
+    def form_valid(self, form):
+        recipe = self.recipe or Recipe(product=self.product)
+        recipe.yield_qty = form.cleaned_data["yield_qty"]
+        recipe.save()
+        recipe.lines.all().delete()
+        for item, values in form.filled:
+            RecipeLine.objects.create(recipe=recipe, item=item, qty=values["qty"])
+        record(AuditLog.Action.UPDATE, self.product, f"Resep {self.product}: {form.summary()}", actor=self.request.user)
+        return super().form_valid(form)

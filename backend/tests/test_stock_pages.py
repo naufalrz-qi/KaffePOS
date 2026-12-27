@@ -7,7 +7,7 @@ from django.urls import reverse
 from catalog.models import Category, Product
 from core.models import AuditLog
 from stock import ledger
-from stock.models import Item, StockEntry
+from stock.models import Item, Recipe, StockEntry
 
 Kind = StockEntry.Kind
 
@@ -135,3 +135,43 @@ def test_menu_nonaktif_tampil_selama_botolnya_masih_ada(owner_client, es):
     assert "Es Kopi Susu" not in owner_client.get(reverse("botol_list")).content.decode()
     ledger.receive(Item.bottle(es).pk, Kind.OPENING, 3, 24_000)
     assert baris(owner_client, "Es Kopi Susu", "botol_list").startswith("Es Kopi Susu Nonaktif 3")
+
+
+@pytest.fixture
+def dapur(tctx):
+    """Bahan dengan harga dari docs/RENCANA-STOK-KEUANGAN.md bagian 1, dan takaran resepnya untuk 20 botol."""
+    takaran = {}
+    for nama, satuan, isi, harga, dipakai in (("Kopi", "g", 1000, 180_000, 400), ("Susu", "ml", 12_000, 216_000, 3000), ("Gula", "g", 5000, 85_000, 300),
+                                              ("Botol dan tutup", "pcs", 200, 240_000, 20), ("Label", "pcs", 500, 100_000, 20)):
+        bahan = Item.objects.create(name=nama, unit=satuan)
+        ledger.receive(bahan.pk, Kind.OPENING, isi, harga)
+        takaran[f"qty_{bahan.pk.hex}"] = dipakai
+    return takaran
+
+
+def test_resep_menampilkan_perkiraan_hpp(owner_client, dapur, es):
+    assert baris(owner_client, "Es Kopi Susu", "resep_list") == "Es Kopi Susu Belum ada resep - - 18.000 -"
+    url = reverse("resep", args=[es.pk])
+    assert owner_client.post(url, dapur | {"yield_qty": 20}).url == reverse("resep_list")
+    assert baris(owner_client, "Es Kopi Susu", "resep_list") == "Es Kopi Susu 20 botol 7.955 18.000 10.045 (56%)"
+    log = AuditLog.objects.first()
+    assert log.detail == "Resep Es Kopi Susu: 20 botol, Botol dan tutup 20 pcs, Gula 300 g, Kopi 400 g, Label 20 pcs, Susu 3.000 ml"
+    kopi, gula = Item.objects.get(name="Kopi"), Item.objects.get(name="Gula")
+    Item.objects.filter(pk=kopi.pk).update(is_active=False)
+    html = owner_client.get(url).content.decode()
+    assert f'name="qty_{kopi.pk.hex}" value="400"' in html and "Gula (g)" in html  # yang dipakai tetap tampil walaupun nonaktif
+    owner_client.post(url, dapur | {"yield_qty": 20, f"qty_{gula.pk.hex}": ""})
+    assert Recipe.objects.get().lines.count() == 4
+    ledger.cancel(ledger.live_opening(kopi))
+    assert baris(owner_client, "Es Kopi Susu", "resep_list") == "Es Kopi Susu 20 botol - 18.000 -"  # harga kopi tidak diketahui
+    owner_client.post(url, {"delete": 1})
+    assert not Recipe.objects.exists() and AuditLog.objects.first().detail == "Resep Es Kopi Susu: dihapus"
+
+
+def test_resep_salah_ditolak(owner_client, dapur, es):
+    url = reverse("resep", args=[es.pk])
+    for isi, pesan in (({"yield_qty": 20}, "Isi takaran minimal satu bahan."), (dapur, 'class="errorlist"'),
+                       (dapur | {"yield_qty": 0}, 'class="errorlist"'), (dapur | {"yield_qty": 20, next(iter(dapur)): "0,5"}, "Isi dengan bilangan bulat")):
+        r = owner_client.post(url, isi)
+        assert r.status_code == 200 and pesan in r.content.decode()
+    assert not Recipe.objects.exists()

@@ -149,3 +149,26 @@ class StockEntry(TenantScoped):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["tenant", "ref"], name="uniq_stock_ref_per_tenant")]
+
+
+class Recipe(TenantScoped):
+    """Takaran sekali racik. Hanya acuan: racik yang sudah dicatat tidak berubah kalau resepnya diubah."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
+    product = models.OneToOneField("catalog.Product", on_delete=models.PROTECT, related_name="recipe")
+    yield_qty = models.PositiveIntegerField()  # sekali racik jadi berapa botol
+
+    @property
+    def unit_cost(self):
+        """Perkiraan HPP per botol dengan harga bahan sekarang. None kalau ada bahan yang harganya belum diketahui."""
+        lines = [(line.qty, line.item.unit_cost) for line in self.lines.all()]
+        return None if any(cost is None for _, cost in lines) else sum(qty * cost for qty, cost in lines) / self.yield_qty
+
+
+class RecipeLine(TenantScoped):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
+    recipe = models.ForeignKey(Recipe, on_delete=models.CASCADE, related_name="lines")
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="+")
+    qty = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["recipe", "item"], name="uniq_item_per_recipe")]
