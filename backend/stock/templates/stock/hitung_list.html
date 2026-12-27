@@ -1,0 +1,15 @@
+{% extends "stock/base.html" %}{% load rupiah %}
+{% block isi %}
+<h2>Hitung stok</h2>
+<div class="overflow-auto"><table><thead><tr><th class="barang">Lokasi</th><th class="aksi"></th></tr></thead><tbody>
+{% if view.is_owner %}<tr><td class="barang">Gudang</td><td class="aksi"><a href="{% url 'hitung_create' %}" role="button">Hitung</a></td></tr>{% endif %}
+{% for o in outlets %}<tr><td class="barang">{{ o.name }}</td><td class="aksi"><a href="{% url 'hitung_create' o.pk %}" role="button">Hitung</a></td></tr>
+{% empty %}{% if not view.is_owner %}<tr><td colspan="2">Belum ada outlet yang ditugaskan. Minta owner menambahkan outlet di halaman Staf.</td></tr>{% endif %}{% endfor %}
+</tbody></table></div>
+<h4>Catatan terakhir</h4>
+<div class="overflow-auto"><table><thead><tr><th>Tanggal</th><th class="barang">Lokasi</th><th class="barang">Hasil</th></tr></thead><tbody>
+{% for d, lines in rows %}<tr><td><a href="{% url 'catatan' d.pk %}">{{ d.business_date|date:"d/m/Y" }}</a></td><td class="barang">{{ d.outlet.name|default:"Gudang" }}{% if d.cancelled_at %} <mark class="info">Dibatalkan</mark>{% endif %}</td>
+<td class="barang">{% for l in lines %}{% if l.opening %}{{ l.name }}: stok awal {{ l.counted|rupiah }}<br>{% elif l.qty %}{{ l.name }}: {% if l.qty > 0 %}+{% endif %}{{ l.qty|rupiah }}<br>{% endif %}{% endfor %}{{ lines|length }} barang dihitung</td></tr>
+{% empty %}<tr><td colspan="3">Belum pernah dihitung.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

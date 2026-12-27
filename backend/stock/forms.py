@@ -4,6 +4,7 @@ import uuid
 from datetime import timedelta
 
 from django import forms
+from django.db.models import Q
 from django.utils import timezone
 
 from catalog.models import Product
@@ -11,7 +12,7 @@ from core.audit import rupiah
 from dashboard.forms import NumberField
 
 from . import warehouse
-from .models import Item, StockDoc, stocked_menus
+from .models import Item, Recipe, StockDoc, stocked_menus
 
 MAX_BOTTLES = 10**5
 MAX_BACKDATE = 90  # hari
@@ -151,7 +152,7 @@ class DocForm(RowsForm):
 
     def doc(self, actor):
         data = self.cleaned_data
-        return StockDoc(id=data["id"], business_date=data["business_date"], note=data["note"], actor=actor)
+        return StockDoc(id=data["id"], business_date=data.get("business_date") or timezone.localdate(), note=data["note"], actor=actor)
 
 
 class PurchaseForm(DocForm):
@@ -231,6 +232,55 @@ class MoveForm(DocForm):
         doc = self.doc(actor)
         doc.kind, doc.outlet = self.kind, self.outlet
         warehouse.move(doc, [(menu, row["qty"]) for menu, row in self.filled])
+
+
+class PlaceForm(DocForm):
+    """Dasar form untuk barang di satu lokasi. `outlet` None = gudang, yang juga menyimpan bahan."""
+    label, least = "Jumlah", 1
+
+    def __init__(self, *args, outlet, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.outlet = outlet
+        self.bottles = {item.product_id: item for item in Item.objects.exclude(product=None).filter(outlet=outlet)}
+        ingredients = [] if outlet else Item.ingredients.filter(Q(is_active=True) | ~Q(qty=0)).order_by("name")
+        for thing in [*ingredients, *stocked_menus(also=[pk for pk, item in self.bottles.items() if item.qty])]:
+            is_menu = isinstance(thing, Product)
+            self.add_row(thing, f"{thing} ({'botol' if is_menu else thing.unit})",
+                         qty=NumberField(label=self.label, min_value=self.least, max_value=MAX_BOTTLES if is_menu else 10**9))
+
+    def stored(self, thing):
+        """Barang di buku stok. Botol yang belum pernah ada di lokasi ini dibuatkan barisnya."""
+        return thing if isinstance(thing, Item) else Item.bottle(thing, self.outlet)
+
+
+class CountForm(PlaceForm):
+    empty = "Isi hasil hitung minimal satu barang."
+    label, least = "Hasil hitung", 0
+    business_date = None  # selalu hari ini, karena dibandingkan dengan stok sekarang
+
+    def _guess(self, thing):
+        """Perkiraan HPP botol yang belum pernah tercatat masuk di sini: HPP di gudang, atau hitungan resepnya."""
+        if isinstance(thing, Item):
+            return None
+        stored = Item.objects.filter(product=thing, outlet=None).first()
+        recipe = Recipe.objects.filter(product=thing).first()
+        return stored.unit_cost if stored and stored.unit_cost is not None else recipe and recipe.unit_cost
+
+    def clean(self):
+        super().clean()
+        self.lines = []
+        for thing, row in self.filled:
+            item, guess = thing if isinstance(thing, Item) else self.bottles.get(thing.pk), None
+            if row["qty"] is not None and (item is None or item.unit_cost is None) and row["qty"] > (item.qty if item else 0):
+                guess = self._guess(thing)
+                if guess is None:
+                    self.add_error(f"qty_{thing.pk.hex}", "Belum bisa dihitung, karena pembelian, racik, atau stok awalnya di gudang belum dicatat.")
+            self.lines.append((thing, row["qty"], guess))
+
+    def save(self, actor):
+        doc = self.doc(actor)
+        doc.kind, doc.outlet = StockDoc.Kind.COUNT, self.outlet
+        warehouse.count(doc, [(self.stored(thing), counted, guess) for thing, counted, guess in self.lines])
 
 
 class PaidForm(forms.Form):

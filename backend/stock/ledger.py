@@ -23,7 +23,7 @@ def lock(item_id):
     return Item.objects.get(pk=item_id)
 
 
-def _worth(price, qty):
+def worth_of(price, qty):
     """Nilai `qty` barang dalam Rupiah bulat. `price` None = harganya belum diketahui, jadi 0."""
     return int((Decimal(price or 0) * qty).quantize(Decimal(1), ROUND_HALF_UP))
 
@@ -41,7 +41,7 @@ def _add(item, qty, value):
         _set_cost(item, item.value, item.qty)
         return 0
     # Yang terlanjur keluar baru diketahui harganya sekarang, jadi seluruh stok dinilai dengan harga yang baru datang
-    before, item.value = item.value, _worth(Decimal(value) / qty, item.qty)
+    before, item.value = item.value, worth_of(Decimal(value) / qty, item.qty)
     _set_cost(item, value, qty)
     return item.value - before
 
@@ -49,19 +49,19 @@ def _add(item, qty, value):
 def _take(item, qty):
     """Aturan barang keluar. Mengembalikan nilai yang keluar."""
     owned = max(0, min(qty, item.qty))
-    worth = (half_up(item.value * owned, item.qty) if owned else 0) + _worth(item.unit_cost, qty - owned)
+    worth = (half_up(item.value * owned, item.qty) if owned else 0) + worth_of(item.unit_cost, qty - owned)
     item.qty -= qty
     item.value -= worth
     return worth
 
 
-def _post(item, kind, qty, value, fix=0, ref=None, business_date=None, **extra):
+def _post(item, kind, qty, value, fix=0, ref=None, business_date=None, counted=None, **extra):
     """Simpan barang, tulis entrinya, lalu koreksi HPP-nya kalau ada. ValidationError kalau angkanya melewati LIMIT, sebelum ada yang tersimpan."""
     if max(abs(item.qty), abs(item.value), abs(value)) >= LIMIT:
         raise ValidationError("Angkanya terlalu besar untuk dihitung. Periksa lagi jumlah dan harganya.")
     item.save(update_fields=["qty", "value", "unit_cost"])
     extra |= {"item": item, "business_date": business_date or timezone.localdate()}
-    entry = StockEntry.objects.create(kind=kind, qty=qty, value=value, ref=ref or f"{kind}:{uuid.uuid4()}", **extra)
+    entry = StockEntry.objects.create(kind=kind, qty=qty, value=value, counted=counted, ref=ref or f"{kind}:{uuid.uuid4()}", **extra)
     if fix:
         StockEntry.objects.create(kind=Kind.COST_FIX, qty=0, value=fix, ref=f"{Kind.COST_FIX}:{uuid.uuid4()}", **extra)
     return entry

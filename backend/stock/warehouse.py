@@ -48,6 +48,36 @@ def move(doc, lines):
         ledger.receive(target.pk, doc.kind, qty, worth, **_origin(doc))
 
 
+def count(doc, lines):
+    """Samakan stok dengan hasil hitung fisik. `lines`: (barang, hasil hitung, perkiraan HPP kalau HPP-nya belum diketahui)."""
+    doc.save(force_insert=True)
+    for item, counted, guess in lines:
+        item, extra = ledger.lock(item.pk), _origin(doc) | {"counted": counted}
+        missing = item.qty - counted
+        if missing >= 0:  # yang cocok ikut dicatat, sebagai tanda sudah dihitung
+            ledger.issue(item.pk, Kind.COUNT, missing, **extra)
+        else:
+            # Barang yang belum pernah tercatat masuk adalah stok awal, bukan selisih yang menguntungkan
+            kind, price = (Kind.OPENING, guess) if item.unit_cost is None else (Kind.COUNT, item.unit_cost)
+            ledger.receive(item.pk, kind, -missing, ledger.worth_of(price, -missing), **extra)
+
+
+def item_lines(doc):
+    """Isi catatan per barang, urut nama. `doc.moves` diisi views.docs()."""
+    rows = {}
+    for entry in doc.moves:
+        row = rows.setdefault(entry.item_id, {"item": entry.item, "name": entry.item.product or entry.item.name, "qty": 0, "value": 0,
+                                              "counted": None, "opening": False})
+        row["qty"] += entry.qty
+        row["value"] += entry.value
+        if entry.counted is not None:
+            row |= {"counted": entry.counted, "opening": entry.kind == Kind.OPENING}
+    for row in rows.values():
+        if row["counted"] is not None:
+            row["recorded"] = row["counted"] - row["qty"]
+    return sorted(rows.values(), key=lambda row: str(row["name"]).lower())
+
+
 @transaction.atomic
 def cancel(doc, actor):
     """Batalkan semua entri satu catatan. False kalau catatannya sudah pernah dibatalkan. Kalau satu entri ditolak, semuanya tidak jadi."""

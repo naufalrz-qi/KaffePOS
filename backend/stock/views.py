@@ -2,7 +2,7 @@
 sebelum StockPage: isinya terbatas di outlet manager itu, dan tanpa nilai rupiah."""
 from django import forms
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F, Max, Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404, redirect
@@ -19,7 +19,7 @@ from reports.filters import allowed_outlets
 from reports.views import ReportAccess
 
 from . import ledger, warehouse
-from .forms import CookForm, MinimumForm, MoveForm, PaidForm, RecipeForm
+from .forms import CookForm, CountForm, MinimumForm, MoveForm, PaidForm, RecipeForm
 from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry, stocked_menus
 
 Kind = StockEntry.Kind
@@ -30,8 +30,8 @@ class StockPage(OwnerRequired):
     """Halaman di menu Stok. `tab` adalah tautan yang ditandai di stock/base.html."""
     tab = "bahan_list"
     tabs = [("botol_list", "Stok sekarang"), ("bahan_list", "Bahan"), ("pembelian_list", "Pembelian"), ("resep_list", "Resep"),
-            ("racik_list", "Racik"), ("kirim_list", "Kirim")]
-    manager_tabs = ["botol_list"]
+            ("racik_list", "Racik"), ("kirim_list", "Kirim"), ("hitung_list", "Hitung stok")]
+    manager_tabs = ["botol_list", "hitung_list"]
 
     @property
     def is_owner(self):
@@ -74,11 +74,15 @@ class BottleList(ReportAccess, StockPage, TemplateView):
 
 
 class AtPlace:
-    """Form untuk satu lokasi. Tanpa ID outlet di alamatnya berarti gudang."""
+    """Form untuk satu lokasi. Tanpa ID outlet di alamatnya berarti gudang, yang hanya untuk owner."""
 
     @cached_property
     def outlet(self):
-        return get_object_or_404(bottle_outlets(self.request.user), pk=self.kwargs["pk"]) if "pk" in self.kwargs else None
+        if "pk" in self.kwargs:
+            return get_object_or_404(bottle_outlets(self.request.user), pk=self.kwargs["pk"])
+        if not self.is_owner:
+            raise PermissionDenied
+        return None
 
     @property
     def place(self):
@@ -158,7 +162,7 @@ class ItemStock(StockPage, TemplateView):
                     return self.render_to_response(self.get_context_data(pk=pk, form=form))
         elif "cancel" in request.POST:
             opening = ledger.live_opening(item)
-            if opening:
+            if opening and not opening.doc_id:  # yang dari hitung stok dibatalkan di catatannya
                 try:
                     ledger.cancel(opening, actor=request.user)
                 except ValidationError:
@@ -232,11 +236,18 @@ class RecipeEdit(StockPage, FormView):
         return super().form_valid(form)
 
 
-def docs():
-    """Catatan gudang. `masuk` dan `nilai` = jumlah dan nilai barang yang masuk di catatan itu."""
+def docs(user):
+    """Catatan gudang yang boleh dilihat `user`. Manager hanya melihat hitung stok di outletnya, karena catatan lain berisi harga modal.
+    `masuk` dan `nilai` = jumlah dan nilai barang yang masuk di catatan itu, `moves` = entrinya tanpa yang ditulis hitungan sendiri."""
     incoming = Q(entries__kind=F("kind"), entries__qty__gt=0)
-    return StockDoc.objects.select_related("actor", "product", "outlet").defer("product__photo", "outlet__qris_image").annotate(
-        masuk=Sum("entries__qty", filter=incoming), nilai=Sum("entries__value", filter=incoming))
+    moves = StockEntry.objects.exclude(kind__in=ledger.DERIVED).select_related("item__product", "item__outlet").defer(
+        "item__product__photo", "item__outlet__qris_image").order_by("pk")
+    found = StockDoc.objects.select_related("actor", "product", "outlet").defer("product__photo", "outlet__qris_image").annotate(
+        masuk=Sum("entries__qty", filter=incoming), nilai=Sum("entries__value", filter=incoming)).prefetch_related(
+        Prefetch("entries", moves, to_attr="moves"))
+    if user.role != User.Role.OWNER:
+        found = found.filter(kind=StockDoc.Kind.COUNT, outlet__in=allowed_outlets(user))
+    return found
 
 
 class DocList(StockPage, ListView):
@@ -244,7 +255,7 @@ class DocList(StockPage, ListView):
 
     def get_queryset(self):
         # ponytail: 100 catatan terakhir saja, tambah halaman kalau ada yang butuh lebih
-        return docs().filter(kind__in=self.kinds).order_by("-business_date", "-at")[:100]
+        return docs(self.request.user).filter(kind__in=self.kinds).order_by("-business_date", "-at")[:100]
 
 
 class DocCreate(StockPage, FormView):
@@ -271,21 +282,20 @@ class DocCreate(StockPage, FormView):
         return self.form_invalid(form)
 
 
-class DocDetail(StockPage, TemplateView):
+class DocDetail(ReportAccess, StockPage, TemplateView):
     template_name = "stock/catatan.html"
     TABS = {StockDoc.Kind.PURCHASE: "pembelian_list", StockDoc.Kind.COOK: "racik_list",
-            StockDoc.Kind.SEND: "kirim_list", StockDoc.Kind.RETURN: "kirim_list"}
+            StockDoc.Kind.SEND: "kirim_list", StockDoc.Kind.RETURN: "kirim_list", StockDoc.Kind.COUNT: "hitung_list"}
 
     def get_context_data(self, pk, **kwargs):
-        doc = get_object_or_404(docs(), pk=pk)
+        doc = get_object_or_404(docs(self.request.user), pk=pk)
         self.tab = self.TABS[doc.kind]
-        entries = doc.entries.exclude(kind__in=ledger.DERIVED).select_related("item__product", "item__outlet").defer(
-            "item__product__photo", "item__outlet__qris_image").order_by("pk")
-        return super().get_context_data(**{"doc": doc, "entries": entries, "form": PaidForm(doc=doc)} | kwargs)
+        lines = warehouse.item_lines(doc) if doc.kind == StockDoc.Kind.COUNT else None
+        return super().get_context_data(**{"doc": doc, "entries": doc.moves, "lines": lines, "form": PaidForm(doc=doc)} | kwargs)
 
     def post(self, request, pk):
         StockBook.lock()  # sebelum catatannya dibaca, supaya yang baru saja dibatalkan orang lain tidak ikut terbayar
-        doc = get_object_or_404(StockDoc, pk=pk)
+        doc = get_object_or_404(docs(request.user), pk=pk)
         if "cancel" in request.POST:
             try:
                 warehouse.cancel(doc, request.user)
@@ -360,3 +370,25 @@ class MoveCreate(DocCreate):
     def get_context_data(self, **kwargs):
         title = f"Kirim ke {self.outlet.name}" if self.kind == StockDoc.Kind.SEND else f"Retur dari {self.outlet.name}"
         return super().get_context_data(title=title, **kwargs)
+
+
+class CountList(ReportAccess, DocList):
+    template_name = "stock/hitung_list.html"
+    kinds = [StockDoc.Kind.COUNT]
+    tab = "hitung_list"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(outlets=bottle_outlets(self.request.user), **kwargs)
+        context["rows"] = [(doc, warehouse.item_lines(doc)) for doc in context["object_list"]]
+        return context
+
+
+class CountCreate(ReportAccess, AtPlace, DocCreate):
+    template_name = "stock/kirim_form.html"
+    form_class = CountForm
+    tab = "hitung_list"
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(
+            title=f"Hitung stok {self.place}", judul="Hasil hitung", kosong="Belum ada barang yang bisa dihitung.",
+            hint="Hitung saat tidak ada yang jualan. Isi 0 kalau habis, dan kosongkan yang tidak dihitung.", **kwargs)

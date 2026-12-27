@@ -6,18 +6,22 @@
 {% if doc.kind == "PURCHASE" %}Total: <strong>{{ doc.nilai|rupiah }}</strong><br>{% endif %}
 {% if doc.product %}Menu: <strong>{{ doc.product.name }}</strong>, takaran untuk <strong>{{ doc.planned|rupiah }} botol</strong><br>
 Jadi: <strong>{{ doc.masuk|rupiah }} botol</strong><br>HPP per botol: <strong>{{ doc.bottle_cost|rupiah }}</strong><br>{% endif %}
-{% if doc.outlet %}Outlet: <strong>{{ doc.outlet.name }}</strong><br>{% endif %}
+{% if lines is not None %}Lokasi: <strong>{{ doc.outlet.name|default:"Gudang" }}</strong><br>{% elif doc.outlet %}Outlet: <strong>{{ doc.outlet.name }}</strong><br>{% endif %}
 {% if doc.supplier %}Beli di: <strong>{{ doc.supplier }}</strong><br>{% endif %}
 {% if doc.note %}Catatan: <strong>{{ doc.note }}</strong><br>{% endif %}
 Dicatat oleh {{ doc.actor.display_name }}, {{ doc.at|date:"d/m/Y H:i" }}
 </p>
-<div class="overflow-auto"><table><thead><tr><th class="barang">Barang</th><th class="angka">Jumlah</th><th class="angka">Nilai</th><th class="angka">Per satuan</th></tr></thead><tbody>
+{% if lines is not None %}<div class="overflow-auto"><table><thead><tr><th class="barang">Barang</th><th class="angka">Tercatat</th><th class="angka">Dihitung</th><th class="angka">Selisih</th>{% if view.is_owner %}<th class="angka">Nilai</th>{% endif %}</tr></thead><tbody>
+{% for l in lines %}<tr><td class="barang">{% if view.is_owner %}<a href="{% url 'bahan_stok' l.item.pk %}">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}{% if l.opening %} <mark class="info">Stok awal</mark>{% endif %}</td>
+<td class="angka">{{ l.recorded|rupiah }}</td><td class="angka">{{ l.counted|rupiah }}</td><td class="angka">{% if l.qty > 0 %}+{% endif %}{{ l.qty|rupiah }}</td>{% if view.is_owner %}<td class="angka">{% if l.value > 0 %}+{% endif %}{{ l.value|rupiah }}</td>{% endif %}</tr>{% endfor %}
+</tbody></table></div>
+{% else %}<div class="overflow-auto"><table><thead><tr><th class="barang">Barang</th><th class="angka">Jumlah</th><th class="angka">Nilai</th><th class="angka">Per satuan</th></tr></thead><tbody>
 {% for e in entries %}<tr><td class="barang"><a href="{% url 'bahan_stok' e.item_id %}">{{ e.item }}</a>{% if e.item.qty < 0 %} <mark class="bahaya">Stok minus</mark>{% endif %}</td>
 <td class="angka">{% if e.qty > 0 %}+{% endif %}{{ e.qty|rupiah }} {{ e.item.unit }}</td><td class="angka">{% if e.value > 0 %}+{% endif %}{{ e.value|rupiah }}</td><td class="angka">{{ e.price_label }}</td></tr>{% endfor %}
-</tbody></table></div>
+</tbody></table></div>{% endif %}
 {% if not doc.cancelled_at %}
 {% if doc.kind == "PURCHASE" %}<form method="post">{% csrf_token %}{{ form.as_div }}<button type="submit" name="pay" value="1">Simpan pembayaran</button></form>{% endif %}
-<p><small>Salah catat? Batalkan, lalu catat ulang. Kalau barangnya sudah dipakai di catatan lain, catatan itu perlu dibatalkan dan dicatat ulang juga supaya HPP-nya ikut benar.</small></p>
+<p><small>{% if lines is not None %}Salah hitung? Batalkan, lalu hitung ulang.{% else %}Salah catat? Batalkan, lalu catat ulang. Kalau barangnya sudah dipakai di catatan lain, catatan itu perlu dibatalkan dan dicatat ulang juga supaya HPP-nya ikut benar.{% endif %}</small></p>
 <form method="post" onsubmit="return confirm('Batalkan catatan ini? Stoknya kembali seperti sebelum dicatat.')">{% csrf_token %}<button name="cancel" value="1" class="secondary">Batalkan catatan</button></form>
 {% endif %}
 {% endblock %}

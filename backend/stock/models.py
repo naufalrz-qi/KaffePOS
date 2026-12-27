@@ -104,7 +104,7 @@ class Item(TenantScoped):
 
 
 class StockDoc(TenantScoped):
-    """Satu catatan gudang: pembelian, racik, kirim, atau retur. Barang dan nilainya ada di buku stok (`entries`).
+    """Satu catatan gudang: pembelian, racik, kirim, retur, atau hitung stok. Barang dan nilainya ada di buku stok (`entries`).
     Salah catat dibatalkan lewat warehouse.cancel(), tidak diubah dan tidak dihapus."""
 
     class Kind(models.TextChoices):  # sama dengan StockEntry.Kind untuk barang yang masuk
@@ -112,6 +112,7 @@ class StockDoc(TenantScoped):
         COOK = "COOK", "Racik"
         SEND = "SEND", "Kirim ke outlet"
         RETURN = "RETURN", "Retur ke gudang"
+        COUNT = "COUNT", "Hitung stok"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
     kind = models.CharField(max_length=10, choices=Kind.choices)
@@ -123,7 +124,7 @@ class StockDoc(TenantScoped):
     paid_on = models.DateField(null=True)  # pembelian: null = belum dibayar
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, null=True, related_name="+")  # racik
     planned = models.PositiveIntegerField(null=True)  # racik: takaran resepnya untuk berapa botol
-    outlet = models.ForeignKey("core.Outlet", on_delete=models.PROTECT, null=True, related_name="+")  # kirim dan retur
+    outlet = models.ForeignKey("core.Outlet", on_delete=models.PROTECT, null=True, related_name="+")  # kirim, retur, dan hitung stok (kosong = gudang)
     cancelled_at = models.DateTimeField(null=True)
 
     class Meta:
@@ -146,6 +147,7 @@ class StockEntry(TenantScoped):
         SEND = "SEND", "Kirim ke outlet"
         RETURN = "RETURN", "Retur ke gudang"
         SALE = "SALE", "Penjualan"
+        COUNT = "COUNT", "Hitung stok"
         CANCEL = "CANCEL", "Dibatalkan"
         COST_FIX = "COST_FIX", "Koreksi HPP"
 
@@ -156,6 +158,7 @@ class StockEntry(TenantScoped):
     kind = models.CharField(max_length=10, choices=Kind.choices)
     qty = models.BigIntegerField()
     value = models.BigIntegerField()
+    counted = models.BigIntegerField(null=True)  # hitung stok: hasil hitung fisiknya. `qty` adalah bedanya dengan catatan
     ref = models.CharField(max_length=60)  # membuat setiap kejadian hanya bisa masuk sekali
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+")
     doc = models.ForeignKey(StockDoc, on_delete=models.PROTECT, null=True, related_name="entries")

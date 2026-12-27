@@ -27,5 +27,8 @@ urlpatterns = [
     path("kirim/", views.MoveList.as_view(), name="kirim_list"),
     path("kirim/baru/<uuid:pk>/", views.MoveCreate.as_view(), name="kirim_create"),
     path("retur/baru/<uuid:pk>/", views.MoveCreate.as_view(kind=Kind.RETURN), name="retur_create"),
+    path("hitung/", views.CountList.as_view(), name="hitung_list"),
+    path("hitung/baru/", views.CountCreate.as_view(), name="hitung_create"),
+    path("hitung/baru/<uuid:pk>/", views.CountCreate.as_view(), name="hitung_create"),
     *crud(Item, ["name", "unit", "min_qty", "is_active"], [], "bahan", "Bahan", manager="ingredients")[1:],  # daftarnya punya halaman sendiri
 ]
