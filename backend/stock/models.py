@@ -41,6 +41,13 @@ class Item(TenantScoped):
         if self.entries.exists() and Item.objects.get(pk=self.pk).unit != self.unit:
             raise ValidationError({"unit": "Satuan tidak bisa diubah karena barang ini sudah punya riwayat stok."})
 
+    def save(self, *args, **kwargs):
+        if not self._state.adding and kwargs.get("update_fields") is None:
+            # Stok, nilai, dan HPP hanya ditulis ledger.py. Tanpa ini, form Ubah menimpanya dengan angka saat form dibaca.
+            kwargs["update_fields"] = [f.name for f in self._meta.fields if f.editable]
+            Item.objects.filter(pk=self.pk).update(qty=models.F("qty"))  # kunci dulu seperti ledger.lock, supaya tidak deadlock
+        super().save(*args, **kwargs)
+
     @property
     def is_low(self):
         return 0 <= self.qty < self.min_qty

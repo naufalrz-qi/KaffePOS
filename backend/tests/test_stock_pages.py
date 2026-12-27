@@ -41,6 +41,18 @@ def test_satuan_terkunci_setelah_ada_riwayat(owner_client, kopi):
     assert owner_client.post(reverse("bahan_update", args=[kopi.pk]), data | {"unit": "g"}).status_code == 302
 
 
+def test_form_ubah_tidak_menimpa_gerakan_stok(owner_client, kopi, monkeypatch):
+    periksa = Item.clean
+
+    def clean(self):  # stok masuk tersimpan sesudah form dibaca dan sebelum form disimpan
+        periksa(self)
+        ledger.receive(kopi.pk, Kind.OPENING, 1000, 180_000)
+    monkeypatch.setattr(Item, "clean", clean)
+    r = owner_client.post(reverse("bahan_update", args=[kopi.pk]), {"name": "Kopi Gayo", "unit": "g", "min_qty": 0, "is_active": "on"})
+    kopi.refresh_from_db()
+    assert r.status_code == 302 and (kopi.name, kopi.qty, kopi.value, kopi.unit_cost) == ("Kopi Gayo", 1000, 180_000, 180)
+
+
 def test_daftar_menandai_menipis_minus_dan_nonaktif(owner_client, kopi):
     ledger.receive(kopi.pk, Kind.OPENING, 1200, 216_000)
     assert baris(owner_client, "Kopi") == "Kopi 1.200 g 180.000 / kg 216.000 Ubah"
