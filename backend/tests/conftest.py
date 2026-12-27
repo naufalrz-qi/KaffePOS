@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from core.models import Device, Outlet, Tenant, User, token_hash
 from core.tenancy import tenant_context
+from tests.factories import make_staff
 
 
 @pytest.fixture
@@ -45,4 +46,11 @@ def owner(tctx):
 @pytest.fixture
 def owner_client(client, owner):
     client.force_login(owner)
+    return client
+
+
+@pytest.fixture
+def manager_client(client, tctx, outlet):
+    """Manager Gerobak Sudirman. Client-nya sama dengan `owner_client`, jadi jangan dipakai bersamaan."""
+    client.force_login(make_staff(tctx, outlet, "Sari", User.Role.MANAGER))
     return client

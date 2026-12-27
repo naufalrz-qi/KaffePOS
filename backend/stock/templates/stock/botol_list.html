@@ -1,20 +1,22 @@
 {% extends "stock/base.html" %}{% load rupiah %}
 {% block isi %}
 <h2>Stok sekarang</h2>
-{% if low %}<h4>Bahan yang perlu ditambah</h4>
+{% if low and view.is_owner %}<h4>Bahan yang perlu ditambah</h4>
 <div class="overflow-auto"><table><thead><tr><th class="barang">Bahan</th><th class="angka">Stok</th><th class="angka">Minimum</th></tr></thead><tbody>
 {% for i in low %}<tr><td class="barang"><a href="{% url 'bahan_stok' i.pk %}">{{ i.name }}</a> {% if i.qty < 0 %}<mark class="bahaya">Minus</mark>{% else %}<mark>Menipis</mark>{% endif %}</td>
 <td class="angka">{{ i.qty|rupiah }} {{ i.unit }}</td><td class="angka">{{ i.min_qty|rupiah }} {{ i.unit }}</td></tr>{% endfor %}
 </tbody></table></div>{% endif %}
-<h4>Botol</h4>
+{% if not outlets and not view.is_owner %}<p>Belum ada outlet yang ditugaskan. Minta owner menambahkan outlet di halaman Staf.</p>
+{% else %}<h4>Botol</h4>
 {% if minus %}<p><mark class="bahaya">Angka minus berarti yang keluar lebih banyak dari yang tercatat masuk. Biasanya ada kiriman atau racikan yang belum dicatat.</mark></p>{% endif %}
-<p><small>Buka menunya untuk mengisi stok awal di gudang, atau angka di outlet untuk melihat riwayatnya.</small></p>
-<div class="overflow-auto"><table><thead><tr><th class="barang">Menu</th><th class="angka">Gudang</th>{% for o in outlets %}<th class="angka">{{ o.name }}</th>{% endfor %}<th class="angka">HPP di gudang</th><th class="angka">Harga jual</th></tr></thead><tbody>
-{% for r in rows %}<tr><td class="barang"><a href="{% url 'botol' r.menu.pk %}">{{ r.menu.name }}</a>{% if not r.menu.is_active %} <mark class="info">Nonaktif</mark>{% elif not r.menu.track_stock %} <mark class="info">Tanpa stok</mark>{% endif %}{% if r.minus %} <mark class="bahaya">Minus</mark>{% endif %}{% if r.low %} <mark>Menipis</mark>{% endif %}</td>
-<td class="angka">{% include "stock/_jumlah.html" with i=r.gudang %}</td>
-{% for i in r.lokasi %}<td class="angka">{% if i %}<a href="{% url 'bahan_stok' i.pk %}">{% include "stock/_jumlah.html" %}</a>{% else %}0{% endif %}</td>{% endfor %}
-<td class="angka">{{ r.gudang.cost_label|default:"-" }}</td><td class="angka">{{ r.menu.price|rupiah }}</td></tr>
-{% empty %}<tr><td colspan="99">Belum ada menu yang pakai stok. Tambahkan dulu di Kelola, Produk.</td></tr>{% endfor %}
+{% if view.is_owner %}<p><small>Buka menunya untuk mengisi stok awal di gudang, atau angka di outlet untuk melihat riwayatnya.</small></p>{% endif %}
+<div class="overflow-auto"><table><thead><tr><th class="barang">Menu</th>{% if view.is_owner %}<th class="angka">Gudang</th>{% endif %}{% for o in outlets %}<th class="angka">{{ o.name }}</th>{% endfor %}{% if view.is_owner %}<th class="angka">HPP di gudang</th><th class="angka">Harga jual</th>{% endif %}</tr></thead><tbody>
+{% for r in rows %}<tr><td class="barang">{% if view.is_owner %}<a href="{% url 'botol' r.menu.pk %}">{{ r.menu.name }}</a>{% else %}{{ r.menu.name }}{% endif %}{% if not r.menu.is_active %} <mark class="info">Nonaktif</mark>{% elif not r.menu.track_stock %} <mark class="info">Tanpa stok</mark>{% endif %}{% if r.minus %} <mark class="bahaya">Minus</mark>{% endif %}{% if r.low %} <mark>Menipis</mark>{% endif %}</td>
+{% if view.is_owner %}<td class="angka">{% include "stock/_jumlah.html" with i=r.gudang %}</td>{% endif %}
+{% for i in r.lokasi %}<td class="angka">{% if i and view.is_owner %}<a href="{% url 'bahan_stok' i.pk %}">{% include "stock/_jumlah.html" %}</a>{% else %}{% include "stock/_jumlah.html" %}{% endif %}</td>{% endfor %}
+{% if view.is_owner %}<td class="angka">{{ r.gudang.cost_label|default:"-" }}</td><td class="angka">{{ r.menu.price|rupiah }}</td>{% endif %}</tr>
+{% empty %}<tr><td colspan="99">Belum ada menu yang pakai stok.{% if view.is_owner %} Tambahkan dulu di Kelola, Produk.{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
-<p>Atur stok minimum: <a href="{% url 'minimum' %}">Gudang</a>{% for o in outlets %}, <a href="{% url 'minimum' o.pk %}">{{ o.name }}</a>{% endfor %}</p>
+{% if view.is_owner %}<p>Atur stok minimum: <a href="{% url 'minimum' %}">Gudang</a>{% for o in outlets %}, <a href="{% url 'minimum' o.pk %}">{{ o.name }}</a>{% endfor %}</p>{% endif %}
+{% endif %}
 {% endblock %}

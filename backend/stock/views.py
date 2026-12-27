@@ -1,4 +1,5 @@
-"""Halaman stok di dashboard. Hanya owner, karena menampilkan harga modal."""
+"""Halaman stok di dashboard. Hanya owner, karena menampilkan harga modal. Halaman yang juga dibuka manager memakai ReportAccess
+sebelum StockPage: isinya terbatas di outlet manager itu, dan tanpa nilai rupiah."""
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -11,9 +12,11 @@ from django.views.generic import FormView, ListView, TemplateView, View
 
 from catalog.models import Product
 from core.audit import form_changes, record
-from core.models import AuditLog, Outlet
+from core.models import AuditLog, User
 from dashboard.forms import NumberField
 from dashboard.views import OwnerRequired
+from reports.filters import allowed_outlets
+from reports.views import ReportAccess
 
 from . import ledger, warehouse
 from .forms import CookForm, MinimumForm, MoveForm, PaidForm, RecipeForm
@@ -28,6 +31,15 @@ class StockPage(OwnerRequired):
     tab = "bahan_list"
     tabs = [("botol_list", "Stok sekarang"), ("bahan_list", "Bahan"), ("pembelian_list", "Pembelian"), ("resep_list", "Resep"),
             ("racik_list", "Racik"), ("kirim_list", "Kirim")]
+    manager_tabs = ["botol_list"]
+
+    @property
+    def is_owner(self):
+        return self.request.user.role == User.Role.OWNER
+
+    @property
+    def visible_tabs(self):
+        return [(name, label) for name, label in self.tabs if self.is_owner or name in self.manager_tabs]
 
 
 class ItemList(StockPage, ListView):
@@ -37,19 +49,22 @@ class ItemList(StockPage, ListView):
         return Item.ingredients.order_by("-is_active", "name")
 
 
-def bottle_outlets():
-    """Outlet aktif. Yang nonaktif tetap tampil selama botolnya masih ada, supaya bisa diretur."""
-    return Outlet.objects.filter(Q(is_active=True) | Q(pk__in=Item.objects.exclude(qty=0).values("outlet"))).defer("qris_image")
+def bottle_outlets(user):
+    """Outlet aktif yang boleh dilihat `user`. Yang nonaktif tetap tampil selama botolnya masih ada, supaya bisa diretur."""
+    return allowed_outlets(user).filter(Q(is_active=True) | Q(pk__in=Item.objects.exclude(qty=0).values("outlet"))).defer("qris_image")
 
 
-class BottleList(StockPage, TemplateView):
+class BottleList(ReportAccess, StockPage, TemplateView):
     template_name = "stock/botol_list.html"
     tab = "botol_list"
 
     def get_context_data(self, **kwargs):
-        items, outlets = {(i.product_id, i.outlet_id): i for i in Item.objects.exclude(product=None)}, bottle_outlets()
+        outlets, places = bottle_outlets(self.request.user), Q(outlet__in=allowed_outlets(self.request.user))
+        if self.is_owner:
+            places |= Q(outlet=None)
+        items = {(i.product_id, i.outlet_id): i for i in Item.objects.exclude(product=None).filter(places)}
         rows = []
-        for menu in stocked_menus(also=Item.objects.exclude(qty=0).values("product")):
+        for menu in stocked_menus(also=[i.product_id for i in items.values() if i.qty]):
             gudang, lokasi = items.get((menu.pk, None)), [items.get((menu.pk, o.pk)) for o in outlets]
             known = [i for i in [gudang, *lokasi] if i]
             rows.append({"menu": menu, "gudang": gudang, "lokasi": lokasi, "minus": any(i.qty < 0 for i in known),
@@ -63,7 +78,7 @@ class AtPlace:
 
     @cached_property
     def outlet(self):
-        return get_object_or_404(bottle_outlets(), pk=self.kwargs["pk"]) if "pk" in self.kwargs else None
+        return get_object_or_404(bottle_outlets(self.request.user), pk=self.kwargs["pk"]) if "pk" in self.kwargs else None
 
     @property
     def place(self):
@@ -325,7 +340,7 @@ class MoveList(DocList):
     tab = "kirim_list"
 
     def get_context_data(self, **kwargs):
-        return super().get_context_data(outlets=bottle_outlets(), **kwargs)
+        return super().get_context_data(outlets=bottle_outlets(self.request.user), **kwargs)
 
 
 class MoveCreate(DocCreate):
@@ -336,7 +351,7 @@ class MoveCreate(DocCreate):
 
     @cached_property
     def outlet(self):
-        outlets = bottle_outlets()
+        outlets = bottle_outlets(self.request.user)
         return get_object_or_404(outlets.filter(is_active=True) if self.kind == StockDoc.Kind.SEND else outlets, pk=self.kwargs["pk"])
 
     def get_form_kwargs(self):

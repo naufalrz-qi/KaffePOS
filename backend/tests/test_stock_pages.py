@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from catalog.models import Category, ModifierGroup, ModifierOption, Product
-from core.models import AuditLog, Outlet
+from core.models import AuditLog, Outlet, User
 from stock import ledger
 from stock.models import Item, Recipe, RecipeLine, StockDoc, StockEntry
 from tests.factories import make_sale, make_shift
@@ -571,3 +571,24 @@ def test_riwayat_meringkas_penjualan_per_hari(owner_client, owner, es, outlet):
     assert isi[0] == "20/11/26 Penjualan sehari 0 0 -" and isi[3] == "19/11/26 Penjualan sehari -5 -40.000 -"
     assert [re.sub(r"^\S+ \S+ ", "", i) for i in (isi[1], isi[2], isi[4])] == [
         "Retur ke gudang -1 -8.000 Pak Owner", "Retur ke gudang -1 -8.000 Pak Owner", "Kirim ke outlet +20 +160.000 Pak Owner"]
+
+
+def test_manager_melihat_stok_outletnya_tanpa_harga_modal(manager_client, kopi, es, outlet):
+    lain = Outlet.objects.create(code="TKO01", name="Toko Kemang")
+    habis = Product.objects.create(category=es.category, name="Menu lama", price=9_000, is_active=False)
+    for tujuan, qty in ((None, 77), (outlet, 4), (lain, 66)):
+        ledger.receive(Item.bottle(es, tujuan).pk, Kind.SEND, qty, qty * 7_955)
+    ledger.receive(Item.bottle(habis, lain).pk, Kind.SEND, 5, 5)
+    Item.objects.filter(pk=Item.bottle(es, outlet).pk).update(min_qty=5)
+    html = manager_client.get(reverse("botol_list")).content.decode()
+    assert baris(manager_client, "Es Kopi Susu", "botol_list") == "Es Kopi Susu Menipis 4"
+    isi = html.split("<main")[1]
+    assert "Gerobak Sudirman" in isi and re.findall("<a [^>]*>([^<]+)</a>", isi) == ["Stok sekarang"]
+    for rahasia in ("Toko Kemang", "Gudang", "77", "66", "7.955", "18.000", "HPP", "Kopi Menipis", "Menu lama"):
+        assert rahasia not in isi, rahasia
+    assert html.split("<main")[0].count(">Stok</a>") == 2
+    ledger.issue(Item.bottle(es).pk, Kind.USE, 99)  # stok gudang yang minus juga tidak bocor lewat tandanya
+    assert baris(manager_client, "Es Kopi Susu", "botol_list") == "Es Kopi Susu Menipis 4"
+    User.objects.get(display_name="Sari").outlets.clear()
+    isi = teks(manager_client, reverse("botol_list"))
+    assert "Belum ada outlet yang ditugaskan" in isi and "Es Kopi Susu" not in isi
