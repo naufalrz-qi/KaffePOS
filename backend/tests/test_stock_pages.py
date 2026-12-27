@@ -449,12 +449,14 @@ def test_racik_tanpa_biaya_ditolak(owner_client, kopi, es):
     assert owner_client.post(url, racik(2, 2)).status_code == 302 and Item.bottle(es).value == 180
 
 
-def test_nama_panjang_dipecah_supaya_angkanya_terlihat_di_hp(owner_client, resep, es):
+def test_nama_panjang_dipecah_supaya_angkanya_terlihat_di_hp(owner_client, resep, es, outlet):
     """Kolom nama bertanda `barang` (lihat _gaya.html), sama seperti judulnya."""
     catatan = owner_client.post(resep, racik(20, 20)).url
-    for url in (*map(reverse, ("bahan_list", "botol_list", "resep_list", "racik_list")), resep, catatan):
-        html = owner_client.get(url).content.decode()
-        assert html.count('<th class="barang">') == 1 and html.count('<td class="barang">') == html.count("<tr>") - 1 > 0, url
+    owner_client.post(reverse("pembelian_create"), beli((Item.objects.get(name="Kopi"), 1, 1000, 180_000)))
+    owner_client.post(reverse("kirim_create", args=[outlet.pk]), pindah((es, 5)))
+    for url in (*map(reverse, ("bahan_list", "botol_list", "resep_list", "racik_list", "pembelian_list", "kirim_list")), resep, catatan):
+        for tabel in re.findall("<table>.*?</table>", owner_client.get(url).content.decode(), re.S):
+            assert tabel.count('<th class="barang">') == 1 and tabel.count('<td class="barang">') == tabel.count("<tr>") - 1 > 0, url
 
 
 def test_stok_awal_dan_pembatalan_dengan_angka_terlalu_besar_ditolak(owner_client, kopi, es):

@@ -2,9 +2,9 @@
 {% block isi %}
 <h2>Pembelian</h2>
 <p><a href="{% url 'pembelian_create' %}" role="button">Catat pembelian</a></p>
-<div class="overflow-auto"><table><thead><tr><th>Tanggal</th><th>Beli di</th><th class="angka">Total</th></tr></thead><tbody>
+<div class="overflow-auto"><table><thead><tr><th>Tanggal</th><th class="barang">Beli di</th><th class="angka">Total</th></tr></thead><tbody>
 {% for d in object_list %}<tr><td><a href="{% url 'catatan' d.pk %}">{{ d.business_date|date:"d/m/Y" }}</a></td>
-<td>{{ d.supplier|default:"-" }}{% if d.cancelled_at %} <mark class="info">Dibatalkan</mark>{% elif not d.paid_on %} <mark>Belum dibayar</mark>{% endif %}</td><td class="angka">{{ d.nilai|rupiah }}</td></tr>
+<td class="barang">{{ d.supplier|default:"-" }}{% if d.cancelled_at %} <mark class="info">Dibatalkan</mark>{% elif not d.paid_on %} <mark>Belum dibayar</mark>{% endif %}</td><td class="angka">{{ d.nilai|rupiah }}</td></tr>
 {% empty %}<tr><td colspan="3">Belum ada pembelian.</td></tr>{% endfor %}
 </tbody></table></div>
 {% endblock %}

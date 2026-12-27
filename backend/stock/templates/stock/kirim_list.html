@@ -1,13 +1,13 @@
 {% extends "stock/base.html" %}{% load rupiah %}
 {% block isi %}
 <h2>Kirim dan retur</h2>
-<div class="overflow-auto"><table><thead><tr><th>Outlet</th><th class="aksi"></th></tr></thead><tbody>
-{% for o in outlets %}<tr><td>{{ o.name }}</td><td class="aksi">{% if o.is_active %}<a href="{% url 'kirim_create' o.pk %}" role="button">Kirim</a> {% endif %}<a href="{% url 'retur_create' o.pk %}" role="button" class="secondary">Retur</a></td></tr>
+<div class="overflow-auto"><table><thead><tr><th class="barang">Outlet</th><th class="aksi"></th></tr></thead><tbody>
+{% for o in outlets %}<tr><td class="barang">{{ o.name }}</td><td class="aksi">{% if o.is_active %}<a href="{% url 'kirim_create' o.pk %}" role="button">Kirim</a> {% endif %}<a href="{% url 'retur_create' o.pk %}" role="button" class="secondary">Retur</a></td></tr>
 {% empty %}<tr><td colspan="2">Belum ada outlet. Tambahkan dulu di Kelola, Outlet.</td></tr>{% endfor %}
 </tbody></table></div>
 <h4>Catatan terakhir</h4>
-<div class="overflow-auto"><table><thead><tr><th>Tanggal</th><th>Outlet</th><th>Jenis</th><th class="angka">Botol</th><th class="angka">Nilai</th></tr></thead><tbody>
-{% for d in object_list %}<tr><td><a href="{% url 'catatan' d.pk %}">{{ d.business_date|date:"d/m/Y" }}</a></td><td>{{ d.outlet.name }}{% if d.cancelled_at %} <mark class="info">Dibatalkan</mark>{% endif %}</td>
+<div class="overflow-auto"><table><thead><tr><th>Tanggal</th><th class="barang">Outlet</th><th>Jenis</th><th class="angka">Botol</th><th class="angka">Nilai</th></tr></thead><tbody>
+{% for d in object_list %}<tr><td><a href="{% url 'catatan' d.pk %}">{{ d.business_date|date:"d/m/Y" }}</a></td><td class="barang">{{ d.outlet.name }}{% if d.cancelled_at %} <mark class="info">Dibatalkan</mark>{% endif %}</td>
 <td>{% if d.kind == "SEND" %}Kirim{% else %}Retur{% endif %}</td><td class="angka">{{ d.masuk|rupiah }}</td><td class="angka">{{ d.nilai|rupiah }}</td></tr>
 {% empty %}<tr><td colspan="5">Belum ada kiriman.</td></tr>{% endfor %}
 </tbody></table></div>
