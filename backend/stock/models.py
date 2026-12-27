@@ -50,7 +50,7 @@ class Item(TenantScoped):
 
     @property
     def is_low(self):
-        return 0 <= self.qty < self.min_qty
+        return self.qty < self.min_qty
 
     @property
     def cost_label(self):

@@ -3,7 +3,7 @@
 <h2>Stok bahan</h2>
 <p><a href="{% url 'bahan_create' %}" role="button">Tambah bahan</a></p>
 <div class="overflow-auto"><table><thead><tr><th>Nama</th><th class="angka">Stok</th><th class="angka">Harga rata-rata</th><th class="angka">Nilai stok</th><th></th></tr></thead><tbody>
-{% for b in object_list %}<tr><td><a href="{% url 'bahan_stok' b.pk %}">{{ b.name }}</a>{% if not b.is_active %} <mark class="info">Nonaktif</mark>{% elif b.is_low %} <mark>Menipis</mark>{% endif %}</td>
+{% for b in object_list %}<tr><td><a href="{% url 'bahan_stok' b.pk %}">{{ b.name }}</a>{% if not b.is_active %} <mark class="info">Nonaktif</mark>{% endif %}{% if b.qty < 0 %} <mark class="bahaya">Minus</mark>{% elif b.is_low and b.is_active %} <mark>Menipis</mark>{% endif %}</td>
 <td class="angka">{% if b.qty < 0 %}<mark class="bahaya">{{ b.qty|rupiah }} {{ b.unit }}</mark>{% else %}{{ b.qty|rupiah }} {{ b.unit }}{% endif %}</td>
 <td class="angka">{{ b.cost_label }}</td><td class="angka">{{ b.value|rupiah }}</td><td><a href="{% url 'bahan_update' b.pk %}">Ubah</a></td></tr>
 {% empty %}<tr><td colspan="5">Belum ada bahan. Tambahkan yang dipakai di resep, termasuk botol kosong, tutup, dan label.</td></tr>{% endfor %}

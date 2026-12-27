@@ -59,7 +59,7 @@ def test_daftar_menandai_menipis_minus_dan_nonaktif(owner_client, kopi):
     ledger.issue(kopi.pk, Kind.USE, 701)
     assert baris(owner_client, "Kopi").startswith("Kopi Menipis 499 g")
     ledger.issue(kopi.pk, Kind.USE, 500)
-    assert baris(owner_client, "Kopi").startswith("Kopi -1 g")
+    assert baris(owner_client, "Kopi").startswith("Kopi Minus -1 g")
     assert '<mark class="bahaya">-1 g</mark>' in owner_client.get(reverse("bahan_list")).content.decode()
     Item.objects.create(name="Sirup lama", is_active=False)
     assert baris(owner_client, "Sirup lama") == "Sirup lama Nonaktif 0 g - 0 Ubah"
