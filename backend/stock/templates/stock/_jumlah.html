@@ -1,0 +1,1 @@
+{% load rupiah %}{% if i.qty < 0 %}<mark class="bahaya">{{ i.qty|rupiah }}</mark>{% elif i.is_low %}<mark>{{ i.qty|rupiah }}</mark>{% else %}{{ i.qty|default:0|rupiah }}{% endif %}

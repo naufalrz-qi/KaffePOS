@@ -106,6 +106,30 @@ class RecipeForm(RowsForm):
                           *(f"{item} {rupiah(values['qty'])} {item.unit}" for item, values in self.filled)])
 
 
+class MinimumForm(RowsForm):
+    empty = ""
+
+    def __init__(self, *args, outlet, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.outlet = outlet
+        self.saved = {item.product_id: item.min_qty for item in Item.objects.exclude(product=None).filter(outlet=outlet)}
+        for menu in stocked_menus():
+            self.add_row(menu, menu.name, min=NumberField(label="Stok minimum", min_value=0, max_value=MAX_BOTTLES,
+                                                          initial=self.saved.get(menu.pk) or None))
+
+    def save(self):
+        """Simpan yang berubah saja. Mengembalikan teks perubahannya untuk audit log."""
+        wanted, changes = {menu: values["min"] for menu, values in self.filled}, []
+        for menu in self.things:
+            old, new = self.saved.get(menu.pk, 0), wanted.get(menu, 0)
+            if old != new:
+                item = Item.bottle(menu, self.outlet)
+                item.min_qty = new
+                item.save()
+                changes.append(f"{menu} {rupiah(old)} → {rupiah(new)}")
+        return changes
+
+
 class DocForm(RowsForm):
     """Dasar form catatan gudang. ID catatannya dibuat saat form dibuka, jadi tombol Simpan yang tertekan dua kali
     tetap menghasilkan satu catatan."""

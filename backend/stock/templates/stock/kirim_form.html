@@ -1,8 +1,9 @@
 {% extends "stock/base.html" %}
 {% block isi %}
 <h2>{{ title }}</h2>
+{% if hint %}<p><small>{{ hint }}</small></p>{% endif %}
 {% if form.rows %}<form method="post">{% csrf_token %}{% include "stock/_isian.html" %}
-{% include "stock/_baris.html" with judul="Jumlah" %}
+{% include "stock/_baris.html" with judul=judul|default:"Jumlah" %}
 <button type="submit">Simpan</button></form>
-{% else %}{{ form.non_field_errors }}<p>Tidak ada botol yang bisa dipindahkan.</p>{% endif %}
+{% else %}{{ form.non_field_errors }}<p>{{ kosong|default:"Tidak ada botol yang bisa dipindahkan." }}</p>{% endif %}
 {% endblock %}

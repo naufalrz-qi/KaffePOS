@@ -1,7 +1,7 @@
 """Halaman Stok di dashboard (docs/RENCANA-STOK-KEUANGAN.md bagian 4)."""
 import re
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from django.urls import reverse
@@ -11,6 +11,7 @@ from catalog.models import Category, ModifierGroup, ModifierOption, Product
 from core.models import AuditLog, Outlet
 from stock import ledger
 from stock.models import Item, Recipe, RecipeLine, StockDoc, StockEntry
+from tests.factories import make_sale, make_shift
 
 Kind = StockEntry.Kind
 
@@ -122,7 +123,7 @@ def test_stok_botol_per_lokasi(owner_client, kopi, es, outlet):
     assert baris(owner_client, "Es Kopi Susu", "botol_list") == "Es Kopi Susu 0 0 - 18.000"
     r = owner_client.get(reverse("botol", args=[es.pk]), follow=True)
     html = r.content.decode()
-    assert "<h2>Es Kopi Susu (Gudang)</h2>" in html and 'aria-current="page">Botol</a>' in html
+    assert "<h2>Es Kopi Susu (Gudang)</h2>" in html and 'aria-current="page">Stok sekarang</a>' in html
     owner_client.post(r.redirect_chain[0][0], {"opening": 1, "qty": 20, "value": "159.100"})
     ledger.issue(Item.bottle(es).pk, Kind.SEND, 12)
     ledger.receive(Item.bottle(es, outlet).pk, Kind.SEND, 12, 95_460)
@@ -525,3 +526,48 @@ def test_hpp_tidak_dikirim_ke_hp(client, auth, es):
     kiriman = client.get("/api/v1/sync/master?version=0", **auth).content.decode()
     assert "Es Kopi Susu" in kiriman and "Large" in kiriman
     assert not any(rahasia in kiriman for rahasia in ("1717", "7373", "cost", "track_stock"))
+
+
+def test_stok_minimum_botol_per_lokasi(owner_client, kopi, es, outlet):
+    ledger.receive(Item.bottle(es).pk, Kind.OPENING, 20, 160_000)
+    ledger.receive(Item.bottle(es, outlet).pk, Kind.SEND, 4, 32_000)
+    alamat, isian = reverse("minimum", args=[outlet.pk]), f"min_{es.pk.hex}"
+    assert "Stok minimum Gerobak Sudirman" in teks(owner_client, alamat) and "Stok minimum Gudang" in teks(owner_client, reverse("minimum"))
+    assert owner_client.post(alamat, {isian: "5"}).url == reverse("botol_list")
+    assert baris(owner_client, "Es Kopi Susu", "botol_list") == "Es Kopi Susu Menipis 20 4 8.000 / pcs 18.000"
+    assert "<mark>4</mark>" in owner_client.get(reverse("botol_list")).content.decode()
+    assert AuditLog.objects.first().detail == "Stok minimum Gerobak Sudirman: Es Kopi Susu 0 → 5"
+    assert f'name="{isian}" value="5"' in owner_client.get(alamat).content.decode()
+    sebelum = AuditLog.objects.count()
+    owner_client.post(alamat, {isian: "5"})  # tidak ada yang berubah
+    assert AuditLog.objects.count() == sebelum
+    assert "min_" in owner_client.post(alamat, {isian: "-1"}).content.decode()  # ditolak, formnya tampil lagi
+    owner_client.post(alamat, {isian: ""})
+    botol = Item.bottle(es, outlet)
+    assert (botol.min_qty, botol.qty, botol.value, Item.bottle(es).min_qty) == (0, 4, 32_000, 0)
+
+
+def test_bahan_yang_menipis_tampil_di_stok_sekarang(owner_client, kopi):
+    Item.objects.create(name="Gula")
+    assert baris(owner_client, "Kopi", "botol_list") == "Kopi Menipis 0 g 500 g"
+    ledger.issue(kopi.pk, Kind.USE, 100)
+    assert baris(owner_client, "Kopi", "botol_list") == "Kopi Minus -100 g 500 g"
+    assert "Gula" not in owner_client.get(reverse("botol_list")).content.decode()
+    ledger.receive(kopi.pk, Kind.PURCHASE, 700, 126_000)
+    assert "Bahan yang perlu ditambah" not in owner_client.get(reverse("botol_list")).content.decode()
+
+
+def test_riwayat_meringkas_penjualan_per_hari(owner_client, owner, es, outlet):
+    botol = Item.bottle(es, outlet)
+    ledger.receive(botol.pk, Kind.SEND, 20, 160_000, actor=owner)
+    for hari, jumlah in ((date(2026, 11, 19), [2, 3]), (date(2026, 11, 20), [4])):
+        shift = make_shift(outlet, owner, day=hari)
+        for qty in jumlah:
+            terakhir = ledger.issue(botol.pk, Kind.SALE, qty, sale=make_sale(shift, 0), business_date=hari)
+        ledger.issue(botol.pk, Kind.RETURN, 1, actor=owner)
+    ledger.cancel(terakhir, sale=terakhir.sale, business_date=terakhir.business_date)  # void: hari itu menjadi 0
+    html = owner_client.get(reverse("bahan_stok", args=[botol.pk])).content.decode()
+    isi = [" ".join(re.sub("<[^>]+>", " ", tr).split()) for tr in re.findall(r"<tr><td>.*?</tr>", html, re.S)]
+    assert isi[0] == "20/11/26 Penjualan sehari 0 0 -" and isi[3] == "19/11/26 Penjualan sehari -5 -40.000 -"
+    assert [re.sub(r"^\S+ \S+ ", "", i) for i in (isi[1], isi[2], isi[4])] == [
+        "Retur ke gudang -1 -8.000 Pak Owner", "Retur ke gudang -1 -8.000 Pak Owner", "Kirim ke outlet +20 +160.000 Pak Owner"]

@@ -3,7 +3,7 @@ from django import forms
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F, Prefetch, Q, Sum
+from django.db.models import F, Max, Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.utils.functional import cached_property
@@ -16,7 +16,7 @@ from dashboard.forms import NumberField
 from dashboard.views import OwnerRequired
 
 from . import ledger, warehouse
-from .forms import CookForm, MoveForm, PaidForm, RecipeForm
+from .forms import CookForm, MinimumForm, MoveForm, PaidForm, RecipeForm
 from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry, stocked_menus
 
 Kind = StockEntry.Kind
@@ -26,8 +26,8 @@ CANCEL_REFUSED = "Belum bisa dibatalkan, karena sisa stoknya menjadi terlalu bes
 class StockPage(OwnerRequired):
     """Halaman di menu Stok. `tab` adalah tautan yang ditandai di stock/base.html."""
     tab = "bahan_list"
-    tabs = [("bahan_list", "Bahan"), ("pembelian_list", "Pembelian"), ("resep_list", "Resep"), ("racik_list", "Racik"),
-            ("botol_list", "Botol"), ("kirim_list", "Kirim")]
+    tabs = [("botol_list", "Stok sekarang"), ("bahan_list", "Bahan"), ("pembelian_list", "Pembelian"), ("resep_list", "Resep"),
+            ("racik_list", "Racik"), ("kirim_list", "Kirim")]
 
 
 class ItemList(StockPage, ListView):
@@ -48,9 +48,47 @@ class BottleList(StockPage, TemplateView):
 
     def get_context_data(self, **kwargs):
         items, outlets = {(i.product_id, i.outlet_id): i for i in Item.objects.exclude(product=None)}, bottle_outlets()
-        menus = stocked_menus(also=Item.objects.exclude(qty=0).values("product"))
-        rows = [(m, items.get((m.pk, None)), [items.get((m.pk, o.pk)) for o in outlets]) for m in menus]
-        return super().get_context_data(outlets=outlets, rows=rows, **kwargs)
+        rows = []
+        for menu in stocked_menus(also=Item.objects.exclude(qty=0).values("product")):
+            gudang, lokasi = items.get((menu.pk, None)), [items.get((menu.pk, o.pk)) for o in outlets]
+            known = [i for i in [gudang, *lokasi] if i]
+            rows.append({"menu": menu, "gudang": gudang, "lokasi": lokasi, "minus": any(i.qty < 0 for i in known),
+                         "low": any(0 <= i.qty < i.min_qty for i in known)})
+        low = Item.ingredients.filter(is_active=True, qty__lt=F("min_qty")).order_by("name")
+        return super().get_context_data(outlets=outlets, rows=rows, low=low, minus=any(row["minus"] for row in rows), **kwargs)
+
+
+class AtPlace:
+    """Form untuk satu lokasi. Tanpa ID outlet di alamatnya berarti gudang."""
+
+    @cached_property
+    def outlet(self):
+        return get_object_or_404(bottle_outlets(), pk=self.kwargs["pk"]) if "pk" in self.kwargs else None
+
+    @property
+    def place(self):
+        return self.outlet.name if self.outlet else "Gudang"
+
+    def get_form_kwargs(self):
+        return super().get_form_kwargs() | {"outlet": self.outlet}
+
+
+class MinimumEdit(AtPlace, StockPage, FormView):
+    template_name = "stock/kirim_form.html"
+    form_class = MinimumForm
+    tab = "botol_list"
+    success_url = reverse_lazy("botol_list")
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(
+            title=f"Stok minimum {self.place}", judul="Minimum (botol)", kosong="Belum ada menu yang pakai stok.",
+            hint="Menu yang stoknya di bawah angka ini ditandai menipis. Kosongkan kalau tidak perlu ditandai.", **kwargs)
+
+    def form_valid(self, form):
+        changes = form.save()
+        if changes:
+            record(AuditLog.Action.UPDATE, self.outlet, f"Stok minimum {self.place}: {'; '.join(changes)}", actor=self.request.user)
+        return super().form_valid(form)
 
 
 class BottleOpen(StockPage, View):
@@ -70,15 +108,22 @@ class OpeningForm(forms.Form):
         self.fields["qty"].label = f"Jumlah ({item.unit})"
 
 
+def history(item):
+    """Riwayat terbaru dulu. Penjualan diringkas per hari, supaya kiriman dan catatan lain tidak tenggelam."""
+    # ponytail: 100 baris terakhir saja, tambah halaman kalau ada yang butuh lebih
+    rows = [(e.pk, e) for e in item.entries.filter(sale=None).select_related("actor").order_by("-pk")[:100]]
+    days = item.entries.exclude(sale=None).values("business_date").annotate(qty=Sum("qty"), value=Sum("value"), last=Max("pk"))
+    rows += [(day["last"], day) for day in days.order_by("-last")[:100]]
+    return [row for _, row in sorted(rows, key=lambda r: r[0], reverse=True)[:100]]
+
+
 class ItemStock(StockPage, TemplateView):
     template_name = "stock/bahan_stok.html"
 
     def get_context_data(self, pk, **kwargs):
         item = get_object_or_404(Item.objects.select_related("product", "outlet").defer("product__photo", "outlet__qris_image"), pk=pk)
         self.tab = "botol_list" if item.product else "bahan_list"
-        # ponytail: 100 entri terakhir saja, tambah halaman kalau ada yang butuh lebih
-        entries = item.entries.select_related("actor").order_by("-pk")[:100]
-        return super().get_context_data(**{"item": item, "entries": entries, "can_open": ledger.can_open(item),
+        return super().get_context_data(**{"item": item, "entries": history(item), "can_open": ledger.can_open(item),
                                            "opening": ledger.live_opening(item), "form": OpeningForm(item=item)} | kwargs)
 
     def post(self, request, pk):

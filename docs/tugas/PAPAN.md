@@ -7,7 +7,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 9. Papan sebelumnya: `doc
 | T75 | Owner mematikan stok satu menu dan mengisi HPP manual | B | - | Selesai |
 | T76 | Penjualan dari HP mengurangi stok botol dan menyimpan HPP | C | T75 | Selesai |
 | T77 | Void mengembalikan botol ke stok outlet | C | T76 | Selesai |
-| T78 | Owner melihat stok sekarang dan mengatur stok minimum botol | B | T77 | Siap |
+| T78 | Owner melihat stok sekarang dan mengatur stok minimum botol | B | T77 | Selesai |
 | T79 | Manager melihat stok outletnya tanpa harga modal | C | T78 | Siap |
 | T80 | Hitung stok di gudang dan outlet | C | T79 | Siap |
 | T81 | Barang rusak di gudang dan outlet | C | T80 | Siap |
