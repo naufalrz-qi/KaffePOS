@@ -1,17 +1,14 @@
-# Papan Tugas: Kartu member (Paket 6)
+# Papan Tugas: Buku stok (Paket 7)
 
-Sumber rencana: `docs/RENCANA-UI.md`, Paket 6. Papan sebelumnya: `docs/tugas/PAPAN-PAKET-1.md` (T01–T08), `docs/tugas/PAPAN-PAKET-2.md` (T09–T18), `docs/tugas/PAPAN-PAKET-3.md` (T19–T25), `docs/tugas/PAPAN-PAKET-4.md` (T26–T31), dan `docs/tugas/PAPAN-PAKET-5.md` (T32–T43).
+Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 7. Papan sebelumnya: `docs/tugas/PAPAN-PAKET-1.md` sampai `docs/tugas/PAPAN-PAKET-6.md` (T01–T51), untuk `docs/RENCANA-UI.md`.
 
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
-| T44 | Halaman kartu member memakai latar netral, dengan jarak dan sudut yang seragam | A | - | Selesai |
-| T45 | Tulisan di kartu terbaca di atas warna usaha apa pun | A | T44 | Selesai |
-| T46 | Petunjuk pasang dilipat, dan stamp muncul berurutan | A | T45 | Selesai |
-| T47 | Angka di tab Shift dijaga test | A | - | Selesai |
-| T48 | Gerbang kartu member | C | T44, T45, T46, T47 | Selesai |
-| T49 | Kartu jujur saat pilihan reward kosong, dan data pribadi dijaga test | A | T48 | Selesai |
-| T50 | Kartu member tidak menawarkan menu yang kategorinya nonaktif | A | T49 | Selesai |
-| T51 | Owner diperingatkan kalau tidak ada menu reward yang aktif | B | T50 | Selesai |
+| T52 | PRD dan desain teknis memuat stok, HPP, dan keuangan | A | - | Siap |
+| T53 | Buku stok menghitung stok dan HPP rata-rata | C | T52 | Siap |
+| T54 | Owner mengelola daftar bahan di menu Stok | B | T53 | Siap |
+| T55 | Owner mengisi stok awal dan melihat riwayat stok | C | T54 | Siap |
+| T56 | Gerbang buku stok | C | T52, T53, T54, T55 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -19,39 +16,28 @@ Status: Siap / Dikerjakan / Selesai / Macet
 
 Lingkup:
 
-- `backend/card/views.py` ikut berubah walaupun tidak disebut di rencana. Isinya pemilihan warna tulisan (T45), warna layar pembuka (T45), dan kapan petunjuk pasang terbuka (T46).
-- T47 bukan bagian kartu member. Isinya menutup batas nomor 3 dari Gerbang T38, karena menyangkut angka uang.
-- Halaman aktivasi, hapus, privasi, dan pesan ikut berubah gayanya lewat `base.html`, tetapi teksnya tidak. Jadi `VERSION` di `loyalty/terms.py` tidak naik.
+- Paket ini hanya untuk bahan di gudang. Lokasi outlet, resep, dan stok botol ditambahkan di Paket 8, karena belum ada halaman yang memakainya.
+- Stok awal ikut dibuat walaupun tidak disebut di tabel paket. Tanpa itu, halaman Bahan tidak bisa diisi sampai Paket 8 selesai.
+- Isi per kemasan (misalnya 1 karung = 25.000 g) ikut form Pembelian di Paket 8. Stok awal diisi dalam g, ml, atau pcs.
+- Rencana menyebut satu kunci per usaha. Di paket ini cukup satu kunci per barang, karena setiap halaman hanya menyentuh satu barang. Kunci per usaha menyusul di Paket 9, saat HP mengirim banyak penjualan sekaligus.
 
-Tampilan:
+Data:
 
-- Tulisan di atas warna usaha dipilih otomatis antara hitam dan putih. Sebelumnya sekitar 28% pilihan warna menghasilkan kontras di bawah 4,5:1, misalnya oranye, hijau, dan biru muda dengan tulisan putih.
-- Warna tulisan gelap menjadi `#000`, bukan `#0f172a` seperti teks lain, karena hanya hitam murni yang menjamin 4,5:1 di semua warna usaha.
-- Warna usaha yang hampir sama dengan latar halaman membuat tepi kartunya samar. Tulisannya tetap terbaca, jadi tidak dibatasi.
-- Kata panjang tanpa spasi turun baris di semua halaman kartu.
+- Satuan hanya g, ml, dan pcs, supaya resep dan stok selalu memakai satuan yang sama. Harga tetap ditampilkan per kg dan per liter.
+- Satuan terkunci setelah bahan punya riwayat. Mengubahnya akan mengubah arti semua angka lama.
+- Nama bahan diperiksa di form, tanpa unique di database. Dua orang yang menyimpan nama sama pada detik yang sama bisa menghasilkan nama kembar; akibatnya hanya dua baris, bukan angka yang salah.
+- Bahan tidak bisa dihapus, hanya dinonaktifkan, sama seperti data master lain.
+- Nomor entri buku stok berurutan, bukan UUID seperti tabel lain, karena pembatalan harus tahu persis mana yang terjadi lebih dulu.
 
-Petunjuk pasang:
+Hitungan:
 
-- Rencana meminta petunjuk dilipat, sedangkan PRD C-07 meminta pelanggan diarahkan memasang kartu setelah aktivasi. Keduanya dipenuhi: terbuka selama 15 menit setelah aktivasi, sesudah itu tertutup.
-- Kalimat larangan membagikan alamat kartu keluar dari petunjuk, supaya tidak ikut terlipat.
-
-Gerak:
-
-- Stamp muncul lagi setiap halaman dimuat ulang, termasuk saat kartu dibuka kembali setelah lebih dari 20 detik.
+- Harga stok awal wajib diisi, minimal Rp1. Kalau boleh kosong, HPP menjadi terlalu kecil tanpa ada yang sadar.
+- Pembelian salah yang dibatalkan setelah sebagian terpakai tidak mengubah HPP yang sudah tercatat. Bedanya masuk Koreksi HPP, jadi total biayanya tetap benar.
+- Gerakan stok tidak masuk audit log. Buku stok sudah menyimpan pencatat dan waktunya, dan tidak bisa diubah.
 
 ## Catatan
 
-- Kartu diterapkan dengan `git apply` dari blok diff di dalamnya, jadi T44, T45, dan T46 harus berurutan.
-- Semua kartu sudah dicoba berurutan di salinan bersih, termasuk semua perintah T48: 36 halaman tanpa salah di 7 ukuran layar, isi halaman sama, kartu tetap tampil saat server mati, 12 perusakan tertangkap, dan 281 test lulus.
-- Di luar jangkauan paket ini, tetapi wajib sebelum kartu dibagikan ke pelanggan: ikon layar utama dicoba di iPhone dan Android asli (PRD C-07), dan teks privasi diperiksa ahli hukum (PRD Q8).
-- T44–T47 selesai 26 Desember 2026, masing-masing lulus di percobaan pertama. Suite penuh server berturut-turut 268, 276, 280, dan 281 test. Tampilannya baru diukur di salinan sebelum kartu dikerjakan; pemeriksaan ulangnya di T48.
-- Gerbang T48, 26 Desember 2026: **lolos**. 6 file, 36 halaman tanpa salah di 7 ukuran layar, isi halaman tidak berubah, kartu tetap tampil saat server mati, 12 perusakan tertangkap, 281 test lulus. Data di luar contoh (125 halaman tambahan) dan 94 kunci kartu yang diubah juga tidak menemukan masalah.
-- Dua saran dari T48, diperbaiki di T49. Keduanya sudah ada sebelum T44:
-  1. Kalau semua menu pilihan reward dinonaktifkan di halaman Produk, pelanggan yang stampnya cukup membaca "1 menu gratis siap ditukar! … Pilihannya: ." tanpa nama menu, dan kasir tidak bisa menukarnya (`backend/loyalty/stamps.py` menolak menu nonaktif). Sudah dibuktikan lewat form Produk di dashboard. Lokasi: `backend/card/templates/card/kartu.html`. Saran: kotak A.
-  2. Test privasi kartu masih sempit: no HP hanya dicek di halaman kartu, dan kunci palsu dicoba tanpa member kedua. Percobaan yang lebih luas tidak menemukan kebocoran. Saran: kotak A.
-- Dengan T48, keenam paket di `docs/RENCANA-UI.md` selesai di sisi kode. Yang tersisa adalah pemeriksaan di HP asli (bagian 5 rencana, PRD C-07) dan pemeriksaan hukum teks privasi (PRD Q8).
-- Kedua saran T48 dikerjakan di T49. Tidak perlu Gerbang ulang: perubahannya satu keadaan di `kartu.html`, dan mandor mengulang pengukuran T48 sebelum commit.
-- T49 selesai 26 Desember 2026, lulus di percobaan pertama. Suite penuh server 287 test. Pengukuran T48 diulang dengan tambahan keadaan pilihan reward kosong: 37 halaman tanpa salah di 7 ukuran layar.
-- Atas permintaan pengguna, T50 dan T51 menambahkan peringatan di dashboard saat tidak ada menu reward yang aktif. Kategori yang nonaktif ikut dihitung, karena app kasir juga menyembunyikan menunya. Tidak perlu Gerbang ulang: mandor mengukur kotaknya di 6 halaman dan 5 lebar layar sebelum kartu ditulis.
-- T50 dan T51 selesai 26 Desember 2026, lulus di percobaan pertama. Suite penuh server 288 lalu 289 test. Kotak peringatan diukur di 6 halaman dashboard pada lebar 320, 375, 768, 1024, dan 1280 px: 0 salah.
-- Batas yang diterima: menu yang dibatasi ke outlet tertentu tetap dihitung aktif, dan server masih menerima penukaran menu yang kategorinya nonaktif dari HP yang belum sync.
+- Kartu diterapkan dengan `git apply` dari blok diff di dalamnya, jadi harus berurutan.
+- Semua kartu sudah dicoba berurutan di salinan bersih, termasuk semua perintah T56: lebih dari 30.000 langkah acak cocok, permintaan bersamaan tidak menggandakan stok, 11 halaman tanpa salah di 7 ukuran layar, 19 perusakan tertangkap, dan 315 test lulus.
+- Percobaan itu menemukan dua cacat yang sudah diperbaiki di dalam kartu: barang yang keluar sebelum harganya diketahui membuat hitungan gagal, dan isi menu Kelola keluar dari layar 960 px karena tergeser tautan Stok.
+- Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.
