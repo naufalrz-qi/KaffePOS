@@ -84,7 +84,7 @@ Kodenya siap. Yang tersisa butuh akun, alat, atau server milik pemilik:
 
 ### Fitur P1 / nanti (sengaja ditunda di PRD)
 - Harga beda per outlet (M-07).
-- Stok, resep, HPP, dan keuangan (S-01…S-08): sedang dikerjakan per paket menurut [RENCANA-STOK-KEUANGAN.md](RENCANA-STOK-KEUANGAN.md).
+- Stok, resep, HPP, dan keuangan (S-01…S-08): sedang dikerjakan per paket menurut [RENCANA-STOK-KEUANGAN.md](RENCANA-STOK-KEUANGAN.md). Paket 7 (buku stok dan bahan) selesai 27 Desember 2026, tetapi belum dipasang di server beta.
 - Open bill, split payment, QRIS dinamis, GPS transaksi (K-16…K-20).
 - Tutup paksa shift dari dashboard (sekarang hanya peringatan; shift di HP hilang diatasi dengan mencabut device).
 - Modul SaaS (registrasi usaha, paket, tagihan, super admin) — P2.

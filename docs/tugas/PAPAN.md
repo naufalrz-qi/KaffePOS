@@ -8,7 +8,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 7. Papan sebelumnya: `doc
 | T53 | Buku stok menghitung stok dan HPP rata-rata | C | T52 | Selesai |
 | T54 | Owner mengelola daftar bahan di menu Stok | B | T53 | Selesai |
 | T55 | Owner mengisi stok awal dan melihat riwayat stok | C | T54 | Selesai |
-| T56 | Gerbang buku stok | C | T52, T53, T54, T55, T57, T58, T59, T60 | Dikerjakan |
+| T56 | Gerbang buku stok | C | T52, T53, T54, T55, T57, T58, T59, T60 | Selesai |
 | T57 | Form Ubah bahan tidak menimpa stok yang masuk bersamaan | C | T55 | Selesai |
 | T58 | Angka boleh diketik dengan titik ribuan | B | T57 | Selesai |
 | T59 | Pembatalan menghitung ulang stok seolah entrinya tidak pernah ada | C | T58 | Selesai |
@@ -62,4 +62,5 @@ Perbaikan setelah Gerbang (T57–T60):
 - T57–T60 memperbaiki semua temuan dan saran di atas. Sudah dicoba berurutan di salinan: 337 test lulus, kode lama gagal di uji bersamaan dan urutan acak yang baru, kode baru lulus.
 - **Di luar paket ini, sebaiknya sebelum Paket 8:** setiap pencarian lewat ID menelusuri seluruh tabel. Kolom ID bertipe `char(32)`, tetapi nilainya dikirim sebagai `nvarchar`, sehingga SQL Server tidak bisa memakai index-nya. Terukur 23 ms di 200.000 baris, seharusnya 0,2 ms. Sudah begitu sejak awal proyek. Selain makin lambat, penguncian satu barang ikut menunggu barang lain, dan racik di Paket 8 mengunci beberapa barang sekaligus.
 - T59 dilengkapi saat dikerjakan: `cancel()` menolak entri CANCEL dan COST_FIX. Rumus barunya membuat pembatalan atas pembatalan merusak buku stok, dan itu ditemukan pelaksana sebelum di-commit.
+- **Gerbang T56, putaran kedua (27 Desember 2026): lolos.** Kelima temuan putaran pertama dicoba lagi dan sudah hilang, 337 test lulus, dan 28 perusakan tertangkap. Sisa satu saran kecil yang tidak dikerjakan: nama bahan berupa satu kata yang sangat panjang tanpa spasi masih bisa mendorong tanda keluar layar HP.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.
