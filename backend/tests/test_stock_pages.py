@@ -10,7 +10,7 @@ from django.utils import timezone
 from catalog.models import Category, Product
 from core.models import AuditLog, Outlet
 from stock import ledger
-from stock.models import Item, Recipe, StockDoc, StockEntry
+from stock.models import Item, Recipe, RecipeLine, StockDoc, StockEntry
 
 Kind = StockEntry.Kind
 
@@ -410,3 +410,33 @@ def test_baris_yang_sudah_tidak_ada_ditolak(owner_client, kopi, es, outlet):
     assert not StockDoc.objects.exists() and not Recipe.objects.get().lines.exists()
     assert owner_client.post(beli_baru, isi_beli | {f"packs_{susu.pk.hex}": " "}).status_code == 302  # baris kosong tidak masalah
     assert owner_client.post(resep, isi_resep).status_code == 302
+
+
+@pytest.mark.parametrize("aktif", [True, False])
+def test_retur_habis_yang_tertekan_dua_kali(owner_client, es, outlet, aktif):
+    ledger.receive(Item.bottle(es, outlet).pk, Kind.OPENING, 5, 40_000)
+    Outlet.objects.update(is_active=aktif)
+    url, data = reverse("retur_create", args=[outlet.pk]), pindah((es, 5))
+    assert owner_client.post(url, data).status_code == 302
+    r = owner_client.post(url, data, follow=True)
+    assert "sudah tersimpan sebelumnya" in r.content.decode() and "Retur ke gudang" in r.content.decode() and StockDoc.objects.count() == 1
+
+
+@pytest.mark.parametrize("jumlah, harga, takaran, hasil, planned", [
+    (1000, 180_000, 100_000, 1, 100_000), (1, 10**11, 100, 1, 1), (1, 10**11, 10**7, 1, 100_000)])
+def test_racik_dengan_angka_terlalu_besar_ditolak(owner_client, kopi, es, jumlah, harga, takaran, hasil, planned):
+    ledger.receive(kopi.pk, Kind.OPENING, jumlah, harga)
+    RecipeLine.objects.create(recipe=Recipe.objects.create(product=es, yield_qty=1), item=kopi, qty=takaran)
+    r = owner_client.post(reverse("racik_create", args=[es.pk]), racik(planned, hasil))
+    assert r.status_code == 200 and "Angkanya terlalu besar untuk dihitung." in r.content.decode()
+    kopi.refresh_from_db()
+    assert (kopi.qty, kopi.value) == (jumlah, harga) and not StockDoc.objects.exists() and StockEntry.objects.count() == 1
+
+
+def test_racik_tanpa_biaya_ditolak(owner_client, kopi, es):
+    ledger.receive(kopi.pk, Kind.OPENING, 1000, 180_000)
+    RecipeLine.objects.create(recipe=Recipe.objects.create(product=es, yield_qty=100), item=kopi, qty=40)
+    url = reverse("racik_create", args=[es.pk])
+    r = owner_client.post(url, racik(1, 1))  # 0,4 g dibulatkan menjadi 0
+    assert r.status_code == 200 and "Biaya bahannya menjadi Rp0" in r.content.decode() and not StockDoc.objects.exists()
+    assert owner_client.post(url, racik(2, 2)).status_code == 302 and Item.bottle(es).value == 180

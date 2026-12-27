@@ -1,4 +1,5 @@
 """Catatan gudang (desain §7.6). Satu catatan menulis beberapa entri buku stok sekaligus, dan dibatalkan sekaligus."""
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from sales.totals import half_up
@@ -21,13 +22,17 @@ def purchase(doc, lines):
 
 
 def cook(doc, recipe, made):
-    """Bahan berkurang menurut takaran untuk `doc.planned` botol. Biayanya dibagi ke `made` botol yang benar-benar jadi."""
+    """Bahan berkurang menurut takaran untuk `doc.planned` botol. Biayanya dibagi ke `made` botol yang benar-benar jadi.
+
+    ValidationError kalau biayanya Rp0, jadi panggil di dalam transaction.atomic()."""
     doc.save(force_insert=True)
     cost = 0
     for line in recipe.lines.all():
         qty = half_up(line.qty * doc.planned, recipe.yield_qty)
         if qty:
             cost -= ledger.issue(line.item_id, Kind.USE, qty, **_origin(doc)).value
+    if not cost:
+        raise ValidationError("Biaya bahannya menjadi Rp0, jadi HPP botolnya tidak bisa dihitung. Naikkan takarannya, atau periksa harga bahannya.")
     ledger.receive(Item.bottle(doc.product).pk, Kind.COOK, made, cost, **_origin(doc))
 
 

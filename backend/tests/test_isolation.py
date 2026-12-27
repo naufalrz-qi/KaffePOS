@@ -129,3 +129,11 @@ def test_isian_barang_usaha_lain_ditolak_tanpa_menyebut_namanya(client, two_tena
     for barang in milik_b:
         r = client.post(reverse("pembelian_create"), {f"packs_{barang.pk.hex}": 1})
         assert "Sebagian barang tidak bisa dipilih lagi" in r.content.decode() and "RAHASIA" not in r.content.decode()
+
+
+def test_id_catatan_usaha_lain_ditolak(client, two_tenants):
+    with tenant_context(two_tenants["b"]["device"].tenant_id):
+        doc = StockDoc.objects.create(kind="PURCHASE", business_date=timezone.localdate())
+    client.force_login(two_tenants["owner_a"])
+    r = client.post(reverse("pembelian_create"), {"id": doc.pk, "business_date": timezone.localdate()})
+    assert r.status_code == 200 and "ID catatan ini tidak bisa dipakai." in r.content.decode()

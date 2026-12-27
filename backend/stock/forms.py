@@ -100,6 +100,12 @@ class DocForm(RowsForm):
     business_date = forms.DateField(label="Tanggal", initial=timezone.localdate, widget=date_input())
     note = forms.CharField(label="Catatan", max_length=200, required=False)
 
+    def clean_id(self):
+        # Catatan milik usaha sendiri sudah ditangani DocCreate.post. Yang sampai di sini milik usaha lain
+        if StockDoc.all_tenants.filter(pk=self.cleaned_data["id"]).exists():
+            raise forms.ValidationError("ID catatan ini tidak bisa dipakai. Buka ulang halamannya, lalu isi lagi.")
+        return self.cleaned_data["id"]
+
     def clean_business_date(self):
         date, today = self.cleaned_data["business_date"], timezone.localdate()
         if not today - timedelta(MAX_BACKDATE) <= date <= today:

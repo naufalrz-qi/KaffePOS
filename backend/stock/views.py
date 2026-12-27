@@ -1,6 +1,8 @@
 """Halaman stok di dashboard. Hanya owner, karena menampilkan harga modal."""
 from django import forms
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db import DataError, transaction
 from django.db.models import F, Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
@@ -177,15 +179,27 @@ class DocList(StockPage, ListView):
 class DocCreate(StockPage, FormView):
     def post(self, request, *args, **kwargs):
         StockBook.lock()  # sebelum isian diperiksa, supaya yang diperiksa masih benar saat ditulis
-        return super().post(request, *args, **kwargs)
+        try:
+            saved = StockDoc.objects.filter(pk=request.POST.get("id")).first()
+        except ValidationError:  # bukan UUID, ditolak form
+            saved = None
+        if saved is None:
+            return super().post(request, *args, **kwargs)
+        # Sebelum isian diperiksa: retur yang menghabiskan stok membuat isian yang sama tidak sah lagi
+        messages.info(request, "Catatan ini sudah tersimpan sebelumnya. Kalau isinya salah, batalkan lalu catat ulang.")
+        return redirect("catatan", pk=saved.pk)
 
     def form_valid(self, form):
-        pk = form.cleaned_data["id"]
-        if StockDoc.objects.filter(pk=pk).exists():
-            messages.info(self.request, "Catatan ini sudah tersimpan sebelumnya. Kalau isinya salah, batalkan lalu catat ulang.")
+        try:
+            with transaction.atomic():
+                form.save(self.request.user)
+        except ValidationError as error:
+            form.add_error(None, error)
+        except (DataError, OverflowError):  # tiap angkanya sah, tetapi hasil kalinya melebihi kolom database
+            form.add_error(None, "Angkanya terlalu besar untuk dihitung. Periksa lagi jumlah dan harganya.")
         else:
-            form.save(self.request.user)
-        return redirect("catatan", pk=pk)
+            return redirect("catatan", pk=form.cleaned_data["id"])
+        return self.form_invalid(form)
 
 
 class DocDetail(StockPage, TemplateView):
