@@ -17,6 +17,9 @@ tidak mencakup dua tingkat seperti `app.kaffe.dearunika.my.id`.
 3. Di tunnel itu, tab **Routes** → **Add route** → **Published application**: isi `kaffe.dearunika.my.id`, Service URL `http://web:8000`.
    Ulangi sekali lagi untuk `card.dearunika.my.id` dengan Service URL yang sama.
 
+**PC servernya sudah menjalankan `cloudflared`** (mis. sebagai service Windows)? Pakai tunnel itu saja: lewati langkah 2, buat dua route
+tadi dengan Service URL `http://127.0.0.1:8020`, dan kosongkan `COMPOSE_PROFILES` di `.env`. Port itu hanya bisa dibuka dari PC itu sendiri.
+
 Kalau server mati atau internetnya putus, kasir tetap bisa berjualan; data terkirim setelah server hidup lagi. Yang tidak bisa
 dibuka selama itu hanya dashboard.
 

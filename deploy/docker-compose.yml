@@ -51,6 +51,7 @@ services:
     <<: [*common, *app]
     depends_on:
       db-init: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:8020:8000"]  # hanya dari PC ini: tujuan route kalau cloudflared-nya sudah terpasang di luar Docker
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import Request, urlopen; urlopen(Request('http://localhost:8000/login/', headers={'X-Forwarded-Proto': 'https'}), timeout=5)"]
       interval: 30s

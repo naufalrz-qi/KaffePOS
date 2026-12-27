@@ -44,17 +44,14 @@ Hasilnya `build/app/outputs/flutter-apk/app-profile.apk`. Terbitkan sebagai *pre
 Android hanya menerima update yang ditandatangani kunci yang sama. **Kunci atau password hilang = app di semua HP harus dihapus
 dan dipasang ulang** (data yang belum terkirim ikut hilang), dan pendaftaran di Android harus diulang.
 
-1. Buat kuncinya di luar folder repo (repo ini public). Password-nya ditanyakan:
+1. Dari folder ini, buat kunci di `D:\Kunci` dan `android/key.properties` sekaligus. Password-nya acak, keduanya tidak masuk git
+   (repo ini public), dan kunci yang sudah ada tidak pernah ditimpa:
    ```powershell
-   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -keystore D:\Kunci\kaffepos-rilis.p12 -alias kaffepos -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Arunika Solutions"
+   powershell -ExecutionPolicy Bypass -File buat-kunci-rilis.ps1
    ```
-2. Simpan file `.p12` di dua tempat selain PC ini (mis. Google Drive dan flashdisk), dan password-nya di password manager.
-3. Buat `android/key.properties` (tidak masuk git; pakai garis miring `/`):
-   ```
-   storeFile=D:/Kunci/kaffepos-rilis.p12
-   storePassword=<password>
-   ```
-4. Buat `rilis.json` di folder ini (tidak masuk git). `SENTRY_DSN` boleh `""` kalau belum punya akun Sentry:
+2. Simpan file `.p12` di dua tempat selain PC ini (mis. Google Drive dan flashdisk), dan `storePassword` dari `key.properties`
+   di password manager.
+3. Buat `rilis.json` di folder ini (tidak masuk git). `SENTRY_DSN` boleh `""` kalau belum punya akun Sentry:
    ```json
    {"API_BASE": "https://kaffe.dearunika.my.id/api/v1", "SENTRY_DSN": "https://…@….ingest.sentry.io/…"}
    ```

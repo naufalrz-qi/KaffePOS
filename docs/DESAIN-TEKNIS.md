@@ -508,10 +508,10 @@ Isi paketnya di `deploy/`; langkah pasang, update, dan restore di `deploy/README
 | `web` | build dari `backend/` (`python:3.14-slim` + ODBC Driver 18) | Saat menyala: `migrate`, `createcachetable`, `clearsessions`, lalu Gunicorn 3 worker × 4 thread. Pakai thread supaya satu HP bersinyal jelek yang mengirim pelan tidak menahan satu worker |
 | `jobs` | sama dengan `web` | `manage.py daily_jobs` saat menyala, lalu tiap 24 jam (§10.3) |
 | `backup` | image `db` + `rclone` | §10.3 |
-| `cloudflared` | `cloudflare/cloudflared` | Yang dipakai (PRD Q2): Cloudflare Tunnel langsung ke `web:8000`; HTTPS-nya di Cloudflare, tanpa port yang dibuka |
+| `cloudflared` | `cloudflare/cloudflared` | Yang dipakai (PRD Q2): Cloudflare Tunnel langsung ke `web:8000`; HTTPS-nya di Cloudflare, tanpa port yang dibuka. Kalau `cloudflared` sudah terpasang di PC server, service ini tidak dipakai dan route-nya ke `127.0.0.1:8020` |
 | `caddy` | `caddy:2` | Hanya kalau pindah ke VPS: HTTPS otomatis (Let's Encrypt) |
 
-`COMPOSE_PROFILES` di `.env` memilih `tunnel` (server sendiri) atau `caddy` (VPS). Server harus **x86_64** (SQL Server untuk Linux tidak tersedia di ARM), RAM ≥ 4 GB, SSD ≥ 40 GB. Versi paket Python dikunci di `backend/constraints.txt`, sama dengan yang dites. Tidak ada file statis: CSS dari CDN, gambar di database.
+`COMPOSE_PROFILES` di `.env` memilih `tunnel` (server sendiri), `caddy` (VPS), atau kosong (`cloudflared` di luar Docker). Server harus **x86_64** (SQL Server untuk Linux tidak tersedia di ARM), RAM ≥ 4 GB, SSD ≥ 40 GB. Versi paket Python dikunci di `backend/constraints.txt`, sama dengan yang dites. Tidak ada file statis: CSS dari CDN, gambar di database.
 
 IP klien untuk rate-limit diambil dari `X-Forwarded-For` paling kanan. Caddy dan Cloudflare Tunnel sama-sama mengisinya dengan IP asli. Kalau Caddy ditaruh di belakang proxy Cloudflare (awan oranye), yang terbaca IP Cloudflare; jadi DNS-nya harus "DNS only".
 
