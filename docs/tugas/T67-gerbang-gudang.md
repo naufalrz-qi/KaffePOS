@@ -108,7 +108,7 @@ KERJA="$(cygpath -m "${TMPDIR:-/tmp}")/gerbang-t67"; PYTHONIOENCODING=utf-8 back
 Blok 6, suite penuh:
 
 ```bash
-(cd backend && .venv/Scripts/python.exe -m pytest 2>&1 | tail -3; .venv/Scripts/python.exe manage.py makemigrations --check --dry-run)
+(cd backend && .venv/Scripts/python.exe -m pytest 2>&1 | tail -3; DB_NAME=test_kaffepos .venv/Scripts/python.exe manage.py makemigrations --check --dry-run)
 git status --porcelain
 ```
 
