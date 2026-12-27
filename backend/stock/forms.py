@@ -1,4 +1,5 @@
 """Form stok yang punya satu baris isian per barang."""
+import re
 import uuid
 from datetime import timedelta
 
@@ -15,6 +16,7 @@ from .models import Item, StockDoc
 
 MAX_BOTTLES = 10**5
 MAX_BACKDATE = 90  # hari
+ROW_KEY = re.compile("[a-z]+_([0-9a-f]{32})")  # nama isian yang dibuat add_row()
 
 
 def date_input():
@@ -46,8 +48,18 @@ class RowsForm(forms.Form):
     def rows(self):
         return [(label, [self[key] for key in keys.values()]) for label, keys in self.things.values()]
 
+    def _refuse_gone(self):
+        """Tolak isian yang barisnya sudah tidak ada, misalnya karena barangnya dinonaktifkan di tab lain sejak form dibuka.
+        Tanpa ini baris itu dibuang tanpa pesan, dan sisanya tersimpan seolah lengkap."""
+        gone = {found[1] for key, value in self.data.items() if key not in self.fields and value.strip() and (found := ROW_KEY.fullmatch(key))}
+        if gone:
+            names = [*Item.ingredients.filter(pk__in=gone), *Product.objects.filter(pk__in=gone).defer("photo")]
+            raise forms.ValidationError(f"{', '.join(map(str, names)) or 'Sebagian barang'} tidak bisa dipilih lagi di sini, jadi belum ada yang "
+                                        "disimpan. Periksa lagi isiannya, lalu simpan ulang.")
+
     def clean(self):
         super().clean()
+        self._refuse_gone()
         self.filled = []  # (barang, isian baris itu)
         for thing, (_, keys) in self.things.items():
             values = {name: self.cleaned_data.get(key) for name, key in keys.items()}

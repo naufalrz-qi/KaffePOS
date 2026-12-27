@@ -120,3 +120,12 @@ def test_reports_never_show_other_tenant(client, two_tenants):
     client.force_login(two_tenants["owner_a"])
     b_outlet = b["objects"]["outlet"]
     assert client.get(f"/laporan/?outlet={b_outlet.pk}").status_code == 404
+
+
+def test_isian_barang_usaha_lain_ditolak_tanpa_menyebut_namanya(client, two_tenants):
+    with tenant_context(two_tenants["b"]["device"].tenant_id):
+        milik_b = [Item.objects.create(name="RAHASIA Bahan"), Product.objects.create(category=Category.objects.create(name="Lain"), name="RAHASIA Menu", price=1)]
+    client.force_login(two_tenants["owner_a"])
+    for barang in milik_b:
+        r = client.post(reverse("pembelian_create"), {f"packs_{barang.pk.hex}": 1})
+        assert "Sebagian barang tidak bisa dipilih lagi" in r.content.decode() and "RAHASIA" not in r.content.decode()

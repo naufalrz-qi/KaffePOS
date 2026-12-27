@@ -391,3 +391,22 @@ def test_outlet_nonaktif_hanya_bisa_retur(owner_client, es, outlet):
     assert owner_client.get(reverse("kirim_create", args=[outlet.pk])).status_code == 404
     owner_client.post(reverse("retur_create", args=[outlet.pk]), pindah((es, 5)))
     assert Item.bottle(es).qty == 5 and "Gerobak Sudirman" not in owner_client.get(reverse("botol_list")).content.decode()
+
+
+def test_baris_yang_sudah_tidak_ada_ditolak(owner_client, kopi, es, outlet):
+    """Form dibuka saat barangnya masih ada, lalu barangnya berubah di tab lain sebelum Simpan ditekan."""
+    susu, asing = Item.objects.create(name="Susu", unit="ml", is_active=False), uuid.uuid4().hex
+    ledger.receive(kopi.pk, Kind.OPENING, 1000, 180_000)
+    Recipe.objects.create(product=es, yield_qty=1)
+    beli_baru, resep = reverse("pembelian_create"), reverse("resep", args=[es.pk])
+    isi_beli, isi_resep = beli((kopi, 1, 1000, 180_000)), {"yield_qty": 20, f"qty_{kopi.pk.hex}": 400}
+    for url, isian, nama in (
+            (beli_baru, beli((kopi, 1, 1000, 180_000), (susu, 1, 1000, 18_000)), "Susu"),  # dinonaktifkan
+            (beli_baru, beli((kopi, 1, 1000, 180_000), (es, 2, 24, 96_000)), "Es Kopi Susu"),  # baru diberi resep
+            (beli_baru, isi_beli | {f"packs_{asing}": 1}, "Sebagian barang"), (resep, isi_resep | {f"qty_{susu.pk.hex}": 3000}, "Susu"),
+            (reverse("retur_create", args=[outlet.pk]), pindah((es, 5)), "Es Kopi Susu")):  # sudah diretur orang lain
+        r = owner_client.post(url, isian)
+        assert r.status_code == 200 and f"{nama} tidak bisa dipilih lagi di sini, jadi belum ada yang disimpan." in r.content.decode()
+    assert not StockDoc.objects.exists() and not Recipe.objects.get().lines.exists()
+    assert owner_client.post(beli_baru, isi_beli | {f"packs_{susu.pk.hex}": " "}).status_code == 302  # baris kosong tidak masalah
+    assert owner_client.post(resep, isi_resep).status_code == 302
