@@ -10,10 +10,11 @@ from core.models import AuditLog, Device, Outlet, Tenant, User, token_hash
 from core.pins import check_pin
 from core.tenancy import tenant_context
 from loyalty.models import Member, StampRule
+from stock.models import Item
 from tests.factories import make_sale, make_shift, make_staff
 
 LIST_PAGES = ["outlet_list", "kategori_list", "produk_list", "modifier_list", "opsi_list", "staf_list", "device_list",
-              "member_list", "stamp"]
+              "member_list", "stamp", "bahan_list"]
 
 
 @pytest.fixture
@@ -30,12 +31,13 @@ def two_tenants(db):
             product = Product.objects.create(category=category, name=f"{label} Produk", price=1000)
             staff = User.objects.create_user(username=f"{key}-kasir", tenant=tenant, display_name=f"{label} Kasir")
             staff.outlets.add(outlet)
+            item = Item.objects.create(name=f"{label} Bahan")
             device = Device.objects.create(outlet=outlet, name=f"{label} HP")
             member = Member.objects.create(code=f"{key.upper() * 8}", phone=f"+62811111111{len(made)}", username=f"{label} member",
                                            consent_at=timezone.now(), consent_version="x", stamp_balance=-1)
             StampRule.objects.create(version=1).reward_products.set([product])
         made[key] = {"device": device, "member": member, "objects": {"outlet": outlet, "kategori": category, "modifier": group,
-                                                   "opsi": option, "produk": product, "staf": staff}}
+                                                   "opsi": option, "produk": product, "staf": staff, "bahan": item}}
     made["owner_a"] = User.objects.create_user(username="owner-a", password="rahasia-123", tenant=made["a"]["device"].tenant,
                                                role=User.Role.OWNER, display_name="Owner Alpha")
     return made

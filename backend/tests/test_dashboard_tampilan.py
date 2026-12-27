@@ -29,7 +29,7 @@ def menu(client, url):
 
 
 @pytest.mark.parametrize("halaman, label", [
-    ("home", "Beranda"), ("transaksi", "Transaksi"), ("laporan", "Laporan"), ("laporan_produk", "Laporan"),
+    ("home", "Beranda"), ("transaksi", "Transaksi"), ("laporan", "Laporan"), ("laporan_produk", "Laporan"), ("bahan_list", "Stok"),
     ("produk_list", "Produk"), ("produk_create", "Produk"), ("kategori_list", "Kategori"), ("modifier_list", "Modifier"),
     ("opsi_list", "Opsi"), ("staf_list", "Staf"), ("member_list", "Member"), ("stamp", "Stamp"), ("usaha", "Usaha"),
     ("outlet_list", "Outlet"), ("device_create", "Device"), ("audit", "Audit log")])
@@ -37,7 +37,7 @@ def test_menu_menandai_halaman_yang_dibuka(owner_client, halaman, label):
     html = menu(owner_client, reverse(halaman))
     # Menu ada dua: sebaris untuk layar lebar, dan di dalam tombol Menu untuk HP
     assert re.findall(r'aria-current="page">([^<]+)</a>', html) == [label, label]
-    kelola = label not in ("Beranda", "Transaksi", "Laporan")
+    kelola = label not in ("Beranda", "Transaksi", "Laporan", "Stok")
     assert html.count('<summary aria-current="true">Kelola</summary>') == (2 if kelola else 0)
 
 
@@ -66,7 +66,7 @@ def kolom_angka(html):
 
 @pytest.mark.parametrize("halaman, angka", [
     ("produk_list", {"Harga"}), ("kategori_list", {"Urutan"}), ("outlet_list", set()), ("staf_list", set()),
-    ("device_list", {"Data menunggu (saat sync terakhir)"})])
+    ("device_list", {"Data menunggu (saat sync terakhir)"}), ("bahan_list", {"Stok", "Harga rata-rata", "Nilai stok"})])
 def test_daftar_bisa_digulir_dan_angkanya_rata_kanan(owner_client, outlet, halaman, angka):
     kopi = Category.objects.create(name="Kopi", sort=1000)
     Product.objects.create(category=kopi, name="Biji Kopi 1 kg", price=1250000)
