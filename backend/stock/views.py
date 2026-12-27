@@ -52,6 +52,11 @@ class ItemList(StockPage, ListView):
         return Item.ingredients.order_by("-is_active", "name")
 
 
+def few(names):
+    """'A, B, C, dan 4 barang lain'."""
+    return ", ".join(names[:3]) + (f", dan {len(names) - 3} barang lain" if len(names) > 3 else "")
+
+
 def bottle_outlets(user):
     """Outlet aktif yang boleh dilihat `user`. Yang nonaktif tetap tampil selama botolnya masih ada, supaya bisa diretur."""
     return allowed_outlets(user).filter(Q(is_active=True) | Q(pk__in=Item.objects.exclude(qty=0).values("outlet"))).defer("qris_image")
@@ -261,6 +266,11 @@ class DocList(StockPage, ListView):
         return docs(self.request.user).filter(kind__in=self.kinds).order_by("-business_date", "-at")[:100]
 
 
+def warn_recounted(request, names):
+    if names:
+        messages.warning(request, f"{few(names)} sudah dihitung sesudah tanggal catatan ini, jadi stoknya sekarang bisa salah. Hitung ulang supaya benar.")
+
+
 class DocCreate(StockPage, FormView):
     def post(self, request, *args, **kwargs):
         StockBook.lock()  # sebelum isian diperiksa, supaya yang diperiksa masih benar saat ditulis
@@ -281,6 +291,7 @@ class DocCreate(StockPage, FormView):
         except ValidationError as error:
             form.add_error(None, error)
         else:
+            warn_recounted(self.request, warehouse.recounted(StockDoc.objects.get(pk=form.cleaned_data["id"])))
             return redirect("catatan", pk=form.cleaned_data["id"])
         return self.form_invalid(form)
 
@@ -301,10 +312,17 @@ class DocDetail(ReportAccess, StockPage, TemplateView):
         StockBook.lock()  # sebelum catatannya dibaca, supaya yang baru saja dibatalkan orang lain tidak ikut terbayar
         doc = get_object_or_404(docs(request.user), pk=pk)
         if "cancel" in request.POST:
+            names = [] if doc.cancelled_at else warehouse.recounted(doc)
+            if names and doc.kind == StockDoc.Kind.COUNT:  # hitungan yang lebih baru sudah menggantikannya
+                messages.error(request, f"{few(names)} sudah dihitung lagi sesudahnya, jadi hitungan ini tidak bisa dibatalkan. "
+                                        "Kalau stoknya sekarang salah, hitung ulang.")
+                return redirect("catatan", pk=pk)
             try:
                 warehouse.cancel(doc, request.user)
             except ValidationError:
                 messages.error(request, CANCEL_REFUSED)
+            else:
+                warn_recounted(request, names)
         elif "pay" in request.POST and doc.kind == StockDoc.Kind.PURCHASE and not doc.cancelled_at:
             form = PaidForm(request.POST, doc=doc)
             if not form.is_valid():

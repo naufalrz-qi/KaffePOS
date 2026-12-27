@@ -13,8 +13,8 @@ from core.models import Tenant
 from core.tenancy import tenant_context
 from sales.models import Sale, SaleItem
 from sales.shifts import void_sale
-from stock import ledger
-from stock.models import Item, StockEntry
+from stock import ledger, warehouse
+from stock.models import Item, StockDoc, StockEntry
 from tests.test_api_push import kasir, push, sale_event, sale_voided, shift_closed, shift_opened  # noqa: F401
 
 Kind = StockEntry.Kind
@@ -208,3 +208,70 @@ def test_void_tetap_diterima_walaupun_stoknya_gagal(client, auth, kasir, shift, 
     assert push(client, auth, sale_voided(pk, kasir))[0] == ["ok"]
     sale = Sale.objects.get(pk=pk)
     assert (sale.status, sale.flags) == (Sale.Status.VOIDED, "stock_failed") and isi(botol) == (18, 144_000)
+
+
+def hitung(item, jumlah, guess=None):
+    """Hitung stok sekarang. Waktu transaksi di test ini 19 November, jadi yang dikirim sesudahnya selalu terlambat."""
+    doc = StockDoc(kind="COUNT", business_date=timezone.localdate(), outlet=item.outlet)
+    warehouse.count(doc, [(item, jumlah, guess)])
+    return doc
+
+
+def selisih(doc):
+    """(jumlah, nilai) selisih satu hitungan, tanpa koreksi HPP."""
+    return tuple(doc.entries.exclude(kind__in=ledger.DERIVED).aggregate(q=Sum("qty"), v=Sum("value")).values())
+
+
+def test_penjualan_yang_terlambat_sampai_tidak_mengubah_hasil_hitung(client, auth, kasir, shift, es, botol):  # noqa: F811
+    lama = hitung(botol, 17)  # 3 botol terjual, tetapi HP-nya belum mengirim
+    baru = hitung(botol, 17)
+    assert (selisih(lama), selisih(baru)) == ((-3, -24_000), (0, 0))
+    pk, event = jual(shift, kasir, (es, 2))
+    assert push(client, auth, event)[0] == ["ok"]
+    assert isi(botol) == (17, 136_000) and hpp(pk) == [(2, 16_000)]
+    assert (selisih(lama), selisih(baru)) == ((-1, -8_000), (0, 0))  # yang hilang ternyata hanya 1
+    push(client, auth, jual(shift, kasir, (es, 4), created_at=timezone.now().isoformat())[1])  # terjual sesudah dihitung
+    assert isi(botol) == (13, 104_000) and selisih(lama) == (-1, -8_000)
+
+
+def test_hitungan_yang_batal_tidak_ikut_dibetulkan(client, auth, kasir, shift, es, botol):  # noqa: F811
+    doc = hitung(botol, 17)
+    warehouse.cancel(doc, kasir)
+    push(client, auth, jual(shift, kasir, (es, 2))[1])
+    assert isi(botol) == (18, 144_000) and doc.entries.count() == 2
+
+
+def test_void_yang_terlambat_sampai_tidak_mengubah_hasil_hitung(client, auth, kasir, shift, es, botol):  # noqa: F811
+    pk, event = jual(shift, kasir, (es, 2))
+    push(client, auth, event)
+    doc = hitung(botol, 20)  # sudah di-void di HP dan botolnya kembali, tetapi belum terkirim
+    assert selisih(doc) == (2, 16_000)
+    assert push(client, auth, sale_voided(pk, kasir))[0] == ["ok"]
+    assert isi(botol) == (20, 160_000) and selisih(doc) == (0, 0)
+    pk, event = jual(shift, kasir, (es, 5))  # penjualan dan void-nya sama-sama terlambat
+    assert push(client, auth, event, sale_voided(pk, kasir))[0] == ["ok", "ok"]
+    assert isi(botol) == (20, 160_000) and selisih(doc) == (0, 0)
+
+
+def test_void_sesudah_dihitung_menambah_stok(owner_client, owner, auth, kasir, shift, es, botol):  # noqa: F811
+    pk, event = jual(shift, kasir, (es, 2))
+    push(owner_client, auth, event, shift_closed(shift, kasir, counted=0))
+    doc = hitung(botol, 18)
+    owner_client.post(reverse("transaksi_detail", args=[pk]), {"alasan": "salah input"})
+    assert isi(botol) == (20, 160_000) and selisih(doc) == (0, 0)
+
+
+def test_penjualan_terlambat_sesudah_stok_awal(client, auth, kasir, shift, es, outlet):  # noqa: F811
+    botol = Item.bottle(es, outlet)
+    doc = hitung(botol, 30, guess=8_000)
+    pk, event = jual(shift, kasir, (es, 2))
+    push(client, auth, event)
+    assert isi(botol) == (30, 240_000) and hpp(pk) == [(2, 16_000)]
+    assert set(doc.entries.values_list("kind", flat=True)) == {"OPENING"}  # bukan selisih yang menguntungkan
+
+
+def test_penjualan_terlambat_tanpa_hpp_tetap_minus(client, auth, kasir, shift, es, outlet):  # noqa: F811
+    botol = Item.bottle(es, outlet)
+    hitung(botol, 0)
+    push(client, auth, jual(shift, kasir, (es, 2))[1])
+    assert isi(botol) == (-2, 0) and botol.unit_cost is None  # kirimannya belum dicatat

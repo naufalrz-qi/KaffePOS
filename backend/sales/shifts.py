@@ -37,7 +37,7 @@ def void_sale(sale, *, by, at, reason, approver=None, device=None) -> bool:
         return False
     recount(sale.shift)
     stamps.void(sale)
-    selling.unsell(sale, by)
+    selling.unsell(sale, by, at)
     approved = f", disetujui {approver.display_name}" if approver else ""
     record(AuditLog.Action.VOID, sale, actor=by, device=device,
            detail=f"{sale.receipt_no}: {rupiah(sale.total)} ({reason}){approved}")

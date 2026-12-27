@@ -189,3 +189,38 @@ def test_manager_tidak_mencatat_rusak_di_tempat_lain(manager_client):
     lain = Outlet.objects.create(code="TKO01", name="Toko Kemang")
     assert manager_client.get(reverse("rusak_create", args=[lain.pk])).status_code == 404
     assert manager_client.get(reverse("rusak_create")).status_code == 403
+
+
+def pesan(client, url, data=None):
+    """Isi pesan di halaman yang tampil setelah menyimpan."""
+    html = client.post(url, data or {"cancel": 1}, follow=True).content.decode().split("<main")[1].split("<nav")[0]
+    return " ".join(re.sub("<[^>]+>", " ", html).split())
+
+
+def test_hitungan_lama_tidak_bisa_dibatalkan(manager_client, es, latte, botol, outlet):
+    alamat = reverse("hitung_create", args=[outlet.pk])
+    ledger.receive(Item.bottle(latte, outlet).pk, Kind.SEND, 5, 50_000)
+    lama = manager_client.post(alamat, isian((es, "15"), (latte, "5"))).url
+    baru = manager_client.post(alamat, isian((es, "14"))).url
+    assert "Es Kopi Susu sudah dihitung lagi sesudahnya, jadi hitungan ini tidak bisa dibatalkan." in pesan(manager_client, lama)
+    assert isi(botol) == (14, 112_000)
+    for catatan in (baru, lama):  # yang baru dulu, sesudah itu yang lama bisa
+        assert "dibatalkan." not in pesan(manager_client, catatan)
+    assert isi(botol) == (20, 160_000)
+    assert "sudah dihitung" not in pesan(manager_client, lama)  # sudah batal, tombolnya tertekan lagi
+
+
+def test_catatan_lama_sesudah_dihitung_diberi_peringatan(owner_client, es, latte, outlet):
+    for menu in (es, latte):
+        ledger.receive(Item.bottle(menu).pk, Kind.OPENING, 100, 800_000)
+    hari, kirim = timezone.localdate(), reverse("kirim_create", args=[outlet.pk])
+    r = owner_client.post(kirim, isian((es, "50"), business_date=hari))
+    assert "sudah dihitung" not in owner_client.get(r.url).content.decode()
+    owner_client.post(reverse("hitung_create", args=[outlet.pk]), isian((es, "40")))
+    peringatan = "Es Kopi Susu sudah dihitung sesudah tanggal catatan ini, jadi stoknya sekarang bisa salah. Hitung ulang supaya benar."
+    assert peringatan in pesan(owner_client, r.url)  # kiriman sebelum dihitung dibatalkan
+    assert "sudah dihitung" not in pesan(owner_client, r.url)  # tombolnya tertekan lagi
+    assert "sudah dihitung" not in pesan(owner_client, kirim, isian((latte, "1"), business_date=hari - timedelta(1)))  # Latte belum pernah dihitung
+    assert "sudah dihitung" not in pesan(owner_client, kirim, isian((es, "10"), business_date=hari))
+    assert peringatan in pesan(owner_client, kirim, isian((es, "10"), business_date=hari - timedelta(1)))
+    assert StockDoc.objects.filter(kind="SEND").count() == 4  # hanya peringatan, tetap tersimpan

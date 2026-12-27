@@ -1,6 +1,7 @@
 """Catatan gudang (desain §7.6). Satu catatan menulis beberapa entri buku stok sekaligus, dan dibatalkan sekaligus."""
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from sales.totals import half_up
@@ -83,6 +84,14 @@ def item_lines(doc):
         if row["counted"] is not None:
             row["recorded"] = row["counted"] - row["qty"]
     return sorted(rows.values(), key=lambda row: str(row["name"]).lower())
+
+
+def recounted(doc):
+    """Nama barang di catatan ini yang sudah dihitung fisik sesudahnya. Hasil hitung itu sudah memuat catatan ini, atau justru
+    kekurangannya, jadi mengubahnya sekarang membuat stoknya meleset."""
+    later = StockEntry.objects.filter(counted__isnull=False, doc__cancelled_at=None, item__in=doc.entries.values("item")).exclude(doc=doc).filter(
+        Q(business_date__gt=doc.business_date) | Q(doc__at__gt=doc.at))
+    return sorted({product or name for product, name in later.values_list("item__product__name", "item__name")})
 
 
 @transaction.atomic
