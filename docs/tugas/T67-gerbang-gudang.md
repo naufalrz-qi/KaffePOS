@@ -2,7 +2,7 @@
 
 - Kotak: C
 - Fitur: Gudang (Paket 8)
-- Bergantung pada: T61, T62, T63, T64, T65, T66, T68, T69, T70, T71, T72, T73
+- Bergantung pada: T61, T62, T63, T64, T65, T66, T68, T69, T70, T71, T72, T73, T74
 
 ## Tujuan
 
@@ -13,7 +13,7 @@ Memastikan pembelian, racik, kirim, dan retur menghasilkan stok dan HPP yang ben
 - `docs/RENCANA-STOK-KEUANGAN.md`: bagian 1, 2, 3, dan 7
 - `docs/DESAIN-TEKNIS.md`: §7.6
 - `docs/tugas/PAPAN.md`: bagian Asumsi, supaya keputusan yang disengaja tidak dilaporkan sebagai temuan
-- Seluruh perubahan T61–T66 dan T68–T73: `git show` untuk setiap commit yang tampil di blok 1
+- Seluruh perubahan T61–T66 dan T68–T74: `git show` untuk setiap commit yang tampil di blok 1
 
 ## Boleh diubah
 
@@ -29,12 +29,14 @@ Putaran pertama menemukan A1, A2, A3 (saran B1, B2, B3), diperbaiki di T68, T69,
 
 Coba ulang cara memunculkan P1, S1, dan S2, lalu cari jalan lain menuju akibat yang sama.
 
+Putaran ini lolos. T74 dikerjakan sesudahnya, hanya mengubah gaya, dan diperiksa dengan blok 1, 4, dan 6.
+
 ## Kontrak
 
 - `backend/.env` berisi sandi database. Isinya tidak boleh ditampilkan, disalin, atau ditulis di laporan. `jalankan.py` membacanya langsung ke memori.
 - Server beta yang sedang berjalan di Docker (`deploy/`) tidak boleh disentuh. Isinya data asli.
 - Percobaan memakai database sementara berawalan `test_kaffepos_gerbang`, yang dihapus sendiri oleh skripnya.
-- T61–T66 dan T68–T73 tidak boleh mengubah `mobile/`, `shared/`, `deploy/`, `backend/api/`, `backend/sales/`, `backend/loyalty/`, dan `backend/core/`.
+- T61–T66 dan T68–T74 tidak boleh mengubah `mobile/`, `shared/`, `deploy/`, `backend/api/`, `backend/sales/`, `backend/loyalty/`, dan `backend/core/`.
 
 ## Langkah
 
@@ -63,7 +65,7 @@ Coba ulang cara memunculkan P1, S1, dan S2, lalu cari jalan lain menuju akibat y
 
 ## Kriteria selesai
 
-- [ ] Hanya file yang disebut di T61–T66 dan T68–T73 yang berubah.
+- [ ] Hanya file yang disebut di T61–T66 dan T68–T74 yang berubah.
 - [ ] Migration hanya menambah tabel dan kolom. Data stok yang sudah ada tidak berubah.
 - [ ] Jumlah dan nilai stok selalu sama dengan jumlah buku stok, juga di urutan acak dan saat bersamaan.
 - [ ] Racik, kirim, dan retur tidak menambah atau menghilangkan nilai.
@@ -83,8 +85,8 @@ Jalankan dari folder utama proyek, satu blok demi satu blok. Butuh Node 22 ke at
 Blok 1, lingkup perubahan:
 
 ```bash
-git log --oneline -E --grep='^T(6[1-689]|7[0-3]):'
-C=$(git log --format=%h -E --grep='^T(6[1-689]|7[0-3]):'); git show --format= --name-only $C -- . ':!docs/tugas' | sort -u | wc -l
+git log --oneline -E --grep='^T(6[1-689]|7[0-4]):'
+C=$(git log --format=%h -E --grep='^T(6[1-689]|7[0-4]):'); git show --format= --name-only $C -- . ':!docs/tugas' | sort -u | wc -l
 git show --format= --name-only $C -- mobile shared deploy backend/api backend/sales backend/loyalty backend/core | wc -l
 ```
 
@@ -128,7 +130,7 @@ git status --porcelain
 
 Hasil yang diharapkan:
 
-- Blok 1: dua belas commit (T61–T66 dan T68–T73), lalu `32`, lalu `0`.
+- Blok 1: tiga belas commit (T61–T66 dan T68–T74), lalu `32`, lalu `0`.
 - Blok 2: `acak.py`, `jalankan.py`, `rusak.py`, `test_bersamaan.py`, `test_ekstrem.py`, `test_halaman_gudang.py`, `ukur.mjs`.
 - Blok 3: empat baris yang berakhir `SEMUA LULUS`.
 - Blok 4: `1 passed`, `2 passed`, dan `3 passed` dengan urutan bebas, tujuh baris `35 halaman, 0 salah`, lalu semua baris `keyboard` berakhir `semua isi menu terjangkau true`.
@@ -540,7 +542,7 @@ def test_simpan_halaman(owner_client, owner, tctx):
     simpan("kirim_salah", kirim, {"id": uuid.uuid4(), "business_date": timezone.localdate(), f"qty_{latte.pk.hex}": 5})
     simpan("catatan_kirim", catat(kirim, note="Pagi", **{f"qty_{es.pk.hex}": 40, f"qty_{air.pk.hex}": 60}))
     catat(reverse("kirim_create", args=[tetap.pk]), **{f"qty_{es.pk.hex}": 25})
-    simpan("retur_kosong", reverse("retur_create", args=[Outlet.objects.create(code="BARU", name="Gerai" + "x" * 55).pk]))
+    simpan("retur_kosong", reverse("retur_create", args=[Outlet.objects.create(code="BARU", name="Gerai" + "x" * 75).pk]))
     simpan("retur_hilang", reverse("retur_create", args=[Outlet.objects.get(code="BARU").pk]), {"id": uuid.uuid4(), "business_date": timezone.localdate(), f"qty_{es.pk.hex}": 5})
     catat(reverse("kirim_create", args=[Outlet.objects.get(code="BARU").pk]), **{f"qty_{es.pk.hex}": 1})
     simpan("retur_form", reverse("retur_create", args=[gerobak.pk]))
@@ -607,10 +609,13 @@ for (const [lebar, tinggi] of [[320, 640], [360, 760], [375, 812], [768, 1024], 
       const jam = [...document.querySelectorAll(".per-jam li > small:last-child")].filter((e) => getComputedStyle(e).color !== "rgba(0, 0, 0, 0)").map(kotak);
       const dempet = jam.filter((r, i) => i && r.left - jam[i - 1].right < 4).length;
       const geser = [...document.querySelectorAll(".dua .overflow-auto, .struk .overflow-auto")].filter((e) => e.scrollWidth > e.clientWidth && (innerWidth >= 960 || e.closest(".struk"))).map((e) => e.querySelector("th").textContent);
-      // Di HP, kolom teks tidak boleh mendorong angka atau tombol di sebelahnya keluar layar, dan harus sempit kalau tabelnya digeser
-      const hp = innerWidth >= 360 && innerWidth < 768, wadah = (e) => e.closest(".overflow-auto");
-      const dorong = (hp ? [...document.querySelectorAll(".overflow-auto tbody td:not(.angka, .aksi, [colspan])")] : []).filter((e) => (e.matches(".barang") && e.nextElementSibling?.matches(".angka, .aksi") && e.nextElementSibling.getBoundingClientRect().right > innerWidth)
-        || (wadah(e).scrollWidth > wadah(e).clientWidth && e.offsetWidth > (e.matches(".barang") ? 137 : 180))).map((e) => e.textContent.trim().slice(0, 12) + ":" + e.offsetWidth);
+      // Tabel yang harus digeser di HP: kolom teks dan judul angkanya harus sempit, dan angka atau tombol pertama di baris bernama tetap terlihat
+      const wadah = (e) => e.closest(".overflow-auto"), digeser = (e) => wadah(e) && wadah(e).scrollWidth > wadah(e).clientWidth;
+      const lebarnya = (e) => e.textContent.trim().slice(0, 12) + ":" + e.offsetWidth;
+      const dorong = innerWidth < 360 || innerWidth >= 768 ? [] : [
+        ...[...document.querySelectorAll(".overflow-auto tbody td:not(.angka, .aksi, [colspan])")].filter((e) => digeser(e) && e.offsetWidth > (e.matches(".barang") ? 7 * 16 + 1 : 180)).map(lebarnya),
+        ...[...document.querySelectorAll("th.angka")].filter((e) => digeser(e) && kotak(e).width > 9 * 16 - 24 + 1).map(lebarnya),
+        ...[...document.querySelectorAll("tr:has(td.barang)")].map((b) => b.querySelector(".angka, .aksi")).filter((e) => innerWidth >= 375 && e.getBoundingClientRect().right - 12 > wadah(e).getBoundingClientRect().right).map(lebarnya)];
       return { lebar: d.scrollWidth, pico, luar, kecil, pudar, miring, keluar, dempet, geser, dorong, header: h ? Math.round(h.getBoundingClientRect().height) : 0 }; })()`);
     if (r.lebar > lebar || !r.pico || r.luar || r.kecil || r.pudar.length || r.miring.length || r.keluar.length || r.dempet || r.geser.length || r.dorong.length || r.header > 72) { salah++; console.log(`SALAH ${lebar} ${nama}`, JSON.stringify(r)); }
     if (gambar && (lebar === 375 || lebar === 1280 || false)) await foto(`${lebar}-${nama}`);

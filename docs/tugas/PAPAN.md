@@ -10,13 +10,14 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 8. Papan sebelumnya: `doc
 | T64 | Owner mencatat pembelian | C | T63 | Selesai |
 | T65 | Owner mencatat racik dan mendapat HPP per botol | C | T64 | Selesai |
 | T66 | Owner mencatat kirim ke outlet dan retur ke gudang | C | T65 | Selesai |
-| T67 | Gerbang gudang | C | T61, T62, T63, T64, T65, T66, T68, T69, T70, T71, T72, T73 | Siap |
+| T67 | Gerbang gudang | C | T61, T62, T63, T64, T65, T66, T68, T69, T70, T71, T72, T73 | Selesai |
 | T68 | Baris yang sudah tidak ada di form tidak hilang diam-diam | C | T66 | Selesai |
 | T69 | Form catatan selalu menjawab dengan pesan yang benar | C | T68 | Selesai |
 | T70 | Nama yang panjang tidak mendorong angka stok keluar layar HP | A | T69 | Selesai |
 | T71 | Angka yang terlalu besar ditolak di buku stok | C | T70 | Selesai |
 | T72 | Resep yang sudah berubah tidak tertimpa form lama | C | T71 | Selesai |
 | T73 | Nama pemasok dan outlet yang panjang tidak mendorong angka keluar layar HP | A | T72 | Selesai |
+| T74 | Kolom nama tidak memotong angka di layar HP | A | T73 | Dikerjakan |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -83,6 +84,10 @@ Data:
   - **S2 (A):** nama pemasok dan nama outlet yang sangat panjang tanpa spasi masih mendorong kolom angka keluar layar HP. Tempat: `pembelian_list.html` dan `kirim_list.html`, belum memakai kelas `barang`.
 - P1 (kedua tombol) dan S1 sudah dibuktikan ulang di luar laporan Gerbang.
 - Perbaikannya (27 Desember 2026): P1 di T71, S1 di T72, S2 di T73. Kerjakan T71, T72, T73, lalu ulangi T67, yang mendalami bagian itu saja. Gerbang juga mendapat percobaan baru, `test_ekstrem.py`, supaya jalan lain menuju status 500 tidak bergantung pada tebakan.
+- **Gerbang T67, putaran ketiga (27 Desember 2026): lolos.** Semua perintah di kartu sesuai harapan (421 test, 66 perusakan, 4.618 langkah acak, tujuh ukuran layar). P1, S1, dan S2 tidak muncul lagi. Pemeriksaan dengan tangan menambah sekitar 12.700 kiriman isian aneh dan 16 halaman bernama ekstrem, tanpa status 500 dan tanpa halaman yang melebar. Dua saran tampilan, dikerjakan di T74:
+  - **R1 (A):** efek samping T73. Kolom Botol di halaman Kirim terpotong di HP walaupun nama outletnya biasa, karena kolom namanya dipaksa selebar 8,5rem.
+  - **R2 (A):** nama outlet yang sangat panjang tanpa spasi melebarkan judul kolomnya di halaman Botol.
+- `ukur.mjs` di T67 sekarang juga memeriksa keduanya, dan sudah dibuktikan menandai gaya sebelum T74. Kalau T67 diulang sebelum Paket 9, T74 ikut diperiksa di sana.
 - Untuk Paket 9: `ledger.issue` bisa melempar `ValidationError` kalau stoknya melewati `LIMIT`. Penjualan dari HP tidak boleh hilang karena itu, jadi sync harus menanganinya.
 - Sebelum server beta diperbarui: jalankan `backend/tests/test_database.py` dengan ODBC Driver 18 dan SQL Server 2025, pakai database sementara. Perbaikan pencarian lewat ID baru dicoba dengan Driver 17 dan SQL Server 2022.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.
