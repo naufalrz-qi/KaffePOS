@@ -62,6 +62,13 @@ def count(doc, lines):
             ledger.receive(item.pk, kind, -missing, ledger.worth_of(price, -missing), **extra)
 
 
+def waste(doc, lines):
+    """Barang yang rusak, tumpah, atau basi. `lines`: (barang, jumlah). Nilainya 0 kalau HPP-nya belum diketahui; biayanya menyusul lewat COST_FIX."""
+    doc.save(force_insert=True)
+    for item, qty in lines:
+        ledger.issue(item.pk, Kind.WASTE, qty, **_origin(doc))
+
+
 def item_lines(doc):
     """Isi catatan per barang, urut nama. `doc.moves` diisi views.docs()."""
     rows = {}

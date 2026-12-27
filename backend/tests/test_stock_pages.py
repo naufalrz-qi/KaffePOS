@@ -583,7 +583,7 @@ def test_manager_melihat_stok_outletnya_tanpa_harga_modal(manager_client, kopi, 
     html = manager_client.get(reverse("botol_list")).content.decode()
     assert baris(manager_client, "Es Kopi Susu", "botol_list") == "Es Kopi Susu Menipis 4"
     isi = html.split("<main")[1]
-    assert "Gerobak Sudirman" in isi and re.findall("<a [^>]*>([^<]+)</a>", isi) == ["Stok sekarang", "Hitung stok"]
+    assert "Gerobak Sudirman" in isi and re.findall("<a [^>]*>([^<]+)</a>", isi) == ["Stok sekarang", "Hitung dan rusak"]
     for rahasia in ("Toko Kemang", "Gudang", "77", "66", "7.955", "18.000", "HPP", "Kopi Menipis", "Menu lama"):
         assert rahasia not in isi, rahasia
     assert html.split("<main")[0].count(">Stok</a>") == 2

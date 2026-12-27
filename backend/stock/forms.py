@@ -283,6 +283,16 @@ class CountForm(PlaceForm):
         warehouse.count(doc, [(self.stored(thing), counted, guess) for thing, counted, guess in self.lines])
 
 
+class WasteForm(PlaceForm):
+    empty = "Isi jumlah minimal satu barang."
+    note = forms.CharField(label="Alasan", max_length=200, help_text="Misalnya tumpah, basi, atau botolnya pecah.")
+
+    def save(self, actor):
+        doc = self.doc(actor)
+        doc.kind, doc.outlet = StockDoc.Kind.WASTE, self.outlet
+        warehouse.waste(doc, [(self.stored(thing), row["qty"]) for thing, row in self.filled])
+
+
 class PaidForm(forms.Form):
     paid_on = forms.DateField(label="Dibayar tanggal", required=False, widget=date_input(), help_text="Kosongkan kalau belum dibayar.")
 

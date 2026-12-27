@@ -104,7 +104,7 @@ class Item(TenantScoped):
 
 
 class StockDoc(TenantScoped):
-    """Satu catatan gudang: pembelian, racik, kirim, retur, atau hitung stok. Barang dan nilainya ada di buku stok (`entries`).
+    """Satu catatan gudang: pembelian, racik, kirim, retur, hitung stok, atau barang rusak. Barang dan nilainya ada di buku stok (`entries`).
     Salah catat dibatalkan lewat warehouse.cancel(), tidak diubah dan tidak dihapus."""
 
     class Kind(models.TextChoices):  # sama dengan StockEntry.Kind untuk barang yang masuk
@@ -113,6 +113,7 @@ class StockDoc(TenantScoped):
         SEND = "SEND", "Kirim ke outlet"
         RETURN = "RETURN", "Retur ke gudang"
         COUNT = "COUNT", "Hitung stok"
+        WASTE = "WASTE", "Barang rusak"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
     kind = models.CharField(max_length=10, choices=Kind.choices)
@@ -124,7 +125,7 @@ class StockDoc(TenantScoped):
     paid_on = models.DateField(null=True)  # pembelian: null = belum dibayar
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, null=True, related_name="+")  # racik
     planned = models.PositiveIntegerField(null=True)  # racik: takaran resepnya untuk berapa botol
-    outlet = models.ForeignKey("core.Outlet", on_delete=models.PROTECT, null=True, related_name="+")  # kirim, retur, dan hitung stok (kosong = gudang)
+    outlet = models.ForeignKey("core.Outlet", on_delete=models.PROTECT, null=True, related_name="+")  # kirim, retur, hitung stok, dan barang rusak (dua terakhir: kosong = gudang)
     cancelled_at = models.DateTimeField(null=True)
 
     class Meta:
@@ -148,6 +149,7 @@ class StockEntry(TenantScoped):
         RETURN = "RETURN", "Retur ke gudang"
         SALE = "SALE", "Penjualan"
         COUNT = "COUNT", "Hitung stok"
+        WASTE = "WASTE", "Barang rusak"
         CANCEL = "CANCEL", "Dibatalkan"
         COST_FIX = "COST_FIX", "Koreksi HPP"
 

@@ -1,9 +1,11 @@
-"""Hitung stok di dashboard (docs/DESAIN-TEKNIS.md §7.6)."""
+"""Hitung stok dan barang rusak di dashboard (docs/DESAIN-TEKNIS.md §7.6)."""
 import re
 import uuid
+from datetime import timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from catalog.models import Category, Product
 from core.models import Outlet
@@ -61,7 +63,7 @@ def test_manager_menghitung_stok_outletnya(manager_client, es, latte, botol, out
     assert tabel(manager_client, r.url) == ["Es Kopi Susu 20 18 -2", "Latte 5 6 +1", "Teh 7 7 0"]
     halaman = manager_client.get(r.url).content.decode() + manager_client.get(reverse("hitung_list")).content.decode()
     assert "16.000" not in halaman and "10.000" not in halaman and "Nilai" not in halaman and "Tutup toko" in halaman
-    assert tabel(manager_client, reverse("hitung_list"))[0].endswith("Gerobak Sudirman Es Kopi Susu: -2 Latte: +1 3 barang dihitung")
+    assert tabel(manager_client, reverse("hitung_list"))[0].endswith("Hitung Gerobak Sudirman Es Kopi Susu: -2 Latte: +1 3 barang dihitung")
     manager_client.post(r.url, {"cancel": 1})
     assert isi(botol) == (20, 160_000) and "Dibatalkan" in tabel(manager_client, reverse("hitung_list"))[0]
 
@@ -146,4 +148,44 @@ def test_manager_hanya_untuk_outletnya(manager_client, es, outlet):
         alamat = reverse("catatan", args=[doc.pk])
         assert manager_client.get(alamat).status_code == manager_client.post(alamat, {"cancel": 1}).status_code == 404
         assert StockDoc.objects.get(pk=doc.pk).cancelled_at is None
-    assert tabel(manager_client, reverse("hitung_list")) == ["Belum pernah dihitung."]
+    assert tabel(manager_client, reverse("hitung_list")) == ["Belum ada catatan."]
+
+
+def test_manager_mencatat_barang_rusak(manager_client, es, botol, outlet):
+    alamat = reverse("rusak_create", args=[outlet.pk])
+    data = isian((es, "3"), business_date=timezone.localdate() - timedelta(1), note="Tumpah")
+    r = manager_client.post(alamat, data)
+    doc = StockDoc.objects.get()
+    assert r.url == manager_client.post(alamat, data).url == reverse("catatan", args=[doc.pk])
+    assert (doc.kind, doc.outlet, doc.business_date) == ("WASTE", outlet, data["business_date"]) and isi(botol) == (17, 136_000)
+    assert doc.entries.get().kind == Kind.WASTE  # bukan selisih hitung stok, supaya kerugiannya terpisah di laporan
+    assert tabel(manager_client, r.url) == ["Es Kopi Susu -3"]
+    halaman = manager_client.get(r.url).content.decode()
+    assert "Alasan: <strong>Tumpah</strong>" in halaman and "24.000" not in halaman and "Nilai" not in halaman
+    assert tabel(manager_client, reverse("hitung_list"))[0].endswith("Rusak Gerobak Sudirman Es Kopi Susu: -3 Tumpah")
+    manager_client.post(r.url, {"cancel": 1})
+    assert isi(botol) == (20, 160_000)
+
+
+def test_owner_mencatat_barang_rusak_di_gudang(owner_client, es):
+    susu, gudang = Item.objects.create(name="Susu", unit="ml"), Item.bottle(es)
+    ledger.receive(susu.pk, Kind.PURCHASE, 1000, 18_000)
+    r = owner_client.post(reverse("rusak_create"), isian((susu, "250"), (es, "2"), business_date=timezone.localdate(), note="Basi"))
+    assert isi(susu) == (750, 13_500) and isi(gudang) == (-2, 0)  # botolnya belum pernah tercatat masuk
+    assert tabel(owner_client, r.url) == ["Es Kopi Susu -2 0", "Susu -250 -4.500"]
+    ledger.receive(gudang.pk, Kind.COOK, 10, 80_000)
+    assert isi(gudang) == (8, 64_000) and gudang.entries.get(kind=Kind.COST_FIX).value == -16_000
+
+
+@pytest.mark.parametrize("jumlah, lain, pesan", [("0", {}, "lebih besar dari atau sama dengan 1"), ("", {}, "Isi jumlah minimal satu barang."),
+                                                 ("1", {"note": " "}, "Bidang ini tidak boleh kosong"), ("1", {"business_date": "2020-01-01"}, "paling lama 90 hari")])
+def test_barang_rusak_salah_ditolak(manager_client, es, botol, outlet, jumlah, lain, pesan):
+    r = manager_client.post(reverse("rusak_create", args=[outlet.pk]), isian((es, jumlah), **{"business_date": timezone.localdate(), "note": "x"} | lain))
+    assert r.status_code == 200 and pesan in r.content.decode()
+    assert isi(botol) == (20, 160_000) and not StockDoc.objects.exists()
+
+
+def test_manager_tidak_mencatat_rusak_di_tempat_lain(manager_client):
+    lain = Outlet.objects.create(code="TKO01", name="Toko Kemang")
+    assert manager_client.get(reverse("rusak_create", args=[lain.pk])).status_code == 404
+    assert manager_client.get(reverse("rusak_create")).status_code == 403

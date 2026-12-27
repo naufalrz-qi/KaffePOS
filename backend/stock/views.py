@@ -19,18 +19,21 @@ from reports.filters import allowed_outlets
 from reports.views import ReportAccess
 
 from . import ledger, warehouse
-from .forms import CookForm, CountForm, MinimumForm, MoveForm, PaidForm, RecipeForm
+from .forms import CookForm, CountForm, MinimumForm, MoveForm, PaidForm, RecipeForm, WasteForm
 from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry, stocked_menus
 
 Kind = StockEntry.Kind
 CANCEL_REFUSED = "Belum bisa dibatalkan, karena sisa stoknya menjadi terlalu besar untuk dihitung. Batalkan dulu catatan lain yang jumlah atau harganya salah."
 
 
+PLACE_KINDS = [StockDoc.Kind.COUNT, StockDoc.Kind.WASTE]  # catatan di satu lokasi, yang juga dibuat manager
+
+
 class StockPage(OwnerRequired):
     """Halaman di menu Stok. `tab` adalah tautan yang ditandai di stock/base.html."""
     tab = "bahan_list"
     tabs = [("botol_list", "Stok sekarang"), ("bahan_list", "Bahan"), ("pembelian_list", "Pembelian"), ("resep_list", "Resep"),
-            ("racik_list", "Racik"), ("kirim_list", "Kirim"), ("hitung_list", "Hitung stok")]
+            ("racik_list", "Racik"), ("kirim_list", "Kirim"), ("hitung_list", "Hitung dan rusak")]
     manager_tabs = ["botol_list", "hitung_list"]
 
     @property
@@ -237,7 +240,7 @@ class RecipeEdit(StockPage, FormView):
 
 
 def docs(user):
-    """Catatan gudang yang boleh dilihat `user`. Manager hanya melihat hitung stok di outletnya, karena catatan lain berisi harga modal.
+    """Catatan gudang yang boleh dilihat `user`. Manager hanya melihat hitung stok dan barang rusak di outletnya, karena catatan lain berisi harga modal.
     `masuk` dan `nilai` = jumlah dan nilai barang yang masuk di catatan itu, `moves` = entrinya tanpa yang ditulis hitungan sendiri."""
     incoming = Q(entries__kind=F("kind"), entries__qty__gt=0)
     moves = StockEntry.objects.exclude(kind__in=ledger.DERIVED).select_related("item__product", "item__outlet").defer(
@@ -246,7 +249,7 @@ def docs(user):
         masuk=Sum("entries__qty", filter=incoming), nilai=Sum("entries__value", filter=incoming)).prefetch_related(
         Prefetch("entries", moves, to_attr="moves"))
     if user.role != User.Role.OWNER:
-        found = found.filter(kind=StockDoc.Kind.COUNT, outlet__in=allowed_outlets(user))
+        found = found.filter(kind__in=PLACE_KINDS, outlet__in=allowed_outlets(user))
     return found
 
 
@@ -285,12 +288,13 @@ class DocCreate(StockPage, FormView):
 class DocDetail(ReportAccess, StockPage, TemplateView):
     template_name = "stock/catatan.html"
     TABS = {StockDoc.Kind.PURCHASE: "pembelian_list", StockDoc.Kind.COOK: "racik_list",
-            StockDoc.Kind.SEND: "kirim_list", StockDoc.Kind.RETURN: "kirim_list", StockDoc.Kind.COUNT: "hitung_list"}
+            StockDoc.Kind.SEND: "kirim_list", StockDoc.Kind.RETURN: "kirim_list", StockDoc.Kind.COUNT: "hitung_list",
+            StockDoc.Kind.WASTE: "hitung_list"}
 
     def get_context_data(self, pk, **kwargs):
         doc = get_object_or_404(docs(self.request.user), pk=pk)
         self.tab = self.TABS[doc.kind]
-        lines = warehouse.item_lines(doc) if doc.kind == StockDoc.Kind.COUNT else None
+        lines = warehouse.item_lines(doc) if doc.kind in PLACE_KINDS else None
         return super().get_context_data(**{"doc": doc, "entries": doc.moves, "lines": lines, "form": PaidForm(doc=doc)} | kwargs)
 
     def post(self, request, pk):
@@ -374,7 +378,7 @@ class MoveCreate(DocCreate):
 
 class CountList(ReportAccess, DocList):
     template_name = "stock/hitung_list.html"
-    kinds = [StockDoc.Kind.COUNT]
+    kinds = PLACE_KINDS
     tab = "hitung_list"
 
     def get_context_data(self, **kwargs):
@@ -392,3 +396,12 @@ class CountCreate(ReportAccess, AtPlace, DocCreate):
         return super().get_context_data(
             title=f"Hitung stok {self.place}", judul="Hasil hitung", kosong="Belum ada barang yang bisa dihitung.",
             hint="Hitung saat tidak ada yang jualan. Isi 0 kalau habis, dan kosongkan yang tidak dihitung.", **kwargs)
+
+
+class WasteCreate(ReportAccess, AtPlace, DocCreate):
+    template_name = "stock/kirim_form.html"
+    form_class = WasteForm
+    tab = "hitung_list"
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(title=f"Barang rusak {self.place}", kosong="Belum ada barang di sini.", **kwargs)

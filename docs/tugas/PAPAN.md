@@ -10,7 +10,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 9. Papan sebelumnya: `doc
 | T78 | Owner melihat stok sekarang dan mengatur stok minimum botol | B | T77 | Selesai |
 | T79 | Manager melihat stok outletnya tanpa harga modal | C | T78 | Selesai |
 | T80 | Hitung stok di gudang dan outlet | C | T79 | Selesai |
-| T81 | Barang rusak di gudang dan outlet | C | T80 | Siap |
+| T81 | Barang rusak di gudang dan outlet | C | T80 | Selesai |
 | T82 | Hasil hitung stok tetap benar kalau ada data yang terlambat | C | T81 | Siap |
 | T83 | Gerbang stok outlet | C | T75, T76, T77, T78, T79, T80, T81, T82 | Siap |
 
