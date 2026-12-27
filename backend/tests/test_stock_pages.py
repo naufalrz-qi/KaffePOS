@@ -152,6 +152,11 @@ def dapur(tctx):
     return takaran
 
 
+def isi_resep(client, url, isian):
+    """Kirim form resep yang baru dibuka."""
+    return client.post(url, isian | {"seen": client.get(url).context["form"]["seen"].value()}, follow=True)
+
+
 def test_resep_menampilkan_perkiraan_hpp(owner_client, dapur, es):
     assert baris(owner_client, "Es Kopi Susu", "resep_list") == "Es Kopi Susu Belum ada resep - - 18.000 -"
     url = reverse("resep", args=[es.pk])
@@ -163,7 +168,7 @@ def test_resep_menampilkan_perkiraan_hpp(owner_client, dapur, es):
     Item.objects.filter(pk=kopi.pk).update(is_active=False)
     html = owner_client.get(url).content.decode()
     assert f'name="qty_{kopi.pk.hex}" value="400"' in html and "Gula (g)" in html  # yang dipakai tetap tampil walaupun nonaktif
-    owner_client.post(url, dapur | {"yield_qty": 20, f"qty_{gula.pk.hex}": ""})
+    isi_resep(owner_client, url, dapur | {"yield_qty": 20, f"qty_{gula.pk.hex}": ""})
     assert Recipe.objects.get().lines.count() == 4
     ledger.cancel(ledger.live_opening(kopi))
     assert baris(owner_client, "Es Kopi Susu", "resep_list") == "Es Kopi Susu 20 botol - 18.000 -"  # harga kopi tidak diketahui
@@ -313,7 +318,8 @@ def test_racik_separuh_takaran_dan_bahan_boleh_minus(owner_client, resep, es):
 def test_mengubah_resep_tidak_mengubah_racik_lama(owner_client, resep, dapur, es):
     url = owner_client.post(resep, racik(20, 20)).url
     sebelum = teks(owner_client, url)
-    owner_client.post(reverse("resep", args=[es.pk]), dapur | {"yield_qty": 40})
+    isi_resep(owner_client, reverse("resep", args=[es.pk]), dapur | {"yield_qty": 40})
+    assert Recipe.objects.get().yield_qty == 40
     assert teks(owner_client, url) == sebelum
 
 
@@ -399,17 +405,18 @@ def test_baris_yang_sudah_tidak_ada_ditolak(owner_client, kopi, es, outlet):
     ledger.receive(kopi.pk, Kind.OPENING, 1000, 180_000)
     Recipe.objects.create(product=es, yield_qty=1)
     beli_baru, resep = reverse("pembelian_create"), reverse("resep", args=[es.pk])
-    isi_beli, isi_resep = beli((kopi, 1, 1000, 180_000)), {"yield_qty": 20, f"qty_{kopi.pk.hex}": 400}
+    isi_beli, takaran = beli((kopi, 1, 1000, 180_000)), {"yield_qty": 20, f"qty_{kopi.pk.hex}": 400}
     for url, isian, nama in (
             (beli_baru, beli((kopi, 1, 1000, 180_000), (susu, 1, 1000, 18_000)), "Susu"),  # dinonaktifkan
             (beli_baru, beli((kopi, 1, 1000, 180_000), (es, 2, 24, 96_000)), "Es Kopi Susu"),  # baru diberi resep
-            (beli_baru, isi_beli | {f"packs_{asing}": 1}, "Sebagian barang"), (resep, isi_resep | {f"qty_{susu.pk.hex}": 3000}, "Susu"),
+            (beli_baru, isi_beli | {f"packs_{asing}": 1}, "Sebagian barang"), (resep, takaran | {f"qty_{susu.pk.hex}": 3000}, "Susu"),
             (reverse("retur_create", args=[outlet.pk]), pindah((es, 5)), "Es Kopi Susu")):  # sudah diretur orang lain
         r = owner_client.post(url, isian)
         assert r.status_code == 200 and f"{nama} tidak bisa dipilih lagi di sini, jadi belum ada yang disimpan." in r.content.decode()
     assert not StockDoc.objects.exists() and not Recipe.objects.get().lines.exists()
     assert owner_client.post(beli_baru, isi_beli | {f"packs_{susu.pk.hex}": " "}).status_code == 302  # baris kosong tidak masalah
-    assert owner_client.post(resep, isi_resep).status_code == 302
+    isi_resep(owner_client, resep, takaran)
+    assert Recipe.objects.get().lines.count() == 1
 
 
 @pytest.mark.parametrize("aktif", [True, False])
@@ -467,3 +474,22 @@ def test_stok_awal_dan_pembatalan_dengan_angka_terlalu_besar_ditolak(owner_clien
     ledger.issue(susu.pk, Kind.USE, 10**9)
     r = owner_client.post(reverse("bahan_stok", args=[susu.pk]), {"opening": 1, "qty": 1, "value": 10**11})
     assert r.status_code == 200 and "Angkanya terlalu besar untuk dihitung." in r.content.decode() and not ledger.live_opening(susu)
+
+
+def test_resep_yang_dibuka_di_dua_tab_tidak_saling_menimpa(owner_client, dapur, es):
+    url, (kopi, *_) = reverse("resep", args=[es.pk]), dapur
+    tab = {}
+    for nama in "ab":  # keduanya dibuka sebelum ada resep
+        tab[nama] = owner_client.get(url).context["form"]["seen"].value()
+    lama, baru = dapur | {"yield_qty": 20}, dapur | {"yield_qty": 20, kopi: 500}
+    assert [owner_client.post(url, lama | {"seen": tab["a"]}).url for _ in range(2)] == [reverse("resep_list")] * 2  # tertekan dua kali
+    r = owner_client.post(url, baru | {"seen": tab["b"]}, follow=True)
+    assert "Resep ini sudah berubah" in r.content.decode() and f'name="{kopi}" value="400"' in r.content.decode()
+    catatan = AuditLog.objects.count()
+    assert owner_client.post(url, dapur | {"yield_qty": 40}).url == url  # tanpa penanda dianggap basi
+    assert Recipe.objects.get().lines.get(item__name="Kopi").qty == 400 and AuditLog.objects.count() == catatan
+    assert owner_client.post(url, baru | {"seen": r.context["form"]["seen"].value()}).url == reverse("resep_list")
+    assert Recipe.objects.get().lines.get(item__name="Kopi").qty == 500
+    basi = owner_client.get(url).context["form"]["seen"].value()
+    owner_client.post(url, {"delete": 1})
+    assert owner_client.post(url, lama | {"seen": basi}).url == url and not Recipe.objects.exists()  # tidak menghidupkan yang dihapus

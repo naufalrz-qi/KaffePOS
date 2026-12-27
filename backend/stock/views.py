@@ -159,6 +159,10 @@ class RecipeEdit(StockPage, FormView):
         return redirect(self.success_url)
 
     def form_valid(self, form):
+        if form.is_stale:  # menyimpannya akan membuang perubahan itu tanpa pesan
+            messages.error(self.request, "Resep ini sudah berubah sejak halamannya dibuka, jadi isian tadi belum disimpan. "
+                                         "Yang tampil sekarang isi terbarunya. Ubah lagi, lalu simpan.")
+            return redirect("resep", pk=self.product.pk)
         recipe = self.recipe or Recipe(product=self.product)
         recipe.yield_qty = form.cleaned_data["yield_qty"]
         recipe.save()

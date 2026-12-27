@@ -75,17 +75,31 @@ class RowsForm(forms.Form):
 
 class RecipeForm(RowsForm):
     empty = "Isi takaran minimal satu bahan."
+    seen = forms.CharField(widget=forms.HiddenInput, required=False)  # isi resep saat form dibuka
     yield_qty = NumberField(label="Sekali racik jadi berapa botol", min_value=1, max_value=MAX_BOTTLES)
 
     def __init__(self, *args, recipe, **kwargs):
         super().__init__(*args, **kwargs)
         used = {line.item_id: line.qty for line in recipe.lines.all()} if recipe else {}
+        self.saved = self._content(recipe.yield_qty, used) if recipe else ""
+        self.initial["seen"] = self.saved
         if recipe:
             self.initial["yield_qty"] = recipe.yield_qty
         for item in Item.ingredients.order_by("name"):
             if item.is_active or item.pk in used:
                 self.add_row(item, f"{item} ({item.unit})",
                              qty=NumberField(label="Takaran", min_value=1, max_value=10**7, initial=used.get(item.pk)))
+
+    @staticmethod
+    def _content(yield_qty, used):
+        """Isi resep dalam satu teks. `used`: {ID bahan: takaran}."""
+        return " ".join([str(yield_qty), *sorted(f"{pk.hex}:{qty}" for pk, qty in used.items())])
+
+    @property
+    def is_stale(self):
+        """Resepnya sudah diubah orang atau tab lain sejak form ini dibuka, dan isinya bukan yang sedang disimpan ini."""
+        wanted = self._content(self.cleaned_data["yield_qty"], {item.pk: values["qty"] for item, values in self.filled})
+        return self.saved not in (self.cleaned_data["seen"], wanted)
 
     def summary(self):
         """Isi resep untuk audit log."""

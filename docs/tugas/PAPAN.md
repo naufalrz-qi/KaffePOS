@@ -15,7 +15,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 8. Papan sebelumnya: `doc
 | T69 | Form catatan selalu menjawab dengan pesan yang benar | C | T68 | Selesai |
 | T70 | Nama yang panjang tidak mendorong angka stok keluar layar HP | A | T69 | Selesai |
 | T71 | Angka yang terlalu besar ditolak di buku stok | C | T70 | Selesai |
-| T72 | Resep yang sudah berubah tidak tertimpa form lama | C | T71 | Siap |
+| T72 | Resep yang sudah berubah tidak tertimpa form lama | C | T71 | Selesai |
 | T73 | Nama pemasok dan outlet yang panjang tidak mendorong angka keluar layar HP | A | T72 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
@@ -44,7 +44,7 @@ Resep dan racik:
 - Stok boleh minus, sesuai rencana, dan bertanda merah. Tetapi racik dan kirim ditolak kalau harga bahan atau botolnya belum pernah diketahui, karena HPP-nya akan terlalu kecil tanpa ada yang sadar.
 - Retur dari outlet yang stoknya minus tetap bisa dicatat. Biasanya berarti kirimannya belum dicatat, padahal botolnya ada.
 - Racik yang sudah dicatat tidak berubah kalau resepnya diubah. Racik memakai resep yang berlaku saat disimpan, bukan saat formnya dibuka. Catatannya menampilkan bahan yang benar-benar dipakai.
-- Hanya resep yang menolak form lama, karena di sana baris yang tidak dikirim berarti dihapus. Form satu barang (nama, satuan, stok minimum, tanggal bayar) memakai yang terakhir disimpan. Tombol Hapus resep menghapus resep apa pun isinya saat itu.
+- Hanya resep yang menolak form lama, karena di sana baris yang tidak dikirim berarti dihapus. Form satu barang (nama, satuan, stok minimum, tanggal bayar) memakai yang terakhir disimpan. Tombol Hapus resep menghapus resep apa pun isinya saat itu. Simpan resep yang tertekan dua kali menulis dua baris audit log yang sama, dan resepnya tetap benar.
 - Jumlah dan nilai satu barang dibatasi di bawah 10^12, yaitu satu juta ton atau Rp1 triliun.
 - Bahan yang keluar dibulatkan ke satuan terdekat (g, ml, atau pcs). Takaran yang jauh lebih kecil dari resepnya bisa membulatkan bahan yang sedikit menjadi 0. Racik baru ditolak kalau seluruh biayanya menjadi Rp0.
 
