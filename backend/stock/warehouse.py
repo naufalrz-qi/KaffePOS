@@ -1,8 +1,10 @@
 """Catatan gudang (desain §7.6). Satu catatan menulis beberapa entri buku stok sekaligus, dan dibatalkan sekaligus."""
 from django.utils import timezone
 
+from sales.totals import half_up
+
 from . import ledger
-from .models import StockBook, StockDoc, StockEntry
+from .models import Item, StockBook, StockDoc, StockEntry
 
 Kind = StockEntry.Kind
 
@@ -16,6 +18,17 @@ def purchase(doc, lines):
     doc.save(force_insert=True)
     for item, qty, value in lines:
         ledger.receive(item.pk, Kind.PURCHASE, qty, value, **_origin(doc))
+
+
+def cook(doc, recipe, made):
+    """Bahan berkurang menurut takaran untuk `doc.planned` botol. Biayanya dibagi ke `made` botol yang benar-benar jadi."""
+    doc.save(force_insert=True)
+    cost = 0
+    for line in recipe.lines.all():
+        qty = half_up(line.qty * doc.planned, recipe.yield_qty)
+        if qty:
+            cost -= ledger.issue(line.item_id, Kind.USE, qty, **_origin(doc)).value
+    ledger.receive(Item.bottle(doc.product).pk, Kind.COOK, made, cost, **_origin(doc))
 
 
 def cancel(doc, actor):

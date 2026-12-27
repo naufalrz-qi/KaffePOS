@@ -123,6 +123,11 @@ class StockDoc(TenantScoped):
     class Meta:
         indexes = [models.Index(fields=["tenant", "kind", "business_date"])]
 
+    @property
+    def bottle_cost(self):
+        """HPP per botol. Hanya untuk catatan dari views.docs(), yang membawa `masuk` dan `nilai`."""
+        return round(self.nilai / self.masuk)
+
 
 class StockEntry(TenantScoped):
     """Buku stok. Hanya ditambah, tidak pernah diubah. Stok = jumlah `qty`, nilai stok = jumlah `value`."""

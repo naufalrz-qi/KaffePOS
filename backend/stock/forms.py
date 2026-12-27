@@ -23,7 +23,7 @@ def date_input():
 class RowsForm(forms.Form):
     """Daftar semua barang dengan isian di tiap barisnya. Baris yang dikosongkan berarti tidak dipakai, jadi tidak perlu
     tombol tambah baris dan satu barang tidak bisa terisi dua kali."""
-    empty = "Isi minimal satu baris."
+    empty = "Isi minimal satu baris."  # kosong = form ini tidak punya baris
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -56,7 +56,7 @@ class RowsForm(forms.Form):
                 if values[name] is None and key not in self.errors:
                     self.add_error(key, "Isi juga yang ini, atau kosongkan semuanya.")
             self.filled.append((thing, values))
-        if not self.filled and not self.errors:
+        if self.empty and not self.filled and not self.errors:
             raise forms.ValidationError(self.empty)
 
 
@@ -120,6 +120,35 @@ class PurchaseForm(DocForm):
         doc.paid_on = doc.business_date if self.cleaned_data["paid"] else None
         warehouse.purchase(doc, [(thing if isinstance(thing, Item) else Item.bottle(thing), row["packs"] * row["size"], row["value"])
                                  for thing, row in self.filled])
+
+
+class CookForm(DocForm):
+    empty = ""
+    planned = NumberField(label="Takaran untuk berapa botol", min_value=1, max_value=MAX_BOTTLES,
+                          help_text="Bahan yang dipakai dihitung dari resep untuk jumlah ini.")
+    made = NumberField(label="Yang benar-benar jadi (botol)", min_value=1, max_value=MAX_BOTTLES,
+                       help_text="Hitung botolnya. Yang tumpah atau gagal tidak ikut, supaya HPP-nya benar.")
+    field_order = ["id", "business_date", "planned", "made", "note"]
+
+    def __init__(self, *args, recipe, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.recipe = recipe
+        self.initial["planned"] = recipe.yield_qty
+
+    def clean(self):
+        super().clean()
+        planned, made = self.cleaned_data.get("planned"), self.cleaned_data.get("made")
+        if planned and made and made > 2 * planned:
+            self.add_error("made", "Lebih dari dua kali takarannya. Periksa lagi kedua angkanya.")
+        unknown = [line.item.name for line in self.recipe.lines.all() if line.item.unit_cost is None]
+        if unknown:
+            raise forms.ValidationError(f"Harga {', '.join(unknown)} belum diketahui, jadi HPP botolnya tidak bisa dihitung. "
+                                        "Isi stok awalnya atau catat pembeliannya dulu.")
+
+    def save(self, actor):
+        doc = self.doc(actor)
+        doc.kind, doc.product, doc.planned = StockDoc.Kind.COOK, self.recipe.product, self.cleaned_data["planned"]
+        warehouse.cook(doc, self.recipe, self.cleaned_data["made"])
 
 
 class PaidForm(forms.Form):

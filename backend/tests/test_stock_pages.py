@@ -267,3 +267,70 @@ def test_pembelian_salah_ditolak(owner_client, kopi, isian, lain, pesan):
     r = owner_client.post(reverse("pembelian_create"), beli(*([(kopi, *isian)] if isian else []), **lain))
     assert r.status_code == 200 and pesan in r.content.decode() and 'class="errorlist' in r.content.decode()
     assert not StockDoc.objects.exists() and not kopi.entries.exists()
+
+
+def racik(planned, made, **lain):
+    return {"id": uuid.uuid4(), "business_date": timezone.localdate(), "planned": planned, "made": made} | lain
+
+
+@pytest.fixture
+def resep(owner_client, dapur, es):
+    """Resep es kopi susu dari rencana. Menghasilkan alamat form raciknya."""
+    owner_client.post(reverse("resep", args=[es.pk]), dapur | {"yield_qty": 20})
+    return reverse("racik_create", args=[es.pk])
+
+
+def test_racik_memindahkan_biaya_bahan_ke_botol(owner_client, resep, es):
+    html = owner_client.get(resep).content.decode()
+    assert 'name="planned" value="20"' in html and '<td class="angka">3.000 ml</td><td class="angka">12.000 ml</td>' in html
+    data = racik(20, 19, note="Pagi")
+    r = owner_client.post(resep, data)
+    owner_client.post(resep, data)  # tombol tertekan dua kali
+    doc, botol = StockDoc.objects.get(), Item.bottle(es)
+    assert r.url == reverse("catatan", args=[doc.pk]) and (botol.qty, botol.value) == (19, 159_100)
+    assert sum(doc.entries.values_list("value", flat=True)) == 0
+    assert dict(Item.ingredients.values_list("name", "qty")) == {"Kopi": 600, "Susu": 9000, "Gula": 4700, "Botol dan tutup": 180, "Label": 480}
+    isi = teks(owner_client, r.url)
+    assert "Menu: Es Kopi Susu , takaran untuk 20 botol Jadi: 19 botol HPP per botol: 8.374" in isi and "Es Kopi Susu (Gudang) +19 pcs +159.100 8.374 / pcs" in isi
+    assert baris(owner_client, "Es Kopi Susu", "racik_list").endswith("Es Kopi Susu 20 19 8.374")
+    owner_client.post(r.url, {"cancel": 1})
+    botol.refresh_from_db()
+    assert (botol.qty, botol.value, botol.unit_cost) == (0, 0, None)
+    assert dict(Item.ingredients.values_list("name", "value")) == {"Kopi": 180_000, "Susu": 216_000, "Gula": 85_000, "Botol dan tutup": 240_000, "Label": 100_000}
+    assert "Dibatalkan" in baris(owner_client, "Es Kopi Susu", "racik_list")
+
+
+def test_racik_separuh_takaran_dan_bahan_boleh_minus(owner_client, resep, es):
+    url = owner_client.post(resep, racik(10, 10)).url
+    assert "Kopi -200 g -36.000 180.000 / kg" in teks(owner_client, url)
+    url = owner_client.post(resep, racik(50, 50)).url  # butuh 1.000 g, tinggal 800 g
+    assert "Kopi Stok minus -1.000 g -180.000" in teks(owner_client, url)
+    botol = Item.bottle(es)
+    assert (botol.qty, botol.value) == (60, 60 * 7955)
+    assert Item.objects.get(name="Kopi").qty == -200 and '<mark class="bahaya">-200 g</mark>' in owner_client.get(resep).content.decode()
+
+
+def test_mengubah_resep_tidak_mengubah_racik_lama(owner_client, resep, dapur, es):
+    url = owner_client.post(resep, racik(20, 20)).url
+    sebelum = teks(owner_client, url)
+    owner_client.post(reverse("resep", args=[es.pk]), dapur | {"yield_qty": 40})
+    assert teks(owner_client, url) == sebelum
+
+
+@pytest.mark.parametrize("isian, pesan", [
+    (racik(20, 0), "lebih besar"), (racik(0, 1), "lebih besar"), (racik("", 1), "tidak boleh kosong"), (racik(20, "1,5"), "Isi dengan bilangan bulat"),
+    (racik(20, 41), "Lebih dari dua kali takarannya."), (racik(20, 20, business_date=timezone.localdate() + timedelta(1)), "paling lama 90 hari")])
+def test_racik_salah_ditolak(owner_client, resep, isian, pesan):
+    r = owner_client.post(resep, isian)
+    assert r.status_code == 200 and pesan in r.content.decode() and not StockDoc.objects.exists()
+
+
+def test_racik_ditolak_kalau_harga_bahan_belum_diketahui(owner_client, resep):
+    ledger.cancel(ledger.live_opening(Item.objects.get(name="Gula")))
+    r = owner_client.post(resep, racik(20, 20))
+    assert "Harga Gula belum diketahui" in r.content.decode() and not StockDoc.objects.exists()
+
+
+def test_menu_nonaktif_tidak_bisa_diracik(owner_client, resep):
+    Product.objects.update(is_active=False)
+    assert owner_client.get(resep).status_code == 404 and resep not in owner_client.get(reverse("racik_list")).content.decode()

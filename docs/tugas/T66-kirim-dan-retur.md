@@ -435,12 +435,12 @@ index bea06f6..98df41f 100644
 
 ```diff
 diff --git a/docs/DESAIN-TEKNIS.md b/docs/DESAIN-TEKNIS.md
-index 77d373f..b0d142b 100644
+index edf96d6..4701418 100644
 --- a/docs/DESAIN-TEKNIS.md
 +++ b/docs/DESAIN-TEKNIS.md
 @@ -478,6 +478,7 @@ Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan
  - **Botol jadi** memakai tabel dan rumus yang sama dengan bahan, satu baris per menu dan lokasi. Karena itu HPP botol bisa berbeda di tiap lokasi.
- - **Catatan gudang** (`StockDoc`, kode: `stock/warehouse.py`) mengumpulkan beberapa entri dari satu kejadian. Racik, kirim, dan retur hanya memindahkan nilai: jumlah `value` entrinya selalu 0. Membatalkan catatan membatalkan semua entrinya.
+ - **Catatan gudang** (`StockDoc`, kode: `stock/warehouse.py`) mengumpulkan beberapa entri dari satu kejadian. Racik, kirim, dan retur hanya memindahkan nilai: jumlah `value` entrinya selalu 0, di luar COST_FIX yang muncul kalau stok tujuannya sedang minus. Membatalkan catatan membatalkan semua entrinya.
  - **Racik**: bahan keluar = `takaran resep × planned / yield_qty`, setengah dibulatkan ke atas. Seluruh nilainya masuk ke botol yang benar-benar jadi, jadi botol yang gagal menaikkan HPP. Racik ditolak kalau ada bahan yang `unit_cost`-nya belum diketahui, karena HPP botolnya akan terlalu kecil tanpa terlihat. Stok bahan boleh minus.
 +- **Kirim dan retur**: nilai yang keluar dari asal masuk utuh ke tujuan. Ditolak kalau `unit_cost` di asal belum diketahui; melebihi stok boleh, dan asalnya menjadi minus.
  - ID catatan dibuat saat form dibuka, dan kuncinya diambil sebelum isian diperiksa. Jadi tombol Simpan yang tertekan dua kali tetap menghasilkan satu catatan.
@@ -469,7 +469,7 @@ index 77d373f..b0d142b 100644
 
 ## Kriteria selesai
 
-- [ ] Jumlah nilai entri satu kiriman = 0.
+- [ ] Jumlah nilai entri satu kiriman = 0, di luar COST_FIX.
 - [ ] Tombol yang tertekan dua kali menghasilkan satu catatan.
 - [ ] Tidak ada migration.
 - [ ] Hanya file di "Boleh diubah" yang berubah.

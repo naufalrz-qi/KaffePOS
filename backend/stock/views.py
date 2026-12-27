@@ -14,7 +14,7 @@ from dashboard.forms import NumberField
 from dashboard.views import OwnerRequired
 
 from . import ledger, warehouse
-from .forms import PaidForm, RecipeForm
+from .forms import CookForm, PaidForm, RecipeForm
 from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry
 
 Kind = StockEntry.Kind
@@ -23,7 +23,8 @@ Kind = StockEntry.Kind
 class StockPage(OwnerRequired):
     """Halaman di menu Stok. `tab` adalah tautan yang ditandai di stock/base.html."""
     tab = "bahan_list"
-    tabs = [("bahan_list", "Bahan"), ("pembelian_list", "Pembelian"), ("resep_list", "Resep"), ("botol_list", "Botol")]
+    tabs = [("bahan_list", "Bahan"), ("pembelian_list", "Pembelian"), ("resep_list", "Resep"), ("racik_list", "Racik"),
+            ("botol_list", "Botol")]
 
 
 class ItemList(StockPage, ListView):
@@ -189,7 +190,7 @@ class DocCreate(StockPage, FormView):
 
 class DocDetail(StockPage, TemplateView):
     template_name = "stock/catatan.html"
-    TABS = {StockDoc.Kind.PURCHASE: "pembelian_list"}
+    TABS = {StockDoc.Kind.PURCHASE: "pembelian_list", StockDoc.Kind.COOK: "racik_list"}
 
     def get_context_data(self, pk, **kwargs):
         doc = get_object_or_404(docs(), pk=pk)
@@ -212,3 +213,35 @@ class DocDetail(StockPage, TemplateView):
                 record(AuditLog.Action.UPDATE, doc, f"Pembelian {doc.business_date:%d/%m/%Y} {doc.supplier}".strip() + f" — {form_changes(form)}",
                        actor=request.user)
         return redirect("catatan", pk=pk)
+
+
+def recipes():
+    """Resep menu yang aktif, bahannya urut nama."""
+    lines = Prefetch("lines", RecipeLine.objects.select_related("item").order_by("item__name"))
+    return Recipe.objects.filter(product__is_active=True).select_related("product").defer("product__photo").order_by(
+        "product__name").prefetch_related(lines)
+
+
+class CookList(DocList):
+    template_name = "stock/racik_list.html"
+    kinds = [StockDoc.Kind.COOK]
+    tab = "racik_list"
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(recipes=recipes(), **kwargs)
+
+
+class CookCreate(DocCreate):
+    template_name = "stock/racik_form.html"
+    form_class = CookForm
+    tab = "racik_list"
+
+    @cached_property
+    def recipe(self):
+        return get_object_or_404(recipes(), product=self.kwargs["pk"])
+
+    def get_form_kwargs(self):
+        return super().get_form_kwargs() | {"recipe": self.recipe}
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(recipe=self.recipe, **kwargs)

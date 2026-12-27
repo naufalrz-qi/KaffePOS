@@ -37,7 +37,7 @@ File lain tidak boleh diubah.
 ## Kontrak
 
 - Bahan keluar = `half_up(takaran resep × planned, yield_qty)`, untuk setiap bahan.
-- Seluruh nilai bahan yang keluar masuk ke `made` botol. Jumlah nilai semua entri satu racik selalu 0.
+- Seluruh nilai bahan yang keluar masuk ke `made` botol. Jumlah nilai semua entri satu racik selalu 0, di luar COST_FIX yang muncul kalau stok botolnya sedang minus.
 - `planned` = takaran untuk berapa botol, awalnya sama dengan resep. `made` = botol yang benar-benar jadi, minimal 1, paling banyak dua kali `planned`.
 - Ditolak kalau ada bahan yang HPP-nya belum diketahui. HPP botolnya akan terlalu kecil tanpa ada yang sadar.
 - Stok bahan boleh minus, dan bertanda merah di form dan di catatannya.
@@ -520,13 +520,15 @@ index 528d69b..bea06f6 100644
 
 ```diff
 diff --git a/docs/DESAIN-TEKNIS.md b/docs/DESAIN-TEKNIS.md
-index a0c63ff..77d373f 100644
+index a0c63ff..edf96d6 100644
 --- a/docs/DESAIN-TEKNIS.md
 +++ b/docs/DESAIN-TEKNIS.md
-@@ -477,6 +477,7 @@ Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan
+@@ -476,7 +476,8 @@ Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan
+ - **Masuk saat stok minus**: seluruh stok dinilai ulang dengan harga yang baru datang. Bedanya ditulis sebagai entri COST_FIX (`qty` 0) dengan tanggal dan pencatat yang sama.
  - **Batal**: entri kebalikan dengan nilai yang sama. Lalu `qty`, `value`, dan `unit_cost` dihitung ulang dari semua entri yang masih berlaku, menurut urutannya, seolah-olah entri yang dibatalkan tidak pernah ada. Entri lama tidak diubah, jadi bedanya menjadi COST_FIX. Entri CANCEL dan COST_FIX sendiri tidak bisa dibatalkan. Karena itu nilai stok tidak pernah melebihi total harga barang masuk yang masih berlaku.
  - **Botol jadi** memakai tabel dan rumus yang sama dengan bahan, satu baris per menu dan lokasi. Karena itu HPP botol bisa berbeda di tiap lokasi.
- - **Catatan gudang** (`StockDoc`, kode: `stock/warehouse.py`) mengumpulkan beberapa entri dari satu kejadian. Racik, kirim, dan retur hanya memindahkan nilai: jumlah `value` entrinya selalu 0. Membatalkan catatan membatalkan semua entrinya.
+-- **Catatan gudang** (`StockDoc`, kode: `stock/warehouse.py`) mengumpulkan beberapa entri dari satu kejadian. Racik, kirim, dan retur hanya memindahkan nilai: jumlah `value` entrinya selalu 0. Membatalkan catatan membatalkan semua entrinya.
++- **Catatan gudang** (`StockDoc`, kode: `stock/warehouse.py`) mengumpulkan beberapa entri dari satu kejadian. Racik, kirim, dan retur hanya memindahkan nilai: jumlah `value` entrinya selalu 0, di luar COST_FIX yang muncul kalau stok tujuannya sedang minus. Membatalkan catatan membatalkan semua entrinya.
 +- **Racik**: bahan keluar = `takaran resep × planned / yield_qty`, setengah dibulatkan ke atas. Seluruh nilainya masuk ke botol yang benar-benar jadi, jadi botol yang gagal menaikkan HPP. Racik ditolak kalau ada bahan yang `unit_cost`-nya belum diketahui, karena HPP botolnya akan terlalu kecil tanpa terlihat. Stok bahan boleh minus.
  - ID catatan dibuat saat form dibuka, dan kuncinya diambil sebelum isian diperiksa. Jadi tombol Simpan yang tertekan dua kali tetap menghasilkan satu catatan.
  - **Stok awal** bisa diisi selama bukunya kosong, atau setelah stok awal yang lama dibatalkan, walaupun sebagian barangnya sudah terpakai.

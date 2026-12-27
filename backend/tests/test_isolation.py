@@ -10,12 +10,12 @@ from core.models import AuditLog, Device, Outlet, Tenant, User, token_hash
 from core.pins import check_pin
 from core.tenancy import tenant_context
 from loyalty.models import Member, StampRule
-from stock.models import Item, StockDoc
+from stock.models import Item, Recipe, StockDoc
 from tests.factories import make_sale, make_shift, make_staff
 
 LIST_PAGES = ["outlet_list", "kategori_list", "produk_list", "modifier_list", "opsi_list", "staf_list", "device_list",
               "member_list", "stamp", "bahan_list", "botol_list", "resep_list",
-              "pembelian_list", "pembelian_create"]
+              "pembelian_list", "pembelian_create", "racik_list"]
 
 
 @pytest.fixture
@@ -33,6 +33,7 @@ def two_tenants(db):
             staff = User.objects.create_user(username=f"{key}-kasir", tenant=tenant, display_name=f"{label} Kasir")
             staff.outlets.add(outlet)
             item = Item.objects.create(name=f"{label} Bahan")
+            Recipe.objects.create(product=product, yield_qty=1).lines.create(tenant=tenant, item=item, qty=1)
             device = Device.objects.create(outlet=outlet, name=f"{label} HP")
             member = Member.objects.create(code=f"{key.upper() * 8}", phone=f"+62811111111{len(made)}", username=f"{label} member",
                                            consent_at=timezone.now(), consent_version="x", stamp_balance=-1)
@@ -57,7 +58,7 @@ def test_dashboard_never_shows_other_tenant(client, two_tenants):
     assert client.get(detail).status_code == client.post(detail, {"card": 1}).status_code == 404
     stok = reverse("bahan_stok", args=[two_tenants["b"]["objects"]["bahan"].pk])
     assert client.get(stok).status_code == client.post(stok, {"opening": 1, "qty": 1, "value": 1}).status_code == 404
-    for name in ("botol", "resep"):
+    for name in ("botol", "resep", "racik_create"):
         assert client.get(reverse(name, args=[two_tenants["b"]["objects"]["produk"].pk])).status_code == 404, name
     assert "RAHASIA" not in client.get(reverse("resep", args=[two_tenants["a"]["objects"]["produk"].pk])).content.decode()
 
