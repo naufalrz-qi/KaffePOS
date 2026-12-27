@@ -10,7 +10,10 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 8. Papan sebelumnya: `doc
 | T64 | Owner mencatat pembelian | C | T63 | Selesai |
 | T65 | Owner mencatat racik dan mendapat HPP per botol | C | T64 | Selesai |
 | T66 | Owner mencatat kirim ke outlet dan retur ke gudang | C | T65 | Selesai |
-| T67 | Gerbang gudang | C | T61, T62, T63, T64, T65, T66 | Siap |
+| T67 | Gerbang gudang | C | T61, T62, T63, T64, T65, T66, T68, T69, T70 | Siap |
+| T68 | Baris yang sudah tidak ada di form tidak hilang diam-diam | C | T66 | Siap |
+| T69 | Form catatan selalu menjawab dengan pesan yang benar | C | T68 | Siap |
+| T70 | Nama yang panjang tidak mendorong angka stok keluar layar HP | A | T69 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -38,7 +41,7 @@ Resep dan racik:
 - Stok boleh minus, sesuai rencana, dan bertanda merah. Tetapi racik dan kirim ditolak kalau harga bahan atau botolnya belum pernah diketahui, karena HPP-nya akan terlalu kecil tanpa ada yang sadar.
 - Retur dari outlet yang stoknya minus tetap bisa dicatat. Biasanya berarti kirimannya belum dicatat, padahal botolnya ada.
 - Racik yang sudah dicatat tidak berubah kalau resepnya diubah.
-- Bahan yang keluar dibulatkan ke satuan terdekat (g, ml, atau pcs). Takaran yang jauh lebih kecil dari resepnya bisa membulatkan bahan yang sedikit menjadi 0.
+- Bahan yang keluar dibulatkan ke satuan terdekat (g, ml, atau pcs). Takaran yang jauh lebih kecil dari resepnya bisa membulatkan bahan yang sedikit menjadi 0. Racik baru ditolak kalau seluruh biayanya menjadi Rp0.
 
 Koreksi:
 
@@ -67,5 +70,6 @@ Data:
   - **B2 (B):** racik yang sangat kecil bisa menghasilkan HPP Rp0, karena semua bahannya dibulatkan menjadi 0. Sebaiknya ditolak.
   - **B3 (A):** di layar HP, nama menu yang sangat panjang tanpa spasi mendorong kolom angka di Stok botol keluar layar.
 - A1, A2, A3, dan B1 sudah dibuktikan ulang di luar laporan Gerbang. Perintah `makemigrations` di blok 6 T67 sekarang memakai database `test_kaffepos`, sesuai larangan di kartunya sendiri.
+- Perbaikannya (27 Desember 2026): A1 di T68; A2, A3, B1, dan B2 di T69; B3 di T70. Kerjakan T68, T69, T70, lalu ulangi T67. T70 juga membetulkan tombol pilihan menu di halaman Racik, yang melebarkan halaman kalau namanya sangat panjang. Itu baru terlihat setelah halaman uji Gerbang diberi menu seperti itu.
 - Sebelum server beta diperbarui: jalankan `backend/tests/test_database.py` dengan ODBC Driver 18 dan SQL Server 2025, pakai database sementara. Perbaikan pencarian lewat ID baru dicoba dengan Driver 17 dan SQL Server 2022.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.
