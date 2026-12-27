@@ -30,6 +30,14 @@ Run pertama mengunduh `sqlite3.dll` untuk test, jadi butuh internet.
    flutter run
    ```
 
+## Rilis uji (alpha)
+APK untuk dicoba sendiri, sebelum kunci rilis dan server online ada. Memakai kunci debug PC ini dan server dev lewat kabel
+(langkah 1 dan 2 di atas), jadi **jangan dipakai berjualan**: app-nya harus dihapus dulu sebelum memasang APK rilis.
+```powershell
+flutter build apk --profile --target-platform android-arm,android-arm64
+```
+Hasilnya `build/app/outputs/flutter-apk/app-profile.apk`. Terbitkan sebagai *pre-release* dengan tag seperti `v1.0.0-alpha.1`.
+
 ## Rilis APK
 
 ### Sekali saja: kunci rilis
