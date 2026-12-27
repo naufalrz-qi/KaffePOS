@@ -6,10 +6,11 @@ from decimal import Decimal
 import pytest
 from django.db.models import Sum
 
+from catalog.models import Category, Product
 from core.models import Tenant
 from core.tenancy import tenant_context
-from stock import ledger
-from stock.models import Item, StockEntry
+from stock import ledger, warehouse
+from stock.models import Item, StockBook, StockDoc, StockEntry
 
 Kind = StockEntry.Kind
 
@@ -17,6 +18,11 @@ Kind = StockEntry.Kind
 @pytest.fixture
 def kopi(tctx):
     return Item.objects.create(name="Kopi")
+
+
+@pytest.fixture
+def es(tctx):
+    return Product.objects.create(category=Category.objects.create(name="Kopi"), name="Es Kopi Susu", price=18_000)
 
 
 def beli(item, qty, value, kind=Kind.PURCHASE):
@@ -165,3 +171,45 @@ def test_gerakan_stok_tidak_membuat_hp_mengunduh_ulang_menu(kopi, tctx):
     sebelum = Tenant.objects.get(pk=tctx.pk).master_version
     beli(kopi, 10, 1000)
     assert Tenant.objects.get(pk=tctx.pk).master_version == sebelum
+
+
+def test_botol_satu_baris_per_menu_dan_lokasi(kopi, es, outlet):
+    gudang, gerobak = Item.bottle(es), Item.bottle(es, outlet)
+    assert Item.bottle(es) == gudang != gerobak == Item.bottle(es, outlet)
+    assert (str(gudang), str(gerobak), gudang.unit) == ("Es Kopi Susu (Gudang)", "Es Kopi Susu (Gerobak Sudirman)", "pcs")
+    assert list(Item.ingredients.all()) == [kopi] and Item._default_manager.count() == 3
+
+
+def test_stok_awal_bisa_diisi_ulang_setelah_dibatalkan(kopi, es):
+    assert ledger.can_open(kopi)
+    awal = beli(kopi, 1000, 1_800_000, Kind.OPENING)  # salah ketik, harusnya 180.000
+    assert not ledger.can_open(kopi)
+    pakai(kopi, 400)
+    ledger.cancel(awal)
+    assert ledger.can_open(kopi)
+    beli(kopi, 1000, 180_000, Kind.OPENING)
+    assert not ledger.can_open(kopi) and isi(kopi) == (600, 108_000, 180)
+    botol = Item.bottle(es)
+    beli(botol, 10, 50_000)
+    assert not ledger.can_open(botol)  # sudah punya riwayat tanpa stok awal
+
+
+def test_catatan_dibatalkan_sekaligus_dan_hanya_sekali(kopi, es, owner):
+    botol = Item.bottle(es)
+    beli(kopi, 1000, 180_000)
+    doc = StockDoc.objects.create(kind=StockDoc.Kind.COOK, business_date=date(2026, 12, 1), product=es, planned=20)
+    biaya = -ledger.issue(kopi.pk, Kind.USE, 400, doc=doc).value
+    ledger.receive(botol.pk, Kind.COOK, 20, biaya, doc=doc)
+    assert isi(botol) == (20, 72_000, 3600)
+    assert warehouse.cancel(doc, owner) is True and warehouse.cancel(doc, owner) is False
+    assert isi(kopi) == (1000, 180_000, 180) and isi(botol) == (0, 0, None)
+    doc.refresh_from_db()
+    assert doc.cancelled_at and set(doc.entries.filter(kind=Kind.CANCEL).values_list("actor", flat=True)) == {owner.pk}
+
+
+def test_setiap_perubahan_stok_memegang_kunci_usaha(kopi, tctx):
+    assert not StockBook.objects.exists()
+    beli(kopi, 10, 1000)
+    pakai(kopi, 1)
+    kopi.save()
+    assert list(StockBook.objects.values_list("pk", "version")) == [(tctx.pk, 3)]

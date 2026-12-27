@@ -5,20 +5,19 @@ stok sekarang. Selisih karena stok minus atau pembatalan ditulis sebagai entri C
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.db.models import F
 from django.utils import timezone
 
 from sales.totals import half_up
 
-from .models import Item, StockEntry
+from .models import Item, StockBook, StockEntry
 
 Kind = StockEntry.Kind
 DERIVED = (Kind.CANCEL, Kind.COST_FIX)  # ditulis oleh hitungan sendiri, jadi tidak dihitung ulang dan tidak bisa dibatalkan
 
 
 def lock(item_id):
-    """Kunci baris barang sampai commit (portabel, tanpa select_for_update), lalu baca isinya yang terbaru."""
-    Item.objects.filter(pk=item_id).update(qty=F("qty"))
+    """Kunci buku stok usaha ini sampai commit, lalu baca isi barangnya yang terbaru."""
+    StockBook.lock()
     return Item.objects.get(pk=item_id)
 
 
@@ -106,6 +105,11 @@ def live_opening(item):
     """Stok awal yang masih berlaku, atau None."""
     entry = item.entries.filter(kind=Kind.OPENING).order_by("-pk").first()
     return entry if entry and not _cancelled(entry) else None
+
+
+def can_open(item):
+    """Stok awal boleh diisi: bukunya kosong, atau stok awal yang lama sudah dibatalkan."""
+    return live_opening(item) is None and (is_blank(item) or item.entries.filter(kind=Kind.OPENING).exists())
 
 
 def is_blank(item):

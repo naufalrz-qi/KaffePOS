@@ -39,6 +39,7 @@ def table_access(run):
 def test_lookup_by_pk_seeks_instead_of_scanning(tctx, run):
     """Scan membuat pencarian lewat ID melambat seiring isi tabel, dan mengunci satu barang ikut menunggu barang lain."""
     item = Item.objects.create(name="Susu")
+    ledger.lock(item.pk)  # kunci usaha dibuat saat pertama dipakai; yang diukur pemakaian berikutnya
     assert set(table_access(lambda: run(item.pk))) == {"Clustered Index Seek"}
 
 

@@ -4,7 +4,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 8. Papan sebelumnya: `doc
 
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
-| T61 | Buku stok mengenal botol jadi dan catatan gudang | C | - | Siap |
+| T61 | Buku stok mengenal botol jadi dan catatan gudang | C | - | Selesai |
 | T62 | Owner melihat stok botol di gudang dan tiap outlet | B | T61 | Siap |
 | T63 | Owner menyusun resep dan melihat perkiraan HPP | B | T62 | Siap |
 | T64 | Owner mencatat pembelian | C | T63 | Siap |
@@ -52,7 +52,7 @@ Data:
 ## Catatan
 
 - Kartu diterapkan dengan `git apply` dari blok diff di dalamnya, jadi harus berurutan.
-- **Sebelum T61:** commit dulu perbaikan pencarian lewat ID (`backend/core/mssql/`, `backend/tests/test_database.py`, `backend/kaffepos/settings.py`, `docs/DESAIN-TEKNIS.md`). Saat kartu ini ditulis (27 Desember 2026) perubahannya sudah ada di folder proyek, tetapi belum di-commit. T61 mengubah `backend/tests/test_database.py` dan `docs/DESAIN-TEKNIS.md`, jadi tanpa perbaikan itu kartunya ditolak, dan kalau belum di-commit isinya tercampur ke commit T61.
+- Perbaikan pencarian lewat ID (`backend/core/mssql/`, `backend/tests/test_database.py`, `backend/kaffepos/settings.py`, `docs/DESAIN-TEKNIS.md`) di-commit sebelum T61. T61 membutuhkannya, karena ikut mengubah `backend/tests/test_database.py`.
 - Semua kartu sudah dicoba berurutan di salinan bersih yang memuat perbaikan itu, termasuk semua perintah T67: lebih dari 9.000 langkah acak cocok dengan pembanding, permintaan bersamaan tidak menggandakan atau menghilangkan stok, 33 halaman tanpa salah di 7 ukuran layar, 44 perusakan tertangkap, dan 404 test lulus.
 - Percobaan itu menemukan tiga cacat yang sudah diperbaiki di dalam kartu: botol tidak bisa dibuka karena Django memakai penyaring bahan sebagai bawaan, catatan di hari yang sama tampil tidak menurut waktunya, dan tidak ada test yang menjaga agar menu nonaktif tidak bisa diracik.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.
