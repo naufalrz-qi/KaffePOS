@@ -10,10 +10,13 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 8. Papan sebelumnya: `doc
 | T64 | Owner mencatat pembelian | C | T63 | Selesai |
 | T65 | Owner mencatat racik dan mendapat HPP per botol | C | T64 | Selesai |
 | T66 | Owner mencatat kirim ke outlet dan retur ke gudang | C | T65 | Selesai |
-| T67 | Gerbang gudang | C | T61, T62, T63, T64, T65, T66, T68, T69, T70 | Siap |
+| T67 | Gerbang gudang | C | T61, T62, T63, T64, T65, T66, T68, T69, T70, T71, T72, T73 | Siap |
 | T68 | Baris yang sudah tidak ada di form tidak hilang diam-diam | C | T66 | Selesai |
 | T69 | Form catatan selalu menjawab dengan pesan yang benar | C | T68 | Selesai |
 | T70 | Nama yang panjang tidak mendorong angka stok keluar layar HP | A | T69 | Selesai |
+| T71 | Angka yang terlalu besar ditolak di buku stok | C | T70 | Siap |
+| T72 | Resep yang sudah berubah tidak tertimpa form lama | C | T71 | Siap |
+| T73 | Nama pemasok dan outlet yang panjang tidak mendorong angka keluar layar HP | A | T72 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -40,7 +43,9 @@ Resep dan racik:
 - Botol yang jadi minimal 1. Racik yang gagal seluruhnya dicatat sebagai barang rusak di Paket 9.
 - Stok boleh minus, sesuai rencana, dan bertanda merah. Tetapi racik dan kirim ditolak kalau harga bahan atau botolnya belum pernah diketahui, karena HPP-nya akan terlalu kecil tanpa ada yang sadar.
 - Retur dari outlet yang stoknya minus tetap bisa dicatat. Biasanya berarti kirimannya belum dicatat, padahal botolnya ada.
-- Racik yang sudah dicatat tidak berubah kalau resepnya diubah.
+- Racik yang sudah dicatat tidak berubah kalau resepnya diubah. Racik memakai resep yang berlaku saat disimpan, bukan saat formnya dibuka. Catatannya menampilkan bahan yang benar-benar dipakai.
+- Hanya resep yang menolak form lama, karena di sana baris yang tidak dikirim berarti dihapus. Form satu barang (nama, satuan, stok minimum, tanggal bayar) memakai yang terakhir disimpan. Tombol Hapus resep menghapus resep apa pun isinya saat itu.
+- Jumlah dan nilai satu barang dibatasi di bawah 10^12, yaitu satu juta ton atau Rp1 triliun.
 - Bahan yang keluar dibulatkan ke satuan terdekat (g, ml, atau pcs). Takaran yang jauh lebih kecil dari resepnya bisa membulatkan bahan yang sedikit menjadi 0. Racik baru ditolak kalau seluruh biayanya menjadi Rp0.
 
 Koreksi:
@@ -77,5 +82,7 @@ Data:
   - **S1 (C):** resep yang dibuka di dua tab bisa kehilangan bahan tanpa pesan. Contoh: Label ditambahkan di tab kedua, lalu tab pertama yang masih lama disimpan. Label hilang dari resep, dan HPP berikutnya terlalu kecil. Akibatnya sama dengan A1. Tempat: `RecipeEdit.form_valid` di `backend/stock/views.py`.
   - **S2 (A):** nama pemasok dan nama outlet yang sangat panjang tanpa spasi masih mendorong kolom angka keluar layar HP. Tempat: `pembelian_list.html` dan `kirim_list.html`, belum memakai kelas `barang`.
 - P1 (kedua tombol) dan S1 sudah dibuktikan ulang di luar laporan Gerbang.
+- Perbaikannya (27 Desember 2026): P1 di T71, S1 di T72, S2 di T73. Kerjakan T71, T72, T73, lalu ulangi T67, yang mendalami bagian itu saja. Gerbang juga mendapat percobaan baru, `test_ekstrem.py`, supaya jalan lain menuju status 500 tidak bergantung pada tebakan.
+- Untuk Paket 9: `ledger.issue` bisa melempar `ValidationError` kalau stoknya melewati `LIMIT`. Penjualan dari HP tidak boleh hilang karena itu, jadi sync harus menanganinya.
 - Sebelum server beta diperbarui: jalankan `backend/tests/test_database.py` dengan ODBC Driver 18 dan SQL Server 2025, pakai database sementara. Perbaikan pencarian lewat ID baru dicoba dengan Driver 17 dan SQL Server 2022.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.

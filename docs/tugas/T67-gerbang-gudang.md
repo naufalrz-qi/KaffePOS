@@ -2,7 +2,7 @@
 
 - Kotak: C
 - Fitur: Gudang (Paket 8)
-- Bergantung pada: T61, T62, T63, T64, T65, T66, T68, T69, T70
+- Bergantung pada: T61, T62, T63, T64, T65, T66, T68, T69, T70, T71, T72, T73
 
 ## Tujuan
 
@@ -13,28 +13,34 @@ Memastikan pembelian, racik, kirim, dan retur menghasilkan stok dan HPP yang ben
 - `docs/RENCANA-STOK-KEUANGAN.md`: bagian 1, 2, 3, dan 7
 - `docs/DESAIN-TEKNIS.md`: §7.6
 - `docs/tugas/PAPAN.md`: bagian Asumsi, supaya keputusan yang disengaja tidak dilaporkan sebagai temuan
-- Seluruh perubahan T61–T66 dan T68–T70: `git show` untuk setiap commit yang tampil di blok 1
+- Seluruh perubahan T61–T66 dan T68–T73: `git show` untuk setiap commit yang tampil di blok 1
 
 ## Boleh diubah
 
 Tidak ada. Temuan ditulis di laporan. Semua percobaan dilakukan di folder sementara `gerbang-t67` di luar proyek. Setelah laporan selesai, hapus folder itu saja.
 
-## Putaran kedua
+## Putaran ketiga
 
-Putaran pertama menemukan A1, A2, A3 dan saran B1, B2, B3 (lihat Catatan di papan). Perbaikannya T68, T69, dan T70. Semua perintah tetap dijalankan utuh. Pemeriksaan dengan tangan di langkah 2 dan 4 mendalami bagian yang berubah saja: `RowsForm._refuse_gone`, `DocForm.clean_id`, `DocCreate`, biaya Rp0 di `cook`, dan kolom `barang`. Coba ulang cara memunculkan setiap temuan, lalu cari jalan lain menuju akibat yang sama.
+Putaran pertama menemukan A1, A2, A3 (saran B1, B2, B3), diperbaiki di T68, T69, dan T70. Putaran kedua menemukan P1 (saran S1, S2), diperbaiki di T71, T72, dan T73. Rinciannya di Catatan papan. Semua perintah tetap dijalankan utuh. Pemeriksaan dengan tangan di langkah 2 dan 4 hanya mendalami yang berubah di T71–T73:
+
+- `LIMIT` di `_post` dan semua jalan yang sampai ke sana: stok awal, beli, racik, kirim, retur, dan ketiga macam batal.
+- `seen` dan `is_stale` di `RecipeForm`, serta `RecipeEdit`.
+- Kelas `barang` di `pembelian_list.html` dan `kirim_list.html`.
+
+Coba ulang cara memunculkan P1, S1, dan S2, lalu cari jalan lain menuju akibat yang sama.
 
 ## Kontrak
 
 - `backend/.env` berisi sandi database. Isinya tidak boleh ditampilkan, disalin, atau ditulis di laporan. `jalankan.py` membacanya langsung ke memori.
 - Server beta yang sedang berjalan di Docker (`deploy/`) tidak boleh disentuh. Isinya data asli.
 - Percobaan memakai database sementara berawalan `test_kaffepos_gerbang`, yang dihapus sendiri oleh skripnya.
-- T61–T66 dan T68–T70 tidak boleh mengubah `mobile/`, `shared/`, `deploy/`, `backend/api/`, `backend/sales/`, `backend/loyalty/`, dan `backend/core/`.
+- T61–T66 dan T68–T73 tidak boleh mengubah `mobile/`, `shared/`, `deploy/`, `backend/api/`, `backend/sales/`, `backend/loyalty/`, dan `backend/core/`.
 
 ## Langkah
 
 1. Jalankan semua perintah di "Cara cek" berurutan, lalu bandingkan dengan hasil yang diharapkan.
 2. Baca `backend/stock/warehouse.py`, `backend/stock/forms.py`, dan `DocCreate` di `backend/stock/views.py` baris demi baris, lalu cocokkan dengan §7.6. Hitung sendiri dengan tangan minimal empat kejadian yang tidak ada di test: racik dengan hasil pembulatan, racik saat bahan minus, retur setelah HPP gudang berubah, dan pembelian yang dibatalkan setelah bahannya diracik lalu botolnya dikirim.
-3. Lihat gambar di `gerbang-t67/gambar`, minimal `375-racik`, `375-retur_hilang`, `375-beli_salah`, `375-catatan_racik`, `375-kirim_salah`, `375-botol`, `1280-botol`, dan `1280-kirim`.
+3. Lihat gambar di `gerbang-t67/gambar`, minimal `375-pembelian`, `375-resep_basi`, `375-beli_salah`, `375-catatan_racik`, `375-kirim_salah`, `375-botol`, `375-kirim`, `1280-botol`, dan `1280-kirim`.
 4. Coba juga masukan di luar contoh: nama menu dan catatan berisi `<b>` dan emoji, resep yang memakai semua bahan, form dikirim tanpa isi, ID catatan milik usaha lain di isian `id`, alamat retur untuk outlet yang tidak punya botol, dan membatalkan catatan yang sudah batal.
 5. Periksa setiap butir di "Kriteria selesai" dan tulis buktinya (file dan baris, atau hasil perintah).
 6. Tulis laporan. Setiap temuan memuat: file dan baris, apa yang salah, akibatnya bagi pemilik usaha, dan apakah sudah ada sebelum T61. Pisahkan pelanggaran "Kriteria selesai" dari saran.
@@ -49,13 +55,15 @@ Putaran pertama menemukan A1, A2, A3 dan saran B1, B2, B3 (lihat Catatan di papa
 | Catatan dibatalkan saat lima orang lain menyimpan tanggal bayarnya | Tidak ada pembayaran yang tercatat setelah batal |
 | Contoh rencana bagian 1: takaran 20 botol, jadi 19 | HPP 8.374 per botol |
 | Barang di form sudah dinonaktifkan sebelum disimpan (salah) | Ditolak dengan pesan yang menyebut barangnya |
+| Resep dibuka di enam tab, lalu disimpan bersamaan dengan isi berbeda | Satu tersimpan, lima diberi tahu dan tidak menimpa |
+| Lebih dari 1.000 langkah acak dengan angka sah yang paling kecil dan paling besar | Tersimpan utuh atau ditolak dengan pesan, tidak pernah status 500 |
 | Retur sisa terakhir, Simpan tertekan dua kali | Satu catatan, pesan sudah tersimpan |
 | Pembelian tanpa total harga (salah) | Ditolak dengan pesan, tanpa menyimpan apa pun |
 | Manager membuka halaman stok mana pun (salah) | 403 |
 
 ## Kriteria selesai
 
-- [ ] Hanya file yang disebut di T61–T66 dan T68–T70 yang berubah.
+- [ ] Hanya file yang disebut di T61–T66 dan T68–T73 yang berubah.
 - [ ] Migration hanya menambah tabel dan kolom. Data stok yang sudah ada tidak berubah.
 - [ ] Jumlah dan nilai stok selalu sama dengan jumlah buku stok, juga di urutan acak dan saat bersamaan.
 - [ ] Racik, kirim, dan retur tidak menambah atau menghilangkan nilai.
@@ -75,8 +83,8 @@ Jalankan dari folder utama proyek, satu blok demi satu blok. Butuh Node 22 ke at
 Blok 1, lingkup perubahan:
 
 ```bash
-git log --oneline -E --grep='^T(6[1-689]|70):'
-C=$(git log --format=%h -E --grep='^T(6[1-689]|70):'); git show --format= --name-only $C -- . ':!docs/tugas' | sort -u | wc -l
+git log --oneline -E --grep='^T(6[1-689]|7[0-3]):'
+C=$(git log --format=%h -E --grep='^T(6[1-689]|7[0-3]):'); git show --format= --name-only $C -- . ':!docs/tugas' | sort -u | wc -l
 git show --format= --name-only $C -- mobile shared deploy backend/api backend/sales backend/loyalty backend/core | wc -l
 ```
 
@@ -95,17 +103,17 @@ KERJA="$(cygpath -m "${TMPDIR:-/tmp}")/gerbang-t67"; PY="$PWD/backend/.venv/Scri
 for benih in 11 12 13 14; do "$PY" "$KERJA/alat/acak.py" "$KERJA/salinan/backend" $benih 25 & done; wait
 ```
 
-Blok 4, permintaan bersamaan, lalu tampilan. Kedua test hanya ada di salinan:
+Blok 4, permintaan bersamaan dan angka ekstrem, lalu tampilan. Ketiga test hanya ada di salinan:
 
 ```bash
 KERJA="$(cygpath -m "${TMPDIR:-/tmp}")/gerbang-t67"; PY="$PWD/backend/.venv/Scripts/python.exe"; cp "$KERJA"/alat/test_*.py "$KERJA/salinan/backend/tests/"
 uji() { DB_NAME="kaffepos_gerbang_$1" "$PY" "$KERJA/alat/jalankan.py" backend "$KERJA/salinan/backend" -o addopts=-q --create-db "tests/$2" 2>&1 | tail -1; }
-uji bersamaan test_bersamaan.py & HASIL="$KERJA/hasil" uji halaman test_halaman_gudang.py & wait
-rm "$KERJA"/salinan/backend/tests/test_bersamaan.py "$KERJA"/salinan/backend/tests/test_halaman_gudang.py
+uji bersamaan test_bersamaan.py & uji ekstrem test_ekstrem.py & HASIL="$KERJA/hasil" uji halaman test_halaman_gudang.py & wait
+rm "$KERJA"/salinan/backend/tests/test_{bersamaan,ekstrem,halaman_gudang}.py
 node "$KERJA/alat/ukur.mjs" "$KERJA/hasil" "$KERJA/gambar"
 ```
 
-Blok 5, rusak kode di salinan. Sekitar empat menit, jadi jalankan di belakang:
+Blok 5, rusak kode di salinan. Sekitar enam menit, jadi jalankan di belakang:
 
 ```bash
 KERJA="$(cygpath -m "${TMPDIR:-/tmp}")/gerbang-t67"; PYTHONIOENCODING=utf-8 backend/.venv/Scripts/python.exe "$KERJA/alat/rusak.py" backend "$KERJA/salinan/backend" "$KERJA/rusak"
@@ -120,12 +128,12 @@ git status --porcelain
 
 Hasil yang diharapkan:
 
-- Blok 1: sembilan commit (T61–T66 dan T68–T70), lalu `32`, lalu `0`.
-- Blok 2: `acak.py`, `jalankan.py`, `rusak.py`, `test_bersamaan.py`, `test_halaman_gudang.py`, `ukur.mjs`.
+- Blok 1: dua belas commit (T61–T66 dan T68–T73), lalu `32`, lalu `0`.
+- Blok 2: `acak.py`, `jalankan.py`, `rusak.py`, `test_bersamaan.py`, `test_ekstrem.py`, `test_halaman_gudang.py`, `ukur.mjs`.
 - Blok 3: empat baris yang berakhir `SEMUA LULUS`.
-- Blok 4: `2 passed` dan `1 passed`, tujuh baris `34 halaman, 0 salah`, lalu semua baris `keyboard` berakhir `semua isi menu terjangkau true`.
-- Blok 5: `55 dari 55 perusakan tertangkap`.
-- Blok 6: `414 passed`, `No changes detected`, dan tidak ada file yang berubah selain di `docs/tugas/`. Jumlah test boleh lebih besar kalau ada pekerjaan lain yang masuk sebelum T61, asal tidak ada yang gagal.
+- Blok 4: `1 passed`, `2 passed`, dan `3 passed` dengan urutan bebas, tujuh baris `35 halaman, 0 salah`, lalu semua baris `keyboard` berakhir `semua isi menu terjangkau true`.
+- Blok 5: `66 dari 66 perusakan tertangkap`.
+- Blok 6: `421 passed`, `No changes detected`, dan tidak ada file yang berubah selain di `docs/tugas/`. Jumlah test boleh lebih besar kalau ada pekerjaan lain yang masuk sebelum T61, asal tidak ada yang gagal.
 
 ## Berhenti jika
 
@@ -334,6 +342,12 @@ def test_bersamaan(snapshot):
     with tenant_context(t.pk):
         assert susu.entries.count() == 1 and StockDoc.objects.count() == 1 and kopi.entries.count() == 1
         assert Recipe.objects.count() == 1 and RecipeLine.objects.count() == 2
+    # Enam tab yang dibuka bersamaan menyimpan resep yang berbeda-beda: satu yang menang, lima diberi tahu
+    dibuka, hasil = klien[0].get(reverse("resep", args=[es.pk])).context["form"]["seen"].value(), []
+    serentak(lambda n: hasil.append(kirim(n, reverse("resep", args=[es.pk]), resep | {f"qty_{susu.pk.hex}": 501 + n, "seen": dibuka})))
+    assert sorted(hasil) == sorted([reverse("resep_list")] + [reverse("resep", args=[es.pk])] * (ORANG - 1))
+    with tenant_context(t.pk):
+        RecipeLine.objects.filter(item=susu).update(qty=500)
         ledger.receive(Item.bottle(es).pk, Kind.OPENING, 100, 700_000)
         ledger.receive(Item.bottle(es, gerobak).pk, Kind.OPENING, 100, 700_000)
     # Membatalkan catatan yang tanggal bayarnya sedang diubah lima orang lain
@@ -390,6 +404,72 @@ def test_bersamaan(snapshot):
         assert StockBook.objects.count() == 1
 ```
 
+```python test_ekstrem.py
+"""Percobaan Gerbang: angka sah yang paling kecil dan paling besar lewat semua tombol stok, berurutan acak. Tidak boleh ada
+status 500, yang ditolak tidak boleh menyimpan apa pun, dan buku stok selalu cocok."""
+import random
+import time
+import uuid
+
+import pytest
+from django.db.models import Sum
+from django.urls import reverse
+from django.utils import timezone
+
+from catalog.models import Category, Product
+from core.models import Outlet
+from stock import ledger
+from stock.models import Item, Recipe, StockDoc, StockEntry
+
+
+@pytest.mark.parametrize("benih", [1, 2, 3])
+def test_angka_ekstrem(owner_client, tctx, benih):
+    r, selesai, hitung = random.Random(benih), time.time() + 12, {"tersimpan": 0, "ditolak": 0}
+    bahan = [Item.objects.create(name=f"Bahan {n}") for n in range(2)]
+    kategori = Category.objects.create(name="K")
+    menu, jadi = [Product.objects.create(category=kategori, name=n, price=1) for n in ("Racikan", "Beli jadi")]
+    outlet = Outlet.objects.create(code="A", name="Gerobak")
+    angka = lambda batas: r.choice([1, r.randint(1, 1000), batas // 10, batas])  # noqa: E731
+    doc = lambda **isi: {"id": uuid.uuid4(), "business_date": timezone.localdate()} | isi  # noqa: E731
+    halaman = [reverse(f"{n}_list") for n in ("bahan", "botol", "pembelian", "resep", "racik", "kirim")]
+
+    def kirim(url, isi):
+        sebelum = StockEntry.objects.count(), StockDoc.objects.filter(cancelled_at=None).count(), Item.objects.count()
+        h = owner_client.post(url, isi)  # galat apa pun langsung menggagalkan test
+        sesudah = StockEntry.objects.count(), StockDoc.objects.filter(cancelled_at=None).count(), Item.objects.count()
+        assert h.status_code in (200, 302)
+        if h.status_code == 200:
+            assert sebelum == sesudah and 'class="errorlist' in h.content.decode(), (url, isi)
+        hitung["ditolak" if sebelum == sesudah else "tersimpan"] += 1
+    while time.time() < selesai:
+        undi, b = r.random(), r.choice(bahan)
+        if undi < .15:
+            kirim(reverse("bahan_stok", args=[r.choice([b, *Item.objects.exclude(product=None)]).pk]),
+                  r.choice([{"cancel": 1}, {"opening": 1, "qty": angka(10**9), "value": angka(10**11)}]))
+        elif undi < .4:
+            k = r.choice([b, jadi]).pk.hex
+            kirim(reverse("pembelian_create"), doc(**{f"packs_{k}": angka(10**5), f"size_{k}": angka(10**6), f"value_{k}": angka(10**11)}))
+        elif undi < .5:
+            url = reverse("resep", args=[menu.pk])
+            isi = {"yield_qty": angka(10**5), "seen": owner_client.get(url).context["form"]["seen"].value()} | {f"qty_{x.pk.hex}": angka(10**7) for x in bahan}
+            assert owner_client.post(url, isi).status_code == 302
+        elif undi < .7 and Recipe.objects.exists():
+            planned = angka(10**5)
+            kirim(reverse("racik_create", args=[menu.pk]), doc(planned=planned, made=min(10**5, r.choice([1, planned, 2 * planned]))))
+        elif undi < .85:
+            kirim(reverse(r.choice(["kirim_create", "retur_create"]), args=[outlet.pk]), doc(**{f"qty_{r.choice([menu, jadi]).pk.hex}": angka(10**5)}))
+        elif catatan := list(StockDoc.objects.filter(cancelled_at=None)):
+            kirim(reverse("catatan", args=[r.choice(catatan).pk]), {"cancel": 1})
+        if r.random() < .3:
+            assert owner_client.get(r.choice(halaman)).status_code == 200
+        for i in Item.objects.annotate(q=Sum("entries__qty"), v=Sum("entries__value")):
+            assert (i.qty, i.value) == (i.q or 0, i.v or 0) and abs(i.value) < ledger.LIMIT > abs(i.qty), i
+    for url in [*halaman, *(reverse("catatan", args=[d.pk]) for d in StockDoc.objects.all()[:30]), *(reverse("bahan_stok", args=[i.pk]) for i in Item.objects.all())]:
+        assert owner_client.get(url).status_code == 200
+    print("HASIL", benih, hitung)
+    assert min(hitung.values()) > 10
+```
+
 ```python test_halaman_gudang.py
 """Menyimpan semua halaman Stok ke file untuk diukur di browser."""
 import os
@@ -412,7 +492,7 @@ def test_simpan_halaman(owner_client, owner, tctx):
     hasil.mkdir(parents=True, exist_ok=True)
 
     def simpan(nama, url, data=None):
-        r = owner_client.post(url, data) if data else owner_client.get(url)
+        r = owner_client.post(url, data, follow=True) if data else owner_client.get(url)
         assert r.status_code == 200, nama
         (hasil / f"{nama}.html").write_text(r.content.decode(), encoding="utf-8")
 
@@ -436,7 +516,7 @@ def test_simpan_halaman(owner_client, owner, tctx):
         beli |= {f"packs_{b.pk.hex}": packs, f"size_{b.pk.hex}": size, f"value_{b.pk.hex}": value}
     simpan("beli_salah", reverse("pembelian_create"), {"id": uuid.uuid4(), "business_date": "2020-01-01", f"packs_{bahan[0].pk.hex}": "1,5", f"size_{bahan[1].pk.hex}": 5})
     pembelian = catat(reverse("pembelian_create"), supplier="Toko Bahan Kue Berkah Jaya Abadi", note="Nota 17", **beli)
-    catat(reverse("pembelian_create"), paid="on", **{f"packs_{air.pk.hex}": 2, f"size_{air.pk.hex}": 24, f"value_{air.pk.hex}": 96_000})
+    catat(reverse("pembelian_create"), paid="on", supplier="Toko" + "x" * 56, **{f"packs_{air.pk.hex}": 2, f"size_{air.pk.hex}": 24, f"value_{air.pk.hex}": 96_000})
     simpan("catatan_beli", pembelian)
     simpan("catatan_bayar_salah", pembelian, {"pay": 1, "paid_on": "2020-01-01"})
     takaran = {f"qty_{b.pk.hex}": q for b, q in zip(bahan, (400, 3000, 300, 20, 20))}
@@ -444,6 +524,7 @@ def test_simpan_halaman(owner_client, owner, tctx):
     simpan("resep_salah", reverse("resep", args=[es.pk]), {"yield_qty": 0, f"qty_{bahan[0].pk.hex}": "abc"})
     for menu in (es, latte, panjang):
         assert owner_client.post(reverse("resep", args=[menu.pk]), takaran | {"yield_qty": 20}).status_code == 302
+    simpan("resep_basi", reverse("resep", args=[es.pk]), takaran | {"yield_qty": 40})
     simpan("resep_isi", reverse("resep", args=[es.pk]))
     simpan("resep", reverse("resep_list"))
     racik = reverse("racik_create", args=[es.pk])
@@ -459,8 +540,9 @@ def test_simpan_halaman(owner_client, owner, tctx):
     simpan("kirim_salah", kirim, {"id": uuid.uuid4(), "business_date": timezone.localdate(), f"qty_{latte.pk.hex}": 5})
     simpan("catatan_kirim", catat(kirim, note="Pagi", **{f"qty_{es.pk.hex}": 40, f"qty_{air.pk.hex}": 60}))
     catat(reverse("kirim_create", args=[tetap.pk]), **{f"qty_{es.pk.hex}": 25})
-    simpan("retur_kosong", reverse("retur_create", args=[Outlet.objects.create(code="BARU", name="Baru").pk]))
+    simpan("retur_kosong", reverse("retur_create", args=[Outlet.objects.create(code="BARU", name="Gerai" + "x" * 55).pk]))
     simpan("retur_hilang", reverse("retur_create", args=[Outlet.objects.get(code="BARU").pk]), {"id": uuid.uuid4(), "business_date": timezone.localdate(), f"qty_{es.pk.hex}": 5})
+    catat(reverse("kirim_create", args=[Outlet.objects.get(code="BARU").pk]), **{f"qty_{es.pk.hex}": 1})
     simpan("retur_form", reverse("retur_create", args=[gerobak.pk]))
     catat(reverse("retur_create", args=[gerobak.pk]), **{f"qty_{es.pk.hex}": 3})
     ledger.receive(Item.bottle(panjang).pk, Kind.OPENING, 10**9, 10**11)
@@ -469,7 +551,7 @@ def test_simpan_halaman(owner_client, owner, tctx):
         simpan(nama, reverse(f"{halaman}_list"))
     simpan("stok_botol", reverse("bahan_stok", args=[Item.bottle(es).pk]))
     simpan("stok_bahan", reverse("bahan_stok", args=[bahan[0].pk]))
-    assert StockDoc.objects.count() == 8
+    assert StockDoc.objects.count() == 9
 ```
 
 ```js ukur.mjs
@@ -525,8 +607,10 @@ for (const [lebar, tinggi] of [[320, 640], [360, 760], [375, 812], [768, 1024], 
       const jam = [...document.querySelectorAll(".per-jam li > small:last-child")].filter((e) => getComputedStyle(e).color !== "rgba(0, 0, 0, 0)").map(kotak);
       const dempet = jam.filter((r, i) => i && r.left - jam[i - 1].right < 4).length;
       const geser = [...document.querySelectorAll(".dua .overflow-auto, .struk .overflow-auto")].filter((e) => e.scrollWidth > e.clientWidth && (innerWidth >= 960 || e.closest(".struk"))).map((e) => e.querySelector("th").textContent);
-      // Di HP, kolom nama tidak boleh mendorong angka pertamanya keluar layar
-      const dorong = innerWidth >= 360 && innerWidth < 768 ? [...document.querySelectorAll("td.barang + .angka")].filter((e) => e.getBoundingClientRect().right > innerWidth).map((e) => e.previousElementSibling.textContent.slice(0, 12)) : [];
+      // Di HP, kolom teks tidak boleh mendorong angka atau tombol di sebelahnya keluar layar, dan harus sempit kalau tabelnya digeser
+      const hp = innerWidth >= 360 && innerWidth < 768, wadah = (e) => e.closest(".overflow-auto");
+      const dorong = (hp ? [...document.querySelectorAll(".overflow-auto tbody td:not(.angka, .aksi, [colspan])")] : []).filter((e) => (e.matches(".barang") && e.nextElementSibling?.matches(".angka, .aksi") && e.nextElementSibling.getBoundingClientRect().right > innerWidth)
+        || (wadah(e).scrollWidth > wadah(e).clientWidth && e.offsetWidth > (e.matches(".barang") ? 137 : 180))).map((e) => e.textContent.trim().slice(0, 12) + ":" + e.offsetWidth);
       return { lebar: d.scrollWidth, pico, luar, kecil, pudar, miring, keluar, dempet, geser, dorong, header: h ? Math.round(h.getBoundingClientRect().height) : 0 }; })()`);
     if (r.lebar > lebar || !r.pico || r.luar || r.kecil || r.pudar.length || r.miring.length || r.keluar.length || r.dempet || r.geser.length || r.dorong.length || r.header > 72) { salah++; console.log(`SALAH ${lebar} ${nama}`, JSON.stringify(r)); }
     if (gambar && (lebar === 375 || lebar === 1280 || false)) await foto(`${lebar}-${nama}`);
@@ -618,8 +702,19 @@ RUSAK = [
     ("nama menu usaha lain bocor di pesannya", F, "*Product.objects.filter(pk__in=gone)", "*Product.all_tenants.filter(pk__in=gone)"),
     ("retur yang kosong tanpa pesan", T + "kirim_form.html", "{{ form.non_field_errors }}<p>", "<p>"),
     ("ID catatan usaha lain jadi galat", F, 'if StockDoc.all_tenants.filter(pk=self.cleaned_data["id"]).exists():', "if False:"),
-    ("angka terlalu besar jadi galat (DataError)", V, "except (DataError, OverflowError):", "except OverflowError:"),
-    ("angka terlalu besar jadi galat (OverflowError)", V, "except (DataError, OverflowError):", "except DataError:"),
+    ("batas jumlah tidak diperiksa", L, "max(abs(item.qty), ", "max("),
+    ("batas nilai stok tidak diperiksa", L, "abs(item.value), abs(value))", "abs(value))"),
+    ("batas harga tidak diperiksa", L, "abs(item.value), abs(value))", "abs(item.value))"),
+    ("batas angka kurang satu", L, ">= LIMIT:", "> LIMIT:"),
+    ("stok awal yang terlalu besar jadi galat", V, "                except ValidationError as error:", "                except ZeroDivisionError as error:"),
+    ("batal stok awal yang terlalu besar jadi galat", V, "                except ValidationError:\n                    messages", "                except ZeroDivisionError:\n                    messages"),
+    ("batal catatan yang terlalu besar jadi galat", V, "\n            except ValidationError:\n                messages", "\n            except ZeroDivisionError:\n                messages"),
+    ("pembatalan yang ditolak tersimpan sebagian", W, "@transaction.atomic\ndef cancel", "def cancel"),
+    ("resep yang basi menimpa", V, "if form.is_stale:", "if False:"),
+    ("resep yang tertekan dua kali dianggap basi", F, '(self.cleaned_data["seen"], wanted)', '(self.cleaned_data["seen"],)'),
+    ("takaran tidak ikut di penanda resep", F, 'f"{pk.hex}:{qty}"', "pk.hex"),
+    ("hasil racik tidak ikut di penanda resep", F, "[str(yield_qty), ", "["),
+    ("nama pemasok panjang mendorong total", T + "pembelian_list.html", '<td class="barang">', "<td>"),
     ("racik yang ditolak tetap tersimpan sebagian", V, "with transaction.atomic():", "if True:"),
     ("racik tanpa biaya diterima", W, "    if not cost:\n", "    if False:\n"),
     ("nama panjang mendorong angka keluar layar", T + "botol_list.html", '<td class="barang">', "<td>"),
