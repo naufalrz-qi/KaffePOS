@@ -466,7 +466,7 @@ Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan 
 - **Masuk**: `qty` dan `value` bertambah, lalu `unit_cost = value / qty`.
 - **Keluar**: nilai yang keluar = `value × jumlah keluar / qty`, setengah dibulatkan ke atas. Bagian yang melebihi stok dinilai dengan `unit_cost`, jadi stok boleh minus. Kalau `unit_cost` belum diketahui, nilainya 0.
 - **Masuk saat stok minus**: seluruh stok dinilai ulang dengan harga yang baru datang. Bedanya ditulis sebagai entri COST_FIX (`qty` 0) dengan tanggal dan pencatat yang sama.
-- **Batal**: entri kebalikan dengan nilai yang sama. Sisa stok dinilai ulang kalau stoknya minus, kalau sejak itu ada COST_FIX, atau kalau yang dibatalkan adalah barang masuk dan sejak itu sudah ada barang keluar. Harganya: harga beli sah terakhir untuk pembatalan barang masuk, dan `unit_cost` sekarang untuk pembatalan barang keluar. Bedanya menjadi COST_FIX.
+- **Batal**: entri kebalikan dengan nilai yang sama. Lalu `qty`, `value`, dan `unit_cost` dihitung ulang dari semua entri yang masih berlaku, menurut urutannya, seolah-olah entri yang dibatalkan tidak pernah ada. Entri lama tidak diubah, jadi bedanya menjadi COST_FIX. Entri CANCEL dan COST_FIX sendiri tidak bisa dibatalkan. Karena itu nilai stok tidak pernah melebihi total harga barang masuk yang masih berlaku.
 - `stock_item` bukan data master untuk HP, jadi perubahan stok tidak menaikkan `master_version` (§3.4).
 
 ## 8. Web

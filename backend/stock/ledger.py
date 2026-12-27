@@ -13,7 +13,7 @@ from sales.totals import half_up
 from .models import Item, StockEntry
 
 Kind = StockEntry.Kind
-RECEIPTS = (Kind.OPENING, Kind.PURCHASE)  # entri yang membawa harga beli
+DERIVED = (Kind.CANCEL, Kind.COST_FIX)  # ditulis oleh hitungan sendiri, jadi tidak dihitung ulang dan tidak bisa dibatalkan
 
 
 def lock(item_id):
@@ -27,42 +27,55 @@ def _worth(price, qty):
     return int((Decimal(price or 0) * qty).quantize(Decimal(1), ROUND_HALF_UP))
 
 
-def _write(item, kind, qty, value, ref=None, business_date=None, **extra):
+def _set_cost(item, value, qty):
+    item.unit_cost = (Decimal(value) / qty).quantize(Decimal("0.000001"), ROUND_HALF_UP)  # sama dengan yang disimpan database
+
+
+def _add(item, qty, value):
+    """Aturan barang masuk. Mengembalikan koreksi HPP."""
+    was_minus = item.qty < 0
     item.qty += qty
     item.value += value
-    return StockEntry.objects.create(item=item, kind=kind, qty=qty, value=value, ref=ref or f"{kind}:{uuid.uuid4()}",
-                                     business_date=business_date or timezone.localdate(), **extra)
+    if not was_minus:
+        _set_cost(item, item.value, item.qty)
+        return 0
+    # Yang terlanjur keluar baru diketahui harganya sekarang, jadi seluruh stok dinilai dengan harga yang baru datang
+    before, item.value = item.value, _worth(Decimal(value) / qty, item.qty)
+    _set_cost(item, value, qty)
+    return item.value - before
 
 
-def _settle(item, price, revalue, **extra):
-    """Hitung HPP lalu simpan. `revalue`, atau stok yang habis atau minus: seluruh stok dinilai dengan `price`."""
-    if revalue or item.qty <= 0:
-        gap = _worth(price, item.qty) - item.value
-        if gap:
-            _write(item, Kind.COST_FIX, 0, gap, **extra)
-        item.unit_cost = price
-    else:
-        item.unit_cost = Decimal(item.value) / item.qty
+def _take(item, qty):
+    """Aturan barang keluar. Mengembalikan nilai yang keluar."""
+    owned = max(0, min(qty, item.qty))
+    worth = (half_up(item.value * owned, item.qty) if owned else 0) + _worth(item.unit_cost, qty - owned)
+    item.qty -= qty
+    item.value -= worth
+    return worth
+
+
+def _post(item, kind, qty, value, fix=0, ref=None, business_date=None, **extra):
+    """Simpan barang, tulis entrinya, lalu koreksi HPP-nya kalau ada."""
     item.save(update_fields=["qty", "value", "unit_cost"])
+    extra |= {"item": item, "business_date": business_date or timezone.localdate()}
+    entry = StockEntry.objects.create(kind=kind, qty=qty, value=value, ref=ref or f"{kind}:{uuid.uuid4()}", **extra)
+    if fix:
+        StockEntry.objects.create(kind=Kind.COST_FIX, qty=0, value=fix, ref=f"{Kind.COST_FIX}:{uuid.uuid4()}", **extra)
+    return entry
 
 
 def receive(item_id, kind, qty, value, **extra):
     """Barang masuk seharga `value` untuk seluruh `qty`. HPP menjadi rata-rata stok lama dan yang baru datang."""
     item = lock(item_id)
-    minus = item.qty < 0  # yang terlanjur keluar baru diketahui harganya sekarang
-    entry = _write(item, kind, qty, value, **extra)
-    _settle(item, Decimal(value) / qty, minus, **extra)
-    return entry
+    fix = _add(item, qty, value)
+    return _post(item, kind, qty, value, fix, **extra)
 
 
 def issue(item_id, kind, qty, **extra):
     """Barang keluar dengan HPP sekarang. Stok boleh minus. Nilainya 0 kalau HPP belum pernah diketahui."""
     item = lock(item_id)
-    owned = max(0, min(qty, item.qty))
-    value = half_up(item.value * owned, item.qty) if owned else 0
-    entry = _write(item, kind, -qty, -value - _worth(item.unit_cost, qty - owned), **extra)
-    item.save(update_fields=["qty", "value"])
-    return entry
+    worth = _take(item, qty)
+    return _post(item, kind, -qty, -worth, **extra)
 
 
 def _cancelled(entry):
@@ -70,25 +83,23 @@ def _cancelled(entry):
 
 
 def cancel(entry, **extra):
-    """Tulis kebalikan `entry` dengan nilai yang sama. None kalau entri itu sudah pernah dibatalkan."""
+    """Tulis kebalikan `entry` dengan nilai yang sama. None kalau entri itu sudah pernah dibatalkan.
+
+    Sesudahnya stok, nilai, dan HPP sama seperti kalau entri itu tidak pernah ada. Entri lain tidak diubah,
+    jadi selisih dari barang yang terlanjur keluar dengan harga salah ditulis sebagai koreksi HPP."""
+    if entry.kind in DERIVED:
+        raise ValueError(f"Entri {entry.kind} tidak bisa dibatalkan")
     item = lock(entry.item_id)
     if _cancelled(entry):
         return None
-    since = item.entries.filter(pk__gt=entry.pk)
-    revalue = item.qty < 0 or since.filter(kind=Kind.COST_FIX).exists()
-    price = item.unit_cost
-    result = _write(item, Kind.CANCEL, -entry.qty, -entry.value, ref=f"CANCEL:{entry.pk}", **extra)
-    if entry.kind in RECEIPTS:
-        # Yang keluar sesudahnya membawa harga dari entri ini, jadi sisa stok dinilai dengan harga beli sah terakhir.
-        revalue = revalue or since.filter(qty__lt=0).exclude(kind=Kind.CANCEL).exists()
-        receipts = item.entries.filter(kind__in=RECEIPTS).order_by("-pk")
-        valid = next((e for e in receipts if not _cancelled(e)), None)
-        if valid:
-            price = Decimal(valid.value) / valid.qty
-        elif item.qty == 0:
-            price = None  # tidak ada lagi harga yang sah
-    _settle(item, price, revalue, **extra)
-    return result
+    void = {int(ref.removeprefix("CANCEL:")) for ref in item.entries.filter(kind=Kind.CANCEL).values_list("ref", flat=True)}
+    before, item.qty, item.value, item.unit_cost = item.value, 0, 0, None
+    # ponytail: seluruh buku barang ini dihitung ulang; simpan saldo per entri kalau bukunya sudah ratusan ribu baris
+    for pk, qty, value in item.entries.exclude(kind__in=DERIVED).order_by("pk").values_list("pk", "qty", "value"):
+        if pk != entry.pk and pk not in void:
+            _add(item, qty, value) if qty > 0 else _take(item, -qty)
+    fix = item.value - (before - entry.value)
+    return _post(item, Kind.CANCEL, -entry.qty, -entry.value, fix, ref=f"CANCEL:{entry.pk}", **extra)
 
 
 def live_opening(item):

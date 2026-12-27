@@ -119,8 +119,8 @@ Hasil yang diharapkan:
 - Blok 2: `acak.py`, `jalankan.py`, `rusak.py`, `test_bersamaan.py`, `test_halaman_stok.py`, `ukur.mjs`.
 - Blok 3: empat baris yang berakhir `SEMUA LULUS`.
 - Blok 4: `2 passed` dan `1 passed`, tujuh baris `11 halaman, 0 salah`, lalu semua baris `keyboard` berakhir `semua isi menu terjangkau true`.
-- Blok 5: `27 dari 27 perusakan tertangkap`.
-- Blok 6: `336 passed`, `No changes detected`, dan tidak ada file yang berubah selain di `docs/tugas/`.
+- Blok 5: `28 dari 28 perusakan tertangkap`.
+- Blok 6: `337 passed`, `No changes detected`, dan tidak ada file yang berubah selain di `docs/tugas/`.
 
 ## Berhenti jika
 
@@ -455,6 +455,7 @@ RUSAK = [
     ("barang keluar dihitung dari HPP lama", L, "(half_up(item.value * owned, item.qty) if owned else 0)", "_worth(item.unit_cost, owned)"),
     ("kelebihan keluar tidak dinilai", L, " + _worth(item.unit_cost, qty - owned)", ""),
     ("entri bisa dibatalkan dua kali", L, "    if _cancelled(entry):\n        return None\n", ""),
+    ("pembatalan bisa dibatalkan", L, "    if entry.kind in DERIVED:", "    if False:"),
     ("entri yang dibatalkan ikut dihitung", L, "if pk != entry.pk and pk not in void:", "if pk not in void:"),
     ("pembatalan sebelumnya dilupakan", L, "if pk != entry.pk and pk not in void:", "if pk != entry.pk:"),
     ("urutan buku terbalik saat dihitung ulang", L, '.order_by("pk").values_list', '.order_by("-pk").values_list'),

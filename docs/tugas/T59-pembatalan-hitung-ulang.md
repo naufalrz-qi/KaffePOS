@@ -26,6 +26,7 @@ File lain tidak boleh diubah.
 
 - Nama dan isian `lock`, `receive`, `issue`, `cancel`, `live_opening`, dan `is_blank` tidak berubah.
 - Setelah `cancel()`, stok, nilai, dan HPP sama dengan hasil menjalankan semua entri yang masih berlaku, menurut urutannya. Entri COST_FIX dan CANCEL tidak ikut dijalankan.
+- Entri CANCEL dan COST_FIX tidak bisa dibatalkan: `cancel()` melempar `ValueError`. Kalau boleh, stok tidak lagi sama dengan jumlah bukunya.
 - Entri lama tidak diubah. Bedanya ditulis sebagai COST_FIX dengan tanggal dan pencatat pembatalan.
 - Nilai stok tidak pernah melebihi total harga barang masuk yang masih berlaku.
 - HPP yang belum bisa diketahui menjadi kosong (`None`), termasuk saat stoknya minus.
@@ -48,18 +49,19 @@ Isi yang diterapkan di langkah 2, per file:
 
 ```diff
 diff --git a/backend/stock/ledger.py b/backend/stock/ledger.py
-index b683584..b6be378 100644
+index b683584..887a460 100644
 --- a/backend/stock/ledger.py
 +++ b/backend/stock/ledger.py
-@@ -13,7 +13,6 @@ from sales.totals import half_up
+@@ -13,7 +13,7 @@ from sales.totals import half_up
  from .models import Item, StockEntry
  
  Kind = StockEntry.Kind
 -RECEIPTS = (Kind.OPENING, Kind.PURCHASE)  # entri yang membawa harga beli
++DERIVED = (Kind.CANCEL, Kind.COST_FIX)  # ditulis oleh hitungan sendiri, jadi tidak dihitung ulang dan tidak bisa dibatalkan
  
  
  def lock(item_id):
-@@ -27,42 +26,55 @@ def _worth(price, qty):
+@@ -27,42 +27,55 @@ def _worth(price, qty):
      return int((Decimal(price or 0) * qty).quantize(Decimal(1), ROUND_HALF_UP))
  
  
@@ -138,7 +140,7 @@ index b683584..b6be378 100644
  
  
  def _cancelled(entry):
-@@ -70,25 +82,21 @@ def _cancelled(entry):
+@@ -70,25 +83,23 @@ def _cancelled(entry):
  
  
  def cancel(entry, **extra):
@@ -147,6 +149,8 @@ index b683584..b6be378 100644
 +
 +    Sesudahnya stok, nilai, dan HPP sama seperti kalau entri itu tidak pernah ada. Entri lain tidak diubah,
 +    jadi selisih dari barang yang terlanjur keluar dengan harga salah ditulis sebagai koreksi HPP."""
++    if entry.kind in DERIVED:
++        raise ValueError(f"Entri {entry.kind} tidak bisa dibatalkan")
      item = lock(entry.item_id)
      if _cancelled(entry):
          return None
@@ -168,7 +172,7 @@ index b683584..b6be378 100644
 +    void = {int(ref.removeprefix("CANCEL:")) for ref in item.entries.filter(kind=Kind.CANCEL).values_list("ref", flat=True)}
 +    before, item.qty, item.value, item.unit_cost = item.value, 0, 0, None
 +    # ponytail: seluruh buku barang ini dihitung ulang; simpan saldo per entri kalau bukunya sudah ratusan ribu baris
-+    for pk, qty, value in item.entries.exclude(kind__in=[Kind.CANCEL, Kind.COST_FIX]).order_by("pk").values_list("pk", "qty", "value"):
++    for pk, qty, value in item.entries.exclude(kind__in=DERIVED).order_by("pk").values_list("pk", "qty", "value"):
 +        if pk != entry.pk and pk not in void:
 +            _add(item, qty, value) if qty > 0 else _take(item, -qty)
 +    fix = item.value - (before - entry.value)
@@ -178,14 +182,14 @@ index b683584..b6be378 100644
  def live_opening(item):
 ```
 
-**`backend/tests/test_stock.py`**: tiga test baru, dan batas nilai stok di urutan acak.
+**`backend/tests/test_stock.py`**: empat test baru, dan batas nilai stok di urutan acak.
 
 ```diff
 diff --git a/backend/tests/test_stock.py b/backend/tests/test_stock.py
-index aa40aa0..2250a50 100644
+index aa40aa0..dab1bba 100644
 --- a/backend/tests/test_stock.py
 +++ b/backend/tests/test_stock.py
-@@ -94,6 +94,30 @@ def test_batal_setelah_barangnya_terpakai(kopi):
+@@ -94,6 +94,39 @@ def test_batal_setelah_barangnya_terpakai(kopi):
      assert isi(kopi) == (50, 500, 10) and koreksi(kopi) == [2250]  # biaya bersih 50 unit kembali 500
  
  
@@ -213,10 +217,19 @@ index aa40aa0..2250a50 100644
 +    assert isi(kopi) == (0, 0, None) and ledger.is_blank(kopi)
 +
 +
++def test_pembatalan_dan_koreksi_tidak_bisa_dibatalkan(kopi):
++    pakai(kopi, 4)
++    batal = ledger.cancel(beli(kopi, 10, 5000))
++    for entri in (batal, kopi.entries.filter(kind=Kind.COST_FIX).first()):
++        with pytest.raises(ValueError):
++            ledger.cancel(entri)
++    assert isi(kopi) == (-4, 0, None)
++
++
  def test_batal_satu_satunya_pembelian(kopi):
      ledger.cancel(beli(kopi, 100, 1000, Kind.OPENING))
      assert isi(kopi) == (0, 0, None) and ledger.is_blank(kopi) and ledger.live_opening(kopi) is None
-@@ -117,7 +141,8 @@ def test_urutan_acak_selalu_cocok(kopi):
+@@ -117,7 +150,8 @@ def test_urutan_acak_selalu_cocok(kopi):
          if qty == 0:
              assert value == 0
          elif qty > 0:
@@ -232,7 +245,7 @@ index aa40aa0..2250a50 100644
 
 ```diff
 diff --git a/docs/DESAIN-TEKNIS.md b/docs/DESAIN-TEKNIS.md
-index 70edbbb..53600d2 100644
+index 70edbbb..207b192 100644
 --- a/docs/DESAIN-TEKNIS.md
 +++ b/docs/DESAIN-TEKNIS.md
 @@ -466,7 +466,7 @@ Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan
@@ -240,7 +253,7 @@ index 70edbbb..53600d2 100644
  - **Keluar**: nilai yang keluar = `value × jumlah keluar / qty`, setengah dibulatkan ke atas. Bagian yang melebihi stok dinilai dengan `unit_cost`, jadi stok boleh minus. Kalau `unit_cost` belum diketahui, nilainya 0.
  - **Masuk saat stok minus**: seluruh stok dinilai ulang dengan harga yang baru datang. Bedanya ditulis sebagai entri COST_FIX (`qty` 0) dengan tanggal dan pencatat yang sama.
 -- **Batal**: entri kebalikan dengan nilai yang sama. Sisa stok dinilai ulang kalau stoknya minus, kalau sejak itu ada COST_FIX, atau kalau yang dibatalkan adalah barang masuk dan sejak itu sudah ada barang keluar. Harganya: harga beli sah terakhir untuk pembatalan barang masuk, dan `unit_cost` sekarang untuk pembatalan barang keluar. Bedanya menjadi COST_FIX.
-+- **Batal**: entri kebalikan dengan nilai yang sama. Lalu `qty`, `value`, dan `unit_cost` dihitung ulang dari semua entri yang masih berlaku, menurut urutannya, seolah-olah entri yang dibatalkan tidak pernah ada. Entri lama tidak diubah, jadi bedanya menjadi COST_FIX. Karena itu nilai stok tidak pernah melebihi total harga barang masuk yang masih berlaku.
++- **Batal**: entri kebalikan dengan nilai yang sama. Lalu `qty`, `value`, dan `unit_cost` dihitung ulang dari semua entri yang masih berlaku, menurut urutannya, seolah-olah entri yang dibatalkan tidak pernah ada. Entri lama tidak diubah, jadi bedanya menjadi COST_FIX. Entri CANCEL dan COST_FIX sendiri tidak bisa dibatalkan. Karena itu nilai stok tidak pernah melebihi total harga barang masuk yang masih berlaku.
  - `stock_item` bukan data master untuk HP, jadi perubahan stok tidak menaikkan `master_version` (§3.4).
  
  ## 8. Web
@@ -254,10 +267,11 @@ index 70edbbb..53600d2 100644
 | Beli 100 seharga 1.000, beli 100 seharga 10.000, salah beli 100 seharga 100.000, pakai 50, batalkan yang salah | Stok 150 bernilai 8.250, HPP 55 |
 | Salah beli 100 seharga 10.000.000, pakai 10, batalkan keduanya | Stok 0, nilai 0, HPP kosong |
 | Entri yang sama dibatalkan dua kali (salah) | Yang kedua mengembalikan `None` dan tidak menulis apa pun |
+| Membatalkan sebuah pembatalan atau koreksi HPP (salah) | `ValueError`, dan tidak ada yang tertulis |
 
 ## Kriteria selesai
 
-- [ ] Empat belas test di `tests/test_stock.py` lulus. Test lama tidak diubah, kecuali urutan acak yang bertambah ketat.
+- [ ] Lima belas test di `tests/test_stock.py` lulus. Test lama tidak diubah, kecuali urutan acak yang bertambah ketat.
 - [ ] §7.6 cocok dengan `cancel()`.
 - [ ] Hanya file di "Boleh diubah" yang berubah.
 
@@ -270,7 +284,7 @@ Jalankan dari folder utama proyek. Test backend tidak boleh dijalankan dua kali 
 git status --porcelain
 ```
 
-Hasil yang diharapkan: `26 passed`, lalu hanya file di "Boleh diubah" dan file di `docs/tugas/`.
+Hasil yang diharapkan: `27 passed`, lalu hanya file di "Boleh diubah" dan file di `docs/tugas/`.
 
 ## Berhenti jika
 

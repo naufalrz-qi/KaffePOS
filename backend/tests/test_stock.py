@@ -94,6 +94,39 @@ def test_batal_setelah_barangnya_terpakai(kopi):
     assert isi(kopi) == (50, 500, 10) and koreksi(kopi) == [2250]  # biaya bersih 50 unit kembali 500
 
 
+def test_batal_pemakaian_yang_sempat_membuat_stok_minus(kopi):
+    beli(kopi, 10, 1000)
+    keluar = pakai(kopi, 15)
+    beli(kopi, 5, 1000)
+    ledger.cancel(keluar)
+    assert isi(kopi)[:2] == (15, 2000)  # sama dengan total uang yang dibayar
+
+
+def test_batal_pembelian_salah_di_antara_harga_yang_berbeda(kopi):
+    beli(kopi, 100, 1000)
+    beli(kopi, 100, 10_000)
+    salah = beli(kopi, 100, 100_000)
+    pakai(kopi, 50)
+    ledger.cancel(salah)
+    assert isi(kopi) == (150, 8250, 55)  # 200 unit seharga 11.000, terpakai 50
+
+
+def test_hpp_salah_ketik_tidak_tertinggal(kopi):
+    salah, keluar = beli(kopi, 100, 10_000_000), pakai(kopi, 10)
+    ledger.cancel(salah)
+    ledger.cancel(keluar)
+    assert isi(kopi) == (0, 0, None) and ledger.is_blank(kopi)
+
+
+def test_pembatalan_dan_koreksi_tidak_bisa_dibatalkan(kopi):
+    pakai(kopi, 4)
+    batal = ledger.cancel(beli(kopi, 10, 5000))
+    for entri in (batal, kopi.entries.filter(kind=Kind.COST_FIX).first()):
+        with pytest.raises(ValueError):
+            ledger.cancel(entri)
+    assert isi(kopi) == (-4, 0, None)
+
+
 def test_batal_satu_satunya_pembelian(kopi):
     ledger.cancel(beli(kopi, 100, 1000, Kind.OPENING))
     assert isi(kopi) == (0, 0, None) and ledger.is_blank(kopi) and ledger.live_opening(kopi) is None
@@ -117,7 +150,8 @@ def test_urutan_acak_selalu_cocok(kopi):
         if qty == 0:
             assert value == 0
         elif qty > 0:
-            assert min(harga) - 1 <= hpp <= max(harga) + 1 and value >= 0
+            assert min(harga) - 1 <= hpp <= max(harga) + 1
+            assert 0 <= value <= sum(e.value for e in hidup if e.qty > 0)  # tidak pernah melebihi uang yang dibayar
 
 
 def test_stok_usaha_lain_tidak_bisa_disentuh(kopi):

@@ -11,8 +11,8 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 7. Papan sebelumnya: `doc
 | T56 | Gerbang buku stok | C | T52, T53, T54, T55, T57, T58, T59, T60 | Siap |
 | T57 | Form Ubah bahan tidak menimpa stok yang masuk bersamaan | C | T55 | Selesai |
 | T58 | Angka boleh diketik dengan titik ribuan | B | T57 | Selesai |
-| T59 | Pembatalan menghitung ulang stok seolah entrinya tidak pernah ada | C | T58 | Dikerjakan |
-| T60 | Stok minus terlihat di samping nama bahan | A | T59 | Siap |
+| T59 | Pembatalan menghitung ulang stok seolah entrinya tidak pernah ada | C | T58 | Selesai |
+| T60 | Stok minus terlihat di samping nama bahan | A | T59 | Dikerjakan |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -59,6 +59,7 @@ Perbaikan setelah Gerbang (T57–T60):
   - **B1 (C), sebelum Paket 8:** pembatalan bisa membuat nilai stok lebih besar dari uang yang dibayar, kalau harga belinya berbeda-beda atau stoknya sempat minus. Contoh: beli 10 seharga 1.000, pakai 15, beli 5 seharga 1.000, batalkan pakai. Stok 15 bernilai 3.000, seharusnya 2.000. Kodenya sesuai §7.6, jadi yang perlu diubah rancangannya. Asumsi "total biayanya tetap benar" di atas tidak berlaku untuk kasus ini. Belum bisa terjadi lewat halaman.
   - **B2 (C):** HPP dari pembelian yang dibatalkan bisa tertinggal walaupun stok dan riwayatnya sudah kosong. Belum bisa terjadi lewat halaman.
   - **B3 (A):** di layar 375 px, nama bahan yang panjang mendorong kolom Stok keluar layar, jadi tanda minus tidak langsung terlihat.
-- T57–T60 memperbaiki semua temuan dan saran di atas. Sudah dicoba berurutan di salinan: 336 test lulus, kode lama gagal di uji bersamaan dan urutan acak yang baru, kode baru lulus.
+- T57–T60 memperbaiki semua temuan dan saran di atas. Sudah dicoba berurutan di salinan: 337 test lulus, kode lama gagal di uji bersamaan dan urutan acak yang baru, kode baru lulus.
 - **Di luar paket ini, sebaiknya sebelum Paket 8:** setiap pencarian lewat ID menelusuri seluruh tabel. Kolom ID bertipe `char(32)`, tetapi nilainya dikirim sebagai `nvarchar`, sehingga SQL Server tidak bisa memakai index-nya. Terukur 23 ms di 200.000 baris, seharusnya 0,2 ms. Sudah begitu sejak awal proyek. Selain makin lambat, penguncian satu barang ikut menunggu barang lain, dan racik di Paket 8 mengunci beberapa barang sekaligus.
+- T59 dilengkapi saat dikerjakan: `cancel()` menolak entri CANCEL dan COST_FIX. Rumus barunya membuat pembatalan atas pembatalan merusak buku stok, dan itu ditemukan pelaksana sebelum di-commit.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.
