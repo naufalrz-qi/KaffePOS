@@ -77,7 +77,7 @@ TEMPLATES = [{
 
 DATABASES = {
     "default": {
-        "ENGINE": "mssql",
+        "ENGINE": "core.mssql",  # mssql-django + UUID dikirim sebagai char(32)
         "NAME": os.environ.get("DB_NAME", "kaffepos"),
         "USER": os.environ.get("DB_USER", "kaffepos"),
         "PASSWORD": os.environ["DB_PASSWORD"],

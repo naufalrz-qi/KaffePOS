@@ -72,7 +72,7 @@ KaffePOS/
 | `USE_TZ` / `TIME_ZONE` | `True` / `Asia/Jakarta` | Database menyimpan UTC; tampilan default WIB |
 | `ATOMIC_REQUESTS` | `True` | Setiap request = satu transaksi; perubahan master & kenaikan versinya commit bersama |
 | `CACHES` | `DatabaseCache` | Rate-limit berlaku lintas worker tanpa Redis |
-| `DATABASES` | engine `mssql`, driver "ODBC Driver 18 for SQL Server" | Di dalam jaringan Docker pakai `TrustServerCertificate=yes` |
+| `DATABASES` | engine `core.mssql` (`mssql-django` + UUID sebagai `char(32)`, §4), driver "ODBC Driver 18 for SQL Server" | Di dalam jaringan Docker pakai `TrustServerCertificate=yes` |
 | `DEBUG` mati (produksi) | HTTPS wajib, cookie `Secure`, HSTS 30 hari, error 500 ditulis ke log container | Bawaan Django tidak menulis error 500 ke mana pun saat `DEBUG` mati |
 | Opsi database | `READ_COMMITTED_SNAPSHOT ON` | Pembaca tidak memblokir penulis (perilaku seperti PostgreSQL), jadi dashboard tidak mengganggu sync |
 
@@ -102,6 +102,9 @@ KaffePOS/
 
 **Konvensi**
 - PK `id` = UUIDv7, tersimpan sebagai `char(32)`. Data transaksi diberi ID di HP. Data master diberi ID oleh server dengan `uuid.uuid7()` bawaan Python 3.14; ID member diturunkan dari token pendaftarannya (§7.4). Pengecualian: `stock_stockentry` memakai `bigint` identity, karena urutannya harus sama persis dengan urutan kejadian (§7.6).
+- ID dicari lewat Index Seek berkat backend database sendiri, `backend/core/mssql` (turunan `mssql-django`). `mssql-django` mengirim semua teks sebagai `nvarchar`; dengan collation `SQL_Latin1_General_CP1_CI_AS`, SQL Server lalu mengonversi kolom `char(32)` di setiap baris, jadi setiap pencarian lewat ID menelusuri seluruh tabel. Backend ini mengirim UUID sebagai `char(32)`; teks lain tetap `nvarchar`, jadi nama dan emoji aman. Tipe kolom dan migrasi tidak berubah.
+  - Hasil ukur dengan 200.000 baris per tabel: ambil satu barang lewat ID 48,6 → 0,6 ms, filter FK 34,7 → 0,6 ms, `/sync/push` berisi 100 transaksi 28,3 → 1,5–2 detik. Di tabel kecil waktunya sama saja, tetapi kuncinya tidak: dulu mengunci satu barang menunggu barang lain yang sedang dikunci, sekarang tidak.
+  - SQL mentah yang membandingkan kolom ID cukup memakai `id.hex` sebagai parameter. `tests/test_database.py` gagal kalau pencarian lewat ID kembali menjadi scan.
 - `tenant_id` ada di semua tabel, kecuali `core_tenant` dan tabel M2M otomatis.
 - Uang `bigint` Rupiah; persentase `int` basis poin (1000 = 10,00%); waktu `datetime2` UTC.
 - Teks `nvarchar(n)`: n dihitung dalam unit UTF-16 (satu emoji = 2), berbeda dari `len()` Python dan batas di Flutter. `core/text.py` menyamakannya: form dashboard menolak teks yang kepanjangan, sedangkan teks dari HP dan audit log dipotong. Opsi `setdecoding` di `settings.py` membuat pembacaan pesan error database toleran, karena pesan yang memotong emoji di tengah membuat pyodbc mematikan proses server.
