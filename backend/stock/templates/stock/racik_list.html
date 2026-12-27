@@ -4,8 +4,8 @@
 {% if recipes %}<p>Racik apa hari ini?</p>
 <p class="pilihan">{% for r in recipes %}<a href="{% url 'racik_create' r.product_id %}" role="button">{{ r.product.name }}</a>{% endfor %}</p>
 {% else %}<p>Belum ada resep. Susun dulu di halaman <a href="{% url 'resep_list' %}">Resep</a>.</p>{% endif %}
-<div class="overflow-auto"><table><thead><tr><th>Tanggal</th><th>Menu</th><th class="angka">Takaran</th><th class="angka">Jadi</th><th class="angka">HPP per botol</th></tr></thead><tbody>
-{% for d in object_list %}<tr><td><a href="{% url 'catatan' d.pk %}">{{ d.business_date|date:"d/m/Y" }}</a></td><td>{{ d.product.name }}{% if d.cancelled_at %} <mark class="info">Dibatalkan</mark>{% endif %}</td>
+<div class="overflow-auto"><table><thead><tr><th>Tanggal</th><th class="barang">Menu</th><th class="angka">Takaran</th><th class="angka">Jadi</th><th class="angka">HPP per botol</th></tr></thead><tbody>
+{% for d in object_list %}<tr><td><a href="{% url 'catatan' d.pk %}">{{ d.business_date|date:"d/m/Y" }}</a></td><td class="barang">{{ d.product.name }}{% if d.cancelled_at %} <mark class="info">Dibatalkan</mark>{% endif %}</td>
 <td class="angka">{{ d.planned|rupiah }}</td><td class="angka">{{ d.masuk|rupiah }}</td><td class="angka">{{ d.bottle_cost|rupiah }}</td></tr>
 {% empty %}<tr><td colspan="5">Belum ada racik yang dicatat.</td></tr>{% endfor %}
 </tbody></table></div>

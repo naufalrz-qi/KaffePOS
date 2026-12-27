@@ -440,3 +440,11 @@ def test_racik_tanpa_biaya_ditolak(owner_client, kopi, es):
     r = owner_client.post(url, racik(1, 1))  # 0,4 g dibulatkan menjadi 0
     assert r.status_code == 200 and "Biaya bahannya menjadi Rp0" in r.content.decode() and not StockDoc.objects.exists()
     assert owner_client.post(url, racik(2, 2)).status_code == 302 and Item.bottle(es).value == 180
+
+
+def test_nama_panjang_dipecah_supaya_angkanya_terlihat_di_hp(owner_client, resep, es):
+    """Kolom nama bertanda `barang` (lihat _gaya.html), sama seperti judulnya."""
+    catatan = owner_client.post(resep, racik(20, 20)).url
+    for url in (*map(reverse, ("bahan_list", "botol_list", "resep_list", "racik_list")), resep, catatan):
+        html = owner_client.get(url).content.decode()
+        assert html.count('<th class="barang">') == 1 and html.count('<td class="barang">') == html.count("<tr>") - 1 > 0, url

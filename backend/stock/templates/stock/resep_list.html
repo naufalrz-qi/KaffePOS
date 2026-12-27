@@ -2,8 +2,8 @@
 {% block isi %}
 <h2>Resep</h2>
 <p><small>HPP di sini adalah perkiraan dengan harga bahan sekarang. Selisihnya dihitung dari harga jual, sebelum diskon dan pajak.</small></p>
-<div class="overflow-auto"><table><thead><tr><th>Menu</th><th class="angka">Sekali racik</th><th class="angka">Perkiraan HPP</th><th class="angka">Harga jual</th><th class="angka">Selisih</th></tr></thead><tbody>
-{% for menu, resep, hpp, selisih, persen in rows %}<tr><td><a href="{% url 'resep' menu.pk %}">{{ menu.name }}</a>{% if not resep %} <mark class="info">Belum ada resep</mark>{% endif %}</td>
+<div class="overflow-auto"><table><thead><tr><th class="barang">Menu</th><th class="angka">Sekali racik</th><th class="angka">Perkiraan HPP</th><th class="angka">Harga jual</th><th class="angka">Selisih</th></tr></thead><tbody>
+{% for menu, resep, hpp, selisih, persen in rows %}<tr><td class="barang"><a href="{% url 'resep' menu.pk %}">{{ menu.name }}</a>{% if not resep %} <mark class="info">Belum ada resep</mark>{% endif %}</td>
 <td class="angka">{% if resep %}{{ resep.yield_qty|rupiah }} botol{% else %}-{% endif %}</td><td class="angka">{{ hpp|rupiah }}</td><td class="angka">{{ menu.price|rupiah }}</td>
 <td class="angka">{% if selisih is None %}-{% elif selisih < 0 %}<mark class="bahaya">{{ selisih|rupiah }}</mark>{% else %}{{ selisih|rupiah }} ({{ persen }}%){% endif %}</td></tr>
 {% empty %}<tr><td colspan="5">Belum ada menu. Tambahkan dulu di Kelola, Produk.</td></tr>{% endfor %}

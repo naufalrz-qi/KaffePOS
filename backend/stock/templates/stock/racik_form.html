@@ -1,8 +1,8 @@
 {% extends "stock/base.html" %}{% load rupiah %}
 {% block isi %}
 <h2>Racik {{ recipe.product.name }}</h2>
-<div class="overflow-auto"><table><thead><tr><th>Bahan</th><th class="angka">Untuk {{ recipe.yield_qty|rupiah }} botol</th><th class="angka">Stok sekarang</th></tr></thead><tbody>
-{% for b in recipe.lines.all %}<tr><td>{{ b.item.name }}</td><td class="angka">{{ b.qty|rupiah }} {{ b.item.unit }}</td><td class="angka">{% if b.item.qty < b.qty %}<mark class="bahaya">{{ b.item.qty|rupiah }} {{ b.item.unit }}</mark>{% else %}{{ b.item.qty|rupiah }} {{ b.item.unit }}{% endif %}</td></tr>{% endfor %}
+<div class="overflow-auto"><table><thead><tr><th class="barang">Bahan</th><th class="angka">Untuk {{ recipe.yield_qty|rupiah }} botol</th><th class="angka">Stok sekarang</th></tr></thead><tbody>
+{% for b in recipe.lines.all %}<tr><td class="barang">{{ b.item.name }}</td><td class="angka">{{ b.qty|rupiah }} {{ b.item.unit }}</td><td class="angka">{% if b.item.qty < b.qty %}<mark class="bahaya">{{ b.item.qty|rupiah }} {{ b.item.unit }}</mark>{% else %}{{ b.item.qty|rupiah }} {{ b.item.unit }}{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 <form method="post">{% csrf_token %}{% include "stock/_isian.html" %}
 <button type="submit">Simpan racik</button></form>

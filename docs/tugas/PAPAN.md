@@ -13,7 +13,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 8. Papan sebelumnya: `doc
 | T67 | Gerbang gudang | C | T61, T62, T63, T64, T65, T66, T68, T69, T70 | Siap |
 | T68 | Baris yang sudah tidak ada di form tidak hilang diam-diam | C | T66 | Selesai |
 | T69 | Form catatan selalu menjawab dengan pesan yang benar | C | T68 | Selesai |
-| T70 | Nama yang panjang tidak mendorong angka stok keluar layar HP | A | T69 | Siap |
+| T70 | Nama yang panjang tidak mendorong angka stok keluar layar HP | A | T69 | Selesai |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
