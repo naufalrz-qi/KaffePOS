@@ -83,7 +83,8 @@ Kodenya siap. Yang tersisa butuh akun, alat, atau server milik pemilik:
 - Uji lapangan di 2–3 gerobak + 1 outlet selama 2–4 minggu.
 
 ### Fitur P1 / nanti (sengaja ditunda di PRD)
-- Harga beda per outlet, resep & kontrol stok cup per shift (M-07, M-08, K-19, W-06).
+- Harga beda per outlet (M-07).
+- Stok, resep, HPP, dan keuangan (M-08, K-19, W-06): usulan rencananya di [RENCANA-STOK-KEUANGAN.md](RENCANA-STOK-KEUANGAN.md), belum disetujui dan belum dikerjakan.
 - Open bill, split payment, QRIS dinamis, GPS transaksi (K-16…K-20).
 - Tutup paksa shift dari dashboard (sekarang hanya peringatan; shift di HP hilang diatasi dengan mencabut device).
 - Modul SaaS (registrasi usaha, paket, tagihan, super admin) — P2.
