@@ -8,7 +8,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 7. Papan sebelumnya: `doc
 | T53 | Buku stok menghitung stok dan HPP rata-rata | C | T52 | Selesai |
 | T54 | Owner mengelola daftar bahan di menu Stok | B | T53 | Selesai |
 | T55 | Owner mengisi stok awal dan melihat riwayat stok | C | T54 | Selesai |
-| T56 | Gerbang buku stok | C | T52, T53, T54, T55 | Dikerjakan |
+| T56 | Gerbang buku stok | C | T52, T53, T54, T55 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -42,4 +42,11 @@ Hitungan:
 - Percobaan itu menemukan dua cacat yang sudah diperbaiki di dalam kartu: barang yang keluar sebelum harganya diketahui membuat hitungan gagal, dan isi menu Kelola keluar dari layar 960 px karena tergeser tautan Stok.
 - T53 diperbaiki saat dikerjakan (27 Desember 2026): koreksi HPP dari barang masuk sekarang memakai tanggal dan pencatat yang sama dengan barang masuknya. Sebelumnya selalu bertanggal hari ini tanpa pencatat, sehingga bisa jatuh di periode laporan yang salah. Kartu, test, dan §7.6 ikut diperbarui.
 - Untuk Paket 8 (dari T55): stok awal yang dibatalkan setelah sebagian stoknya terpakai tidak bisa diisi ulang, padahal teks konfirmasinya menjanjikan bisa. Sekarang belum bisa terjadi, karena belum ada halaman yang mengurangi stok. Putuskan sebelum halaman racik dibuat: tolak pembatalannya, atau izinkan isi ulang.
+- **Gerbang T56, putaran pertama (27 Desember 2026): belum lolos.** Semua perintah di kartu sesuai harapan (316 test, 20 perusakan, urutan acak, permintaan bersamaan, 7 ukuran layar), tetapi pemeriksaan di luar skrip menemukan dua pelanggaran:
+  - **A1 (C):** menyimpan form Ubah bahan menulis ulang kolom stok, nilai, dan HPP dengan angka lama. Gerakan stok yang masuk pada saat yang sama hilang dari saldo, padahal ada di buku. Tempat: `backend/dashboard/crud.py`, `form_valid`, dipakai `Item` sejak T54. Percobaan: 200 pembelian @10 sambil form disimpan berulang, buku 2.000 tetapi saldo 50.
+  - **A2 (B):** angka dengan titik ribuan tersimpan jauh lebih kecil tanpa pesan. `1.000` menjadi 1. Berlaku di form stok awal dan stok minimum. Harga produk dan tambahan harga modifier juga begitu sejak sebelum T52 (`18.000` menjadi Rp18), dan itu sudah ada di server beta.
+- Saran dari Gerbang T56, bukan pelanggaran:
+  - **B1 (C), sebelum Paket 8:** pembatalan bisa membuat nilai stok lebih besar dari uang yang dibayar, kalau harga belinya berbeda-beda atau stoknya sempat minus. Contoh: beli 10 seharga 1.000, pakai 15, beli 5 seharga 1.000, batalkan pakai. Stok 15 bernilai 3.000, seharusnya 2.000. Kodenya sesuai §7.6, jadi yang perlu diubah rancangannya. Asumsi "total biayanya tetap benar" di atas tidak berlaku untuk kasus ini. Belum bisa terjadi lewat halaman.
+  - **B2 (C):** HPP dari pembelian yang dibatalkan bisa tertinggal walaupun stok dan riwayatnya sudah kosong. Belum bisa terjadi lewat halaman.
+  - **B3 (A):** di layar 375 px, nama bahan yang panjang mendorong kolom Stok keluar layar, jadi tanda minus tidak langsung terlihat.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.
