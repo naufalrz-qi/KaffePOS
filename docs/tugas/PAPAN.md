@@ -71,5 +71,11 @@ Data:
   - **B3 (A):** di layar HP, nama menu yang sangat panjang tanpa spasi mendorong kolom angka di Stok botol keluar layar.
 - A1, A2, A3, dan B1 sudah dibuktikan ulang di luar laporan Gerbang. Perintah `makemigrations` di blok 6 T67 sekarang memakai database `test_kaffepos`, sesuai larangan di kartunya sendiri.
 - Perbaikannya (27 Desember 2026): A1 di T68; A2, A3, B1, dan B2 di T69; B3 di T70. Kerjakan T68, T69, T70, lalu ulangi T67. T70 juga membetulkan tombol pilihan menu di halaman Racik, yang melebarkan halaman kalau namanya sangat panjang. Itu baru terlihat setelah halaman uji Gerbang diberi menu seperti itu.
+- **Gerbang T67, putaran kedua (27 Desember 2026): belum lolos.** Semua perintah di kartu sesuai harapan (414 test, 55 perusakan, 4.685 langkah acak), dan A1, A2, A3, B1, B2, B3 tidak muncul lagi dengan cara aslinya. Pencarian jalan lain menemukan satu pelanggaran:
+  - **P1 (B):** angka sangat besar masih menghasilkan status 500 di dua tombol di luar form catatan: `Stok awal` dan `Batalkan catatan`. T69 hanya menangkapnya di `DocCreate.form_valid`. Contoh: stok minus sekitar 100 ton, lalu barang yang sama masuk seharga Rp100 miliar. Tidak ada yang tersimpan dan buku stok tetap cocok, tetapi owner melihat halaman galat. Tempat: `ItemStock.post` (isi dan batalkan stok awal) dan `DocDetail.post` di `backend/stock/views.py`. Akarnya satu, `_post` di `backend/stock/ledger.py`.
+- Saran dari putaran kedua, bukan pelanggaran:
+  - **S1 (C):** resep yang dibuka di dua tab bisa kehilangan bahan tanpa pesan. Contoh: Label ditambahkan di tab kedua, lalu tab pertama yang masih lama disimpan. Label hilang dari resep, dan HPP berikutnya terlalu kecil. Akibatnya sama dengan A1. Tempat: `RecipeEdit.form_valid` di `backend/stock/views.py`.
+  - **S2 (A):** nama pemasok dan nama outlet yang sangat panjang tanpa spasi masih mendorong kolom angka keluar layar HP. Tempat: `pembelian_list.html` dan `kirim_list.html`, belum memakai kelas `barang`.
+- P1 (kedua tombol) dan S1 sudah dibuktikan ulang di luar laporan Gerbang.
 - Sebelum server beta diperbarui: jalankan `backend/tests/test_database.py` dengan ODBC Driver 18 dan SQL Server 2025, pakai database sementara. Perbaikan pencarian lewat ID baru dicoba dengan Driver 17 dan SQL Server 2022.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.
