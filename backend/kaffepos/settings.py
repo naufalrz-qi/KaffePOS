@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "dashboard",
     "reports",
     "loyalty",
+    "stock",
     "card",
 ]
 

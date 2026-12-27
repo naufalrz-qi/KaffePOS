@@ -17,6 +17,7 @@ Menyediakan data bahan, buku stok, dan hitungan HPP yang dipakai semua paket ber
 
 ## Boleh diubah
 
+- `docs/DESAIN-TEKNIS.md` (ubah)
 - `backend/kaffepos/settings.py` (ubah)
 - `backend/stock/__init__.py` (buat)
 - `backend/stock/models.py` (buat)
@@ -34,7 +35,7 @@ File lain tidak boleh diubah.
 - `cancel(entry, **extra)`: menulis kebalikannya. `None` kalau sudah pernah dibatalkan.
 - `lock(item_id)`, `live_opening(item)`, `is_blank(item)`: dipakai halaman di T55.
 - `qty` dan `value` di fungsi selalu bilangan bulat lebih dari 0. Yang memeriksa masukan pengguna adalah form, bukan `ledger.py`.
-- `extra` hanya boleh berisi `actor` dan `business_date`. Kosong berarti tanpa pencatat dan tanggal hari ini (WIB).
+- `extra` hanya boleh berisi `actor` dan `business_date`. Kosong berarti tanpa pencatat dan tanggal hari ini (WIB). Entri COST_FIX yang ikut ditulis memakai `extra` yang sama, supaya jatuh di periode laporan yang sama.
 
 Aturan yang harus selalu berlaku:
 
@@ -62,6 +63,26 @@ awk '/^```diff$/{f=1;next} /^```$/{f=0} f' docs/tugas/T53-buku-stok-dan-hpp.md |
 3. Jalankan "Cara cek", lalu cocokkan "Kriteria selesai".
 
 Isi yang diterapkan di langkah 2, per file:
+
+**`docs/DESAIN-TEKNIS.md`**: §7.6 diperjelas: kapan sisa stok dinilai ulang.
+
+```diff
+diff --git a/docs/DESAIN-TEKNIS.md b/docs/DESAIN-TEKNIS.md
+index 3209faf..cab5da4 100644
+--- a/docs/DESAIN-TEKNIS.md
++++ b/docs/DESAIN-TEKNIS.md
+@@ -465,8 +465,8 @@ Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan
+ - Barang menyimpan `qty`, `value`, dan `unit_cost`. Selalu berlaku: `qty = Σ entri.qty` dan `value = Σ entri.value`. Stok 0 selalu bernilai 0.
+ - **Masuk**: `qty` dan `value` bertambah, lalu `unit_cost = value / qty`.
+ - **Keluar**: nilai yang keluar = `value × jumlah keluar / qty`, setengah dibulatkan ke atas. Bagian yang melebihi stok dinilai dengan `unit_cost`, jadi stok boleh minus. Kalau `unit_cost` belum diketahui, nilainya 0.
+-- **Masuk saat stok minus**: seluruh stok dinilai ulang dengan harga yang baru datang. Bedanya ditulis sebagai entri COST_FIX (`qty` 0).
+-- **Batal**: entri kebalikan dengan nilai yang sama. Kalau sejak itu sudah ada barang keluar atau COST_FIX, atau stoknya minus, sisa stok dinilai ulang: untuk barang masuk dengan harga beli sah terakhir, untuk barang keluar dengan `unit_cost` sekarang. Bedanya menjadi COST_FIX.
++- **Masuk saat stok minus**: seluruh stok dinilai ulang dengan harga yang baru datang. Bedanya ditulis sebagai entri COST_FIX (`qty` 0) dengan tanggal dan pencatat yang sama.
++- **Batal**: entri kebalikan dengan nilai yang sama. Sisa stok dinilai ulang kalau stoknya minus, kalau sejak itu ada COST_FIX, atau kalau yang dibatalkan adalah barang masuk dan sejak itu sudah ada barang keluar. Harganya: harga beli sah terakhir untuk pembatalan barang masuk, dan `unit_cost` sekarang untuk pembatalan barang keluar. Bedanya menjadi COST_FIX.
+ - `stock_item` bukan data master untuk HP, jadi perubahan stok tidak menaikkan `master_version` (§3.4).
+ 
+ ## 8. Web
+```
 
 **`backend/kaffepos/settings.py`**: app `stock` didaftarkan.
 
@@ -182,7 +203,7 @@ index 0000000..4a17db5
 ```diff
 diff --git a/backend/stock/ledger.py b/backend/stock/ledger.py
 new file mode 100644
-index 0000000..016ba16
+index 0000000..b683584
 --- /dev/null
 +++ b/backend/stock/ledger.py
 @@ -0,0 +1,103 @@
@@ -239,7 +260,7 @@ index 0000000..016ba16
 +    item = lock(item_id)
 +    minus = item.qty < 0  # yang terlanjur keluar baru diketahui harganya sekarang
 +    entry = _write(item, kind, qty, value, **extra)
-+    _settle(item, Decimal(value) / qty, minus)
++    _settle(item, Decimal(value) / qty, minus, **extra)
 +    return entry
 +
 +
@@ -365,17 +386,18 @@ index 0000000..336bb09
 +    ]
 ```
 
-**`backend/tests/test_stock.py`**: sepuluh test.
+**`backend/tests/test_stock.py`**: sebelas test.
 
 ```diff
 diff --git a/backend/tests/test_stock.py b/backend/tests/test_stock.py
 new file mode 100644
-index 0000000..8d79d81
+index 0000000..aa40aa0
 --- /dev/null
 +++ b/backend/tests/test_stock.py
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,133 @@
 +"""Buku stok dan HPP rata-rata (docs/DESAIN-TEKNIS.md §7.6)."""
 +import random
++from datetime import date
 +from decimal import Decimal
 +
 +import pytest
@@ -441,6 +463,13 @@ index 0000000..8d79d81
 +    assert pakai(kopi, 4).value == 0 and isi(kopi) == (-4, 0, None) and kopi.cost_label == "-"
 +    beli(kopi, 10, 5000)
 +    assert isi(kopi) == (6, 3000, 500) and koreksi(kopi) == [-2000]
++
++
++def test_koreksi_hpp_ikut_tanggal_dan_pencatat_barang_masuk(kopi, owner):
++    pakai(kopi, 4)
++    ledger.receive(kopi.pk, Kind.PURCHASE, 10, 5000, actor=owner, business_date=date(2026, 1, 5))
++    catatan = kopi.entries.order_by("pk").values_list("kind", "actor", "business_date")[1:]
++    assert list(catatan) == [(k, owner.pk, date(2026, 1, 5)) for k in (Kind.PURCHASE, Kind.COST_FIX)]
 +
 +
 +def test_batal_mengembalikan_keadaan_semula(kopi):
@@ -510,11 +539,12 @@ index 0000000..8d79d81
 | Masuk 3 pcs seharga 100, keluar satu per satu | 33, 34, 33; stok 0 bernilai 0 |
 | Stok 10 (HPP 8.000), keluar 12, lalu masuk 20 seharga 180.000 | Stok 18 bernilai 162.000, dengan koreksi HPP -2.000 |
 | Pembelian salah ketik dibatalkan setelah 50 terpakai | Sisa stok kembali ke harga lama, dan selisihnya masuk koreksi HPP |
+| Stok minus, lalu barang masuk dicatat bertanggal 5 Januari 2026 | Koreksi HPP-nya juga bertanggal 5 Januari 2026, dengan pencatat yang sama |
 | Entri yang sama dibatalkan dua kali (salah) | Yang kedua mengembalikan `None` dan tidak menulis apa pun |
 
 ## Kriteria selesai
 
-- [ ] Sepuluh test di `tests/test_stock.py` lulus.
+- [ ] Sebelas test di `tests/test_stock.py` lulus.
 - [ ] `makemigrations --check` tidak menemukan perubahan.
 - [ ] Migration hanya berisi `CreateModel` untuk `Item` dan `StockEntry`.
 - [ ] Hanya file di "Boleh diubah" yang berubah.
@@ -530,7 +560,7 @@ grep -c "migrations.CreateModel" backend/stock/migrations/0001_awal.py; grep -cE
 git status --porcelain
 ```
 
-Hasil yang diharapkan: `13 passed`, lalu `No changes detected`, lalu `2` dan `0`, lalu `backend/kaffepos/settings.py`, folder `backend/stock/`, `backend/tests/test_stock.py`, dan file di `docs/tugas/`.
+Hasil yang diharapkan: `14 passed`, lalu `No changes detected`, lalu `2` dan `0`, lalu `docs/DESAIN-TEKNIS.md`, `backend/kaffepos/settings.py`, folder `backend/stock/`, `backend/tests/test_stock.py`, dan file di `docs/tugas/`.
 
 ## Berhenti jika
 

@@ -55,7 +55,7 @@ Tidak ada. Temuan ditulis di laporan. Semua percobaan dilakukan di folder sement
 - [ ] Gerakan stok tidak menaikkan versi data menu di HP.
 - [ ] Isian salah ditolak dengan pesan jelas, tanpa menyimpan apa pun dan tanpa status 500.
 - [ ] Tidak ada halaman yang lebih lebar dari layarnya di 320, 360, 375, 768, 960, 1024, dan 1280 px, dan semua isi menu terjangkau.
-- [ ] Kesembilan belas perusakan tertangkap test.
+- [ ] Kedua puluh perusakan tertangkap test.
 - [ ] Suite penuh server lulus.
 
 ## Cara cek
@@ -113,8 +113,8 @@ Hasil yang diharapkan:
 - Blok 2: `acak.py`, `jalankan.py`, `rusak.py`, `test_bersamaan.py`, `test_halaman_stok.py`, `ukur.mjs`.
 - Blok 3: empat baris yang berakhir `SEMUA LULUS`.
 - Blok 4: `2 passed` dan `1 passed`, tujuh baris `11 halaman, 0 salah`, lalu semua baris `keyboard` berakhir `semua isi menu terjangkau true`.
-- Blok 5: `19 dari 19 perusakan tertangkap`.
-- Blok 6: `315 passed`, `No changes detected`, dan tidak ada file yang berubah selain di `docs/tugas/`.
+- Blok 5: `20 dari 20 perusakan tertangkap`.
+- Blok 6: `316 passed`, `No changes detected`, dan tidak ada file yang berubah selain di `docs/tugas/`.
 
 ## Berhenti jika
 
@@ -413,6 +413,7 @@ alat = Path(__file__).with_name("jalankan.py").resolve()
 L, M, V, G = "stock/ledger.py", "stock/models.py", "stock/views.py", "dashboard/templates/dashboard/_menu.html"
 RUSAK = [
     ("stok minus tidak dinilai ulang", L, "minus = item.qty < 0", "minus = False"),
+    ("koreksi HPP kehilangan tanggal dan pencatat", L, "/ qty, minus, **extra)", "/ qty, minus)"),
     ("stok habis boleh masih bernilai", L, "if revalue or item.qty <= 0:", "if revalue:"),
     ("koreksi HPP tidak ditulis di buku", L, "_write(item, Kind.COST_FIX, 0, gap, **extra)", "item.value += gap"),
     ("barang keluar dihitung dari HPP lama", L, "half_up(item.value * owned, item.qty)", "_worth(item.unit_cost, owned)"),
