@@ -4,7 +4,6 @@ import uuid
 from datetime import timedelta
 
 from django import forms
-from django.db.models import Q
 from django.utils import timezone
 
 from catalog.models import Product
@@ -12,7 +11,7 @@ from core.audit import rupiah
 from dashboard.forms import NumberField
 
 from . import warehouse
-from .models import Item, StockDoc
+from .models import Item, StockDoc, stocked_menus
 
 MAX_BOTTLES = 10**5
 MAX_BACKDATE = 90  # hari
@@ -139,7 +138,7 @@ class PurchaseForm(DocForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        menus = Product.objects.filter(is_active=True, recipe=None).defer("photo").order_by("name")  # dibeli jadi, tanpa racik
+        menus = stocked_menus().filter(recipe=None)  # dibeli jadi, tanpa racik
         for thing in [*Item.ingredients.filter(is_active=True), *menus]:
             unit = getattr(thing, "unit", Item.Unit.PCS)
             self.add_row(thing, f"{thing} ({unit})" if isinstance(thing, Item) else f"{thing} (menu, {unit})",
@@ -192,10 +191,8 @@ class MoveForm(DocForm):
         self.kind, self.outlet = kind, outlet
         source = None if kind == StockDoc.Kind.SEND else outlet  # None = gudang
         self.stock = {item.product_id: item for item in Item.objects.exclude(product=None).filter(outlet=source)}
-        shown = Q(pk__in=[pk for pk, item in self.stock.items() if item.qty])
-        if source is None:
-            shown |= Q(is_active=True)
-        for menu in Product.objects.filter(shown).defer("photo").order_by("name"):
+        left = [pk for pk, item in self.stock.items() if item.qty]
+        for menu in stocked_menus(also=left) if source is None else Product.objects.filter(pk__in=left).defer("photo").order_by("name"):
             item = self.stock.get(menu.pk)
             self.add_row(menu, f"{menu} (stok {rupiah(item.qty if item else 0)})", qty=NumberField(label="Jumlah", min_value=1, max_value=MAX_BOTTLES))
 

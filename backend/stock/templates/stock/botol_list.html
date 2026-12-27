@@ -3,7 +3,7 @@
 <h2>Stok botol</h2>
 <p><small>Buka menunya untuk mengisi stok awal di gudang, atau angka di outlet untuk melihat riwayatnya.</small></p>
 <div class="overflow-auto"><table><thead><tr><th class="barang">Menu</th><th class="angka">Gudang</th>{% for o in outlets %}<th class="angka">{{ o.name }}</th>{% endfor %}<th class="angka">HPP di gudang</th><th class="angka">Harga jual</th></tr></thead><tbody>
-{% for menu, gudang, lokasi in rows %}<tr><td class="barang"><a href="{% url 'botol' menu.pk %}">{{ menu.name }}</a>{% if not menu.is_active %} <mark class="info">Nonaktif</mark>{% endif %}{% if gudang.qty < 0 %} <mark class="bahaya">Minus</mark>{% endif %}</td>
+{% for menu, gudang, lokasi in rows %}<tr><td class="barang"><a href="{% url 'botol' menu.pk %}">{{ menu.name }}</a>{% if not menu.is_active %} <mark class="info">Nonaktif</mark>{% elif not menu.track_stock %} <mark class="info">Tanpa stok</mark>{% endif %}{% if gudang.qty < 0 %} <mark class="bahaya">Minus</mark>{% endif %}</td>
 <td class="angka">{% if gudang.qty < 0 %}<mark class="bahaya">{{ gudang.qty|rupiah }}</mark>{% else %}{{ gudang.qty|default:0|rupiah }}{% endif %}</td>
 {% for i in lokasi %}<td class="angka">{% if i %}<a href="{% url 'bahan_stok' i.pk %}">{% if i.qty < 0 %}<mark class="bahaya">{{ i.qty|rupiah }}</mark>{% else %}{{ i.qty|rupiah }}{% endif %}</a>{% else %}0{% endif %}</td>{% endfor %}
 <td class="angka">{{ gudang.cost_label|default:"-" }}</td><td class="angka">{{ menu.price|rupiah }}</td></tr>

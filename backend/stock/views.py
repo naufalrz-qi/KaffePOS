@@ -17,7 +17,7 @@ from dashboard.views import OwnerRequired
 
 from . import ledger, warehouse
 from .forms import CookForm, MoveForm, PaidForm, RecipeForm
-from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry
+from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry, stocked_menus
 
 Kind = StockEntry.Kind
 CANCEL_REFUSED = "Belum bisa dibatalkan, karena sisa stoknya menjadi terlalu besar untuk dihitung. Batalkan dulu catatan lain yang jumlah atau harganya salah."
@@ -48,7 +48,7 @@ class BottleList(StockPage, TemplateView):
 
     def get_context_data(self, **kwargs):
         items, outlets = {(i.product_id, i.outlet_id): i for i in Item.objects.exclude(product=None)}, bottle_outlets()
-        menus = Product.objects.filter(Q(is_active=True) | Q(pk__in=Item.objects.exclude(qty=0).values("product"))).defer("photo").order_by("name")
+        menus = stocked_menus(also=Item.objects.exclude(qty=0).values("product"))
         rows = [(m, items.get((m.pk, None)), [items.get((m.pk, o.pk)) for o in outlets]) for m in menus]
         return super().get_context_data(outlets=outlets, rows=rows, **kwargs)
 
@@ -111,8 +111,7 @@ class RecipeList(StockPage, ListView):
     tab = "resep_list"
 
     def get_queryset(self):
-        return Product.objects.filter(is_active=True).defer("photo").order_by("name").select_related("recipe").prefetch_related(
-            Prefetch("recipe__lines", RecipeLine.objects.select_related("item")))
+        return stocked_menus().select_related("recipe").prefetch_related(Prefetch("recipe__lines", RecipeLine.objects.select_related("item")))
 
     @staticmethod
     def figures(menu):
@@ -244,9 +243,9 @@ class DocDetail(StockPage, TemplateView):
 
 
 def recipes():
-    """Resep menu yang aktif, bahannya urut nama."""
+    """Resep menu yang bisa diracik, bahannya urut nama."""
     lines = Prefetch("lines", RecipeLine.objects.select_related("item").order_by("item__name"))
-    return Recipe.objects.filter(product__is_active=True).select_related("product").defer("product__photo").order_by(
+    return Recipe.objects.filter(product__in=stocked_menus()).select_related("product").defer("product__photo").order_by(
         "product__name").prefetch_related(lines)
 
 

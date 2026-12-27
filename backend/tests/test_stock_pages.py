@@ -7,7 +7,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from catalog.models import Category, Product
+from catalog.models import Category, ModifierGroup, ModifierOption, Product
 from core.models import AuditLog, Outlet
 from stock import ledger
 from stock.models import Item, Recipe, RecipeLine, StockDoc, StockEntry
@@ -495,3 +495,33 @@ def test_resep_yang_dibuka_di_dua_tab_tidak_saling_menimpa(owner_client, dapur, 
     basi = owner_client.get(url).context["form"]["seen"].value()
     owner_client.post(url, {"delete": 1})
     assert owner_client.post(url, lama | {"seen": basi}).url == url and not Recipe.objects.exists()  # tidak menghidupkan yang dihapus
+
+
+def test_menu_tanpa_stok_tidak_ikut_dihitung(owner_client, resep, es, outlet):
+    air = Product.objects.create(category=es.category, name="Air Mineral", price=5_000)
+    ledger.receive(Item.bottle(es).pk, Kind.OPENING, 10, 80_000)
+    data = {"category": es.category_id, "price": "18.000", "sort": 0, "is_active": "on", "cost": "2.500"}
+    for menu in (es, air):  # `track_stock` tidak dicentang
+        assert owner_client.post(reverse("produk_update", args=[menu.pk]), data | {"name": menu.name}).status_code == 302
+    es.refresh_from_db()
+    assert (es.track_stock, es.cost) == (False, 2_500)
+    log = AuditLog.objects.filter(object_id=str(es.pk)).first().detail
+    assert "Pakai stok: Ya → Tidak" in log and "HPP manual: - → 2.500" in log
+    # Yang botolnya masih ada tetap tampil dan bisa dikirim, supaya sisanya bisa dihabiskan
+    assert baris(owner_client, "Es Kopi Susu", "botol_list") == "Es Kopi Susu Tanpa stok 10 0 8.000 / pcs 18.000"
+    halaman = {nama: owner_client.get(reverse(nama, args=args)).content.decode() for nama, args in
+               [("botol_list", []), ("resep_list", []), ("racik_list", []), ("pembelian_create", []), ("kirim_create", [outlet.pk])]}
+    assert not any("Air Mineral" in html for html in halaman.values())
+    assert [nama for nama, html in halaman.items() if "Es Kopi Susu" in html] == ["botol_list", "kirim_create"]
+    assert owner_client.get(reverse("racik_create", args=[es.pk])).status_code == 404
+    assert "Tambahan HPP" in owner_client.get(reverse("opsi_create")).content.decode()
+
+
+def test_hpp_tidak_dikirim_ke_hp(client, auth, es):
+    grup = ModifierGroup.objects.create(name="Ukuran")
+    ModifierOption.objects.create(group=grup, name="Large", price_delta=5_000, cost=1_717)
+    es.cost, es.track_stock = 7_373, False
+    es.save()
+    kiriman = client.get("/api/v1/sync/master?version=0", **auth).content.decode()
+    assert "Es Kopi Susu" in kiriman and "Large" in kiriman
+    assert not any(rahasia in kiriman for rahasia in ("1717", "7373", "cost", "track_stock"))

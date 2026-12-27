@@ -127,9 +127,9 @@ KaffePOS/
 | Tabel | Kolom utama | Kunci / index |
 |---|---|---|
 | `catalog_category` | name, sort, is_active | — |
-| `catalog_product` | category_id, name, price, photo (JPEG ≤ 480×480 di database), photo_hash (16 digit pertama SHA-256), earns_stamp, is_active, sort; M2M `modifier_groups`; M2M `available_outlets` (kosong = semua outlet) | index (tenant, category_id) |
+| `catalog_product` | category_id, name, price, photo (JPEG ≤ 480×480 di database), photo_hash (16 digit pertama SHA-256), earns_stamp, track_stock (mati = tanpa stok), cost (HPP manual, hanya dipakai kalau tanpa stok), is_active, sort; M2M `modifier_groups`; M2M `available_outlets` (kosong = semua outlet) | index (tenant, category_id) |
 | `catalog_modifiergroup` | name, required, multi, sort | — |
-| `catalog_modifieroption` | group_id, name, price_delta, sort, is_active | index group_id |
+| `catalog_modifieroption` | group_id, name, price_delta, cost (tambahan HPP, NULL = 0), sort, is_active | index group_id |
 
 **sales** (ID dari HP)
 

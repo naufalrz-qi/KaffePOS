@@ -4,7 +4,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 9. Papan sebelumnya: `doc
 
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
-| T75 | Owner mematikan stok satu menu dan mengisi HPP manual | B | - | Siap |
+| T75 | Owner mematikan stok satu menu dan mengisi HPP manual | B | - | Selesai |
 | T76 | Penjualan dari HP mengurangi stok botol dan menyimpan HPP | C | T75 | Siap |
 | T77 | Void mengembalikan botol ke stok outlet | C | T76 | Siap |
 | T78 | Owner melihat stok sekarang dan mengatur stok minimum botol | B | T77 | Siap |

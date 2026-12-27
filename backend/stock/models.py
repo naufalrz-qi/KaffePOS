@@ -7,8 +7,14 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
+from catalog.models import Product
 from core.audit import rupiah
 from core.tenancy import TenantManager, TenantScoped, current_tenant_id
+
+
+def stocked_menus(also=()):
+    """Menu aktif yang pakai stok, urut nama. `also`: ID menu yang tetap ikut walaupun nonaktif atau tidak pakai stok lagi."""
+    return Product.objects.filter(models.Q(is_active=True, track_stock=True) | models.Q(pk__in=also)).defer("photo").order_by("name")
 
 
 class StockBook(models.Model):
