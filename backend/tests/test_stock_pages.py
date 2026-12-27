@@ -68,7 +68,7 @@ def test_daftar_menandai_menipis_minus_dan_nonaktif(owner_client, kopi):
 def test_stok_awal_diisi_sekali_dan_bisa_dibatalkan(owner_client, owner, kopi):
     url = reverse("bahan_stok", args=[kopi.pk])
     assert "Simpan stok awal" in owner_client.get(url).content.decode()
-    assert owner_client.post(url, {"opening": 1, "qty": 1000, "value": 180_000}).url == url
+    assert owner_client.post(url, {"opening": 1, "qty": "1.000", "value": "180.000"}).url == url
     html = owner_client.get(url).content.decode()
     assert "Simpan stok awal" not in html and "180.000 / kg" in html and "Pak Owner" in html
     assert html.count('aria-current="page">Stok</a>') == 2
@@ -84,7 +84,7 @@ def test_stok_awal_diisi_sekali_dan_bisa_dibatalkan(owner_client, owner, kopi):
     assert "Simpan stok awal" in html and "Batalkan stok awal" not in html and "Dibatalkan" in html
 
 
-@pytest.mark.parametrize("salah", [{"qty": 0}, {"qty": -5}, {"qty": ""}, {"qty": "1,5"}, {"value": 0}, {"value": 10**12}])
+@pytest.mark.parametrize("salah", [{"qty": 0}, {"qty": -5}, {"qty": ""}, {"qty": "1,5"}, {"qty": "1.5"}, {"value": 0}, {"value": 10**12}])
 def test_stok_awal_salah_ditolak(owner_client, kopi, salah):
     r = owner_client.post(reverse("bahan_stok", args=[kopi.pk]), {"opening": 1, "qty": 1000, "value": 180_000} | salah)
     assert r.status_code == 200 and 'class="errorlist"' in r.content.decode()

@@ -10,8 +10,8 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 7. Papan sebelumnya: `doc
 | T55 | Owner mengisi stok awal dan melihat riwayat stok | C | T54 | Selesai |
 | T56 | Gerbang buku stok | C | T52, T53, T54, T55, T57, T58, T59, T60 | Siap |
 | T57 | Form Ubah bahan tidak menimpa stok yang masuk bersamaan | C | T55 | Selesai |
-| T58 | Angka boleh diketik dengan titik ribuan | B | T57 | Dikerjakan |
-| T59 | Pembatalan menghitung ulang stok seolah entrinya tidak pernah ada | C | T58 | Siap |
+| T58 | Angka boleh diketik dengan titik ribuan | B | T57 | Selesai |
+| T59 | Pembatalan menghitung ulang stok seolah entrinya tidak pernah ada | C | T58 | Dikerjakan |
 | T60 | Stok minus terlihat di samping nama bahan | A | T59 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet

@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect
 from django.views.generic import ListView, TemplateView
 
+from dashboard.forms import NumberField
 from dashboard.views import OwnerRequired
 
 from . import ledger
@@ -20,9 +21,9 @@ class ItemList(OwnerRequired, ListView):
 
 
 class OpeningForm(forms.Form):
-    qty = forms.IntegerField(min_value=1, max_value=10**9)
-    value = forms.IntegerField(label="Total harga (Rp)", min_value=1, max_value=10**11,
-                               help_text="Harga untuk seluruh jumlah di atas, bukan per satuan.")
+    qty = NumberField(min_value=1, max_value=10**9)
+    value = NumberField(label="Total harga (Rp)", min_value=1, max_value=10**11,
+                        help_text="Harga untuk seluruh jumlah di atas, bukan per satuan.")
 
     def __init__(self, *args, item, **kwargs):
         super().__init__(*args, **kwargs)

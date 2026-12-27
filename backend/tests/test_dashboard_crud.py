@@ -1,10 +1,12 @@
 import uuid
 
 import pytest
+from django.core.exceptions import ValidationError
 
-from catalog.models import Category, ModifierGroup, Product
+from catalog.models import Category, ModifierGroup, ModifierOption, Product
 from core.models import Outlet, Tenant, User
 from core.tenancy import tenant_context
+from dashboard.forms import NumberField
 
 
 def test_owner_creates_outlet_and_duplicate_code_is_rejected(owner_client):
@@ -34,6 +36,33 @@ def test_owner_creates_product_with_modifier_group(owner_client, tctx):
     assert r.status_code == 302
     assert list(Product.objects.get(name="Es Kopi Susu").modifier_groups.all()) == [size]
     assert "Es Kopi Susu" in owner_client.get("/produk/").content.decode()
+
+
+def test_angka_boleh_diketik_dengan_titik_ribuan(owner_client, tctx):
+    kopi, ukuran = Category.objects.create(name="Kopi"), ModifierGroup.objects.create(name="Ukuran")
+    produk = {"category": kopi.pk, "name": "Es Kopi Susu", "price": "18.000", "sort": 1, "is_active": "on"}
+    owner_client.post("/produk/baru/", produk)
+    owner_client.post("/opsi/baru/", {"group": ukuran.pk, "name": "Large", "price_delta": "5.000", "sort": 1, "is_active": "on"})
+    owner_client.post("/outlet/baru/", {"code": "GRB02", "name": "Gerobak", "type": "MOBILE", "timezone": "Asia/Jakarta",
+                                        "tax_rate_bp": "1.000", "rounding_unit": 0})
+    es = Product.objects.get()
+    assert (es.price, ModifierOption.objects.get().price_delta, Outlet.objects.get(code="GRB02").tax_rate_bp) == (18_000, 5000, 1000)
+    html = owner_client.get(f"/produk/{es.pk}/").content.decode()
+    assert 'name="price" value="18.000" inputmode="numeric"' in html
+    r = owner_client.post(f"/produk/{es.pk}/", produk | {"price": "18.00"})
+    assert "Isi dengan bilangan bulat, misalnya 18000 atau 18.000." in r.content.decode()
+    es.refresh_from_db()
+    assert es.price == 18_000
+
+
+@pytest.mark.parametrize("ketik, hasil", [("18000", 18_000), (" 1.250.000 ", 1_250_000), ("-5.000", -5000), ("0", 0),
+                                          *((salah, None) for salah in ("1.5", "18.00", "1.0", "1000.000", "1.0000", "0.500", "1..000", "18,000", "1,5", "1e3"))])
+def test_angka_yang_meragukan_ditolak(ketik, hasil):
+    if hasil is None:
+        with pytest.raises(ValidationError):
+            NumberField().clean(ketik)
+    else:
+        assert NumberField().clean(ketik) == hasil
 
 
 @pytest.mark.parametrize("path", ["/usaha/", "/stamp/", "/audit/", "/member/", "/member/{id}/", "/device/", "/device/baru/", "/device/{id}/", "/bahan/{id}/stok/"]

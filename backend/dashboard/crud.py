@@ -8,6 +8,7 @@ from django.views.generic import CreateView, ListView, UpdateView
 from core.audit import form_changes, record
 from core.models import AuditLog
 
+from .forms import NumberField
 from .views import OwnerRequired
 
 
@@ -25,6 +26,8 @@ def crud(model_cls, form_fields, columns, prefix, title, manager="objects", form
         return getattr(model_cls, manager).all()
 
     blobs = [f.name for f in model_cls._meta.fields if isinstance(f, BinaryField)]
+
+    numbers = {f.name: NumberField for f in model_cls._meta.fields if isinstance(f, IntegerField)}
 
     class List(OwnerRequired, ListView):
         template_name = "dashboard/list.html"
@@ -51,7 +54,9 @@ def crud(model_cls, form_fields, columns, prefix, title, manager="objects", form
 
         def get_form_class(self):
             # Dirakit per request, karena pilihan field relasi (FK/M2M) mengikuti tenant yang aktif
-            return modelform_factory(model_cls, form_cls or ModelForm, form_fields) if form_fields else form_cls
+            if not form_fields:
+                return form_cls
+            return modelform_factory(model_cls, form_cls or ModelForm, form_fields, field_classes=numbers)
 
         def get_queryset(self):
             return scoped()

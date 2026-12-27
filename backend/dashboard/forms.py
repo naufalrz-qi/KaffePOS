@@ -1,3 +1,4 @@
+import re
 from hashlib import sha256
 
 from django import forms
@@ -6,6 +7,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.db.models import Q
 
+from core.audit import rupiah
 from core.models import PAYMENT_METHODS, Outlet, Tenant, User
 from core.pins import make_pin
 from core.ratelimit import client_ip, hit
@@ -14,6 +16,22 @@ from core.tenancy import current_tenant_id
 from .images import ImageUpload
 
 LOGIN_LIMIT, LOGIN_WINDOW = 5, 15 * 60
+
+
+class NumberField(forms.IntegerField):
+    """Bilangan bulat yang boleh diketik 18000 atau 18.000. IntegerField biasa diam-diam membaca 18.000 sebagai 18."""
+    widget = forms.TextInput(attrs={"inputmode": "numeric"})
+    default_error_messages = {"invalid": "Isi dengan bilangan bulat, misalnya 18000 atau 18.000."}
+
+    def to_python(self, value):
+        if isinstance(value, str) and "." in value:
+            if not re.fullmatch(r"-?[1-9]\d{0,2}(\.\d{3})+", value.strip()):
+                raise forms.ValidationError(self.error_messages["invalid"], code="invalid")
+            value = value.replace(".", "")
+        return super().to_python(value)
+
+    def prepare_value(self, value):
+        return rupiah(value) if isinstance(value, int) else value
 
 
 class LoginForm(AuthenticationForm):
@@ -121,6 +139,7 @@ class OutletForm(forms.ModelForm):
         model = Outlet
         fields = ["code", "name", "type", "timezone", "tax_enabled", "tax_rate_bp", "tax_inclusive",
                   "rounding_unit", "void_needs_manager", "receipt_header", "receipt_footer", "is_active"]
+        field_classes = {"tax_rate_bp": NumberField}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
