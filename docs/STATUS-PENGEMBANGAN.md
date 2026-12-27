@@ -75,8 +75,8 @@ Linux yang dipakai server (ODBC Driver 18, SQL Server 2025 Express); sejak M3 be
 
 ### M5 Pilot & rilis
 Kodenya siap. Yang tersisa butuh akun, alat, atau server milik pemilik:
-- **Server:** siapkan tunnel + subdomain, pasang, dan isi tujuan salinan backup ([deploy/README.md](../deploy/README.md) bagian 1–3). Tunnel butuh dua alamat: `kaffe.dearunika.my.id` dan `card.dearunika.my.id`, lalu latih restore sekali (bagian 5).
-- **Rilis APK:** buat kunci rilis beserta 2 salinannya, isi `rilis.json`, lalu build ([mobile/README.md](../mobile/README.md), "Rilis APK"). Akun developer Android boleh menyusul: APK yang dipasang langsung baru terkena aturannya pada 2027.
+- **Server:** beta sudah menyala sejak 27 Desember 2026 di PC pemilik, lewat `cloudflared` yang sudah terpasang di PC itu: `kaffe.dearunika.my.id` dan `cardkaffe.dearunika.my.id`. Sisa: isi tujuan salinan backup dan latih restore sekali ([deploy/README.md](../deploy/README.md) bagian 3 dan 5).
+- **Rilis APK:** kunci rilis sudah dibuat dan beta 1 terbit di GitHub Releases (27 Desember 2026). Sisa: pastikan kuncinya punya 2 salinan. Akun developer Android boleh menyusul: APK yang dipasang langsung baru terkena aturannya pada 2027.
 - **Laporan crash (K-31):** buat akun Sentry gratis, isi `SENTRY_DSN` di server dan di `rilis.json`.
 - **Kartu member:** uji di 1 iPhone dan 1 Android ([deploy/README.md](../deploy/README.md) bagian 6) dan minta orang hukum mengecek teks privasinya (`backend/loyalty/terms.py` dan `backend/card/templates/card/_privasi.html`). Sampai keduanya beres, jangan simpan aturan stamp di server asli.
 - **Printer:** cetak lembar tes bernomor di 2–3 printer, catat hasilnya di [printer.md](printer.md).
@@ -101,10 +101,10 @@ Kodenya siap. Yang tersisa butuh akun, alat, atau server milik pemilik:
 | Sync otomatis di latar belakang (WorkManager) dan pemicu saat sinyal kembali belum diuji di HP | Data mungkin baru terkirim saat app dibuka | Uji mode pesawat di HP |
 | Uji diskon dari HP → nama manager penyetuju di audit log belum dilakukan | Hanya terbukti lewat test otomatis | Build ulang app, 1 transaksi diskon |
 | Peringatan jam HP salah belum diuji di HP | — | Uji dengan jam HP diubah |
-| Belum ada server online; HP terhubung ke PC lewat kabel (`adb reverse`) | Belum bisa dipakai di jalan | Pasang dengan [deploy/README.md](../deploy/README.md) |
-| Cloudflare Tunnel, subdomain, dan salinan backup ke Google Drive baru dites dengan tiruan lokal | Pengaturan di akun asli bisa beda | Cek setelah dipasang: login dashboard, 1 transaksi dari HP, `BACKUP OK` |
+| Server beta jalan di PC pemilik (Windows + Docker Desktop) | Mati kalau PC-nya mati atau belum ada yang login ke Windows | Nyalakan *Start Docker Desktop when you sign in*; pindah ke mini-PC Linux kalau pilotnya lancar |
+| Salinan backup ke Google Drive baru dites dengan tiruan lokal, dan `BACKUP_REMOTE` masih kosong | Backup ikut hilang kalau PC servernya rusak | Isi sebelum dipakai berjualan ([deploy/README.md](../deploy/README.md) bagian 3) |
 | Server sendiri bergantung listrik & internet di lokasi | Dashboard mati selama putus; kasir tetap jalan dan mengirim belakangan | Linux menyala sendiri setelah listrik mati; Windows harus ada yang login dulu |
-| Kunci rilis belum dibuat; app di HP uji masih memakai kunci debug | Kalau kuncinya berganti, app harus dicopot dulu dan data yang belum terkirim hilang | Buat kunci rilis sebelum HP pilot pertama, cadangkan di tempat terpisah |
+| App di HP uji masih memakai kunci debug | Beta tidak bisa menimpanya; data yang belum terkirim hilang | Sync, hapus app lama, lalu pasang beta |
 | HP uji masih memakai app dengan nama paket lama (`id.kaffepos.kasir`); yang baru `arunika.kaffe` | App baru terpasang sebagai app terpisah, datanya tidak ikut pindah | Tutup shift & sync di app lama, hapus, lalu aktivasi app baru sebagai device baru |
 | Pilihan staf di filter laporan menampilkan username, bukan nama | Kosmetik | Perbaikan kecil |
 | Audit log hanya mencatat perubahan setelah fitur M4 dipasang | Riwayat lama tidak ada | — |
@@ -123,7 +123,7 @@ Kodenya siap. Yang tersisa butuh akun, alat, atau server milik pemilik:
 | Q9 | Arunika Solutions sudah badan usaha resmi (PT/CV) atau belum | Jenis akun developer Android; badan usaha butuh nomor D-U-N-S, bisa sampai 28 hari. Tidak menahan pilot |
 
 Sudah dijawab 25 Desember 2026: nama aplikasi Arunika Kaffe (Q1), server sendiri + Cloudflare Tunnel (Q2), dashboard & API
-di `kaffe.dearunika.my.id` dan kartu member di `card.dearunika.my.id` (Q5), data member hanya username + no HP dan dihapus setelah
+di `kaffe.dearunika.my.id` dan kartu member di `cardkaffe.dearunika.my.id` (Q5), data member hanya username + no HP dan dihapus setelah
 24 bulan tidak bertransaksi (Q8), akun Android atas nama Arunika Solutions (Q9).
 
 ## 7. Saran urutan berikutnya

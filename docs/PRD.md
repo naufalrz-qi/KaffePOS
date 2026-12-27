@@ -237,7 +237,7 @@ Developer merawat sistem lewat perintah admin di server (`manage.py`), tanpa hal
 
 | ID | P | Kebutuhan | Kriteria penerimaan |
 |---|---|---|---|
-| C-01 | P0 | Satu alamat web (`card.dearunika.my.id`) dengan nama, logo & warna dari profil usaha | — |
+| C-01 | P0 | Satu alamat web (`cardkaffe.dearunika.my.id`) dengan nama, logo & warna dari profil usaha | — |
 | C-02 | P0 | Aktivasi kartu tanpa OTP/password: pelanggan scan QR aktivasi (layar kasir atau struk) → kartu langsung tampil. Tiap kartu punya alamat pribadi yang tetap berlaku sampai QR baru diterbitkan atau akun dihapus; alamat itulah yang disimpan di layar utama | QR sekali pakai, berlaku 7 hari; jika HP kasir belum sync, halaman menampilkan "kartu sedang diproses, buka lagi nanti" |
 | C-03 | P0 | Kartu digital: username, QR member besar, kode member, grid stamp (mis. 7/10), "3 stamp lagi untuk 1 minuman gratis", reward tersedia | Kartu terakhir tetap tampil saat sinyal lemah (cache PWA) |
 | C-04 | P0 | Riwayat stamp: tanggal, outlet, +/− | — |
@@ -429,7 +429,7 @@ Semua tabel di bawah, kecuali `Tenant`, punya `tenant_id`.
 | Q2 | Hosting: VPS (± Rp150–400 ribu/bulan) atau server milik sendiri + Cloudflare Tunnel (gratis, tapi bergantung listrik & internet di lokasi)? **Dijawab (25 Des 2026):** server sendiri + Cloudflare Tunnel | Owner produk | Terjawab |
 | Q3 | Kontrol stok cup per shift cukup P1, atau wajib MVP? | Owner produk + pemilik usaha | Tidak |
 | Q4 | Perlu QRIS dinamis (ada biaya per transaksi), atau cukup QRIS statis? | Owner produk | Tidak |
-| Q5 | Domain untuk dashboard & kartu member? **Dashboard & API dijawab (25 Des 2026):** `kaffe.dearunika.my.id`; kartu member: `card.dearunika.my.id` | Owner produk | Sudah dijawab |
+| Q5 | Domain untuk dashboard & kartu member? **Dashboard & API dijawab (25 Des 2026):** `kaffe.dearunika.my.id`; kartu member: `cardkaffe.dearunika.my.id` | Owner produk | Sudah dijawab |
 | Q6 | Gerobak/outlet mana yang jadi pilot (2–3 gerobak + 1 outlet)? | Owner produk | Ya, untuk validasi |
 | Q7 | Sudah punya lisensi SQL Server berbayar, atau pakai Express (gratis)? | Owner produk | Tidak |
 | Q8 | Kebijakan privasi & S&K member? **Dijawab (25 Des 2026):** data member hanya username & no HP, dihapus setelah 24 bulan tidak bertransaksi. Persetujuan dua tahap: dicentang kasir (K-22), lalu disetujui sendiri oleh pelanggan saat membuka kartu (C-06). Yang tersisa: teks kebijakannya baru draft dan perlu dicek orang hukum. Perlu integrasi pelaporan pajak daerah untuk outlet tertentu? | Owner produk + legal | Ya, sebelum kartu dibagikan (teks privasi); pajak = kandidat P2 |

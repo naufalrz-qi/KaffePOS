@@ -5,7 +5,7 @@ Satu paket Docker Compose untuk staging dan produksi: SQL Server Express, Django
 
 ## 1. Siapkan server (PRD Q2: server sendiri + Cloudflare Tunnel)
 
-Alamat dashboard & API: `kaffe.dearunika.my.id`; kartu member: `card.dearunika.my.id` (PRD Q5). Kalau diganti, tetap pakai subdomain **satu tingkat**: sertifikat gratis Cloudflare
+Alamat dashboard & API: `kaffe.dearunika.my.id`; kartu member: `cardkaffe.dearunika.my.id` (PRD Q5). Kalau diganti, tetap pakai subdomain **satu tingkat**: sertifikat gratis Cloudflare
 tidak mencakup dua tingkat seperti `app.kaffe.dearunika.my.id`.
 
 1. PC atau mini-PC x86_64 (bukan ARM), RAM ≥ 4 GB, SSD kosong ≥ 40 GB, dan menyala terus. Linux dengan
@@ -15,7 +15,7 @@ tidak mencakup dua tingkat seperti `app.kaffe.dearunika.my.id`.
 2. Domainnya sudah memakai DNS Cloudflare. Di [dashboard Cloudflare → Networking → Tunnels](https://dash.cloudflare.com/?to=/:account/tunnels):
    buat tunnel baru, lalu salin token-nya saja (teks panjang di ujung perintah instalasi). Perintah instalasinya sendiri tidak dijalankan.
 3. Di tunnel itu, tab **Routes** → **Add route** → **Published application**: isi `kaffe.dearunika.my.id`, Service URL `http://web:8000`.
-   Ulangi sekali lagi untuk `card.dearunika.my.id` dengan Service URL yang sama.
+   Ulangi sekali lagi untuk `cardkaffe.dearunika.my.id` dengan Service URL yang sama.
 
 **PC servernya sudah menjalankan `cloudflared`** (mis. sebagai service Windows)? Pakai tunnel itu saja: lewati langkah 2, buat dua route
 tadi dengan Service URL `http://127.0.0.1:8020`, dan kosongkan `COMPOSE_PROFILES` di `.env`. Port itu hanya bisa dibuka dari PC itu sendiri.
@@ -25,7 +25,7 @@ dibuka selama itu hanya dashboard.
 
 <details><summary>Kalau nanti pindah ke VPS</summary>
 
-Isi `COMPOSE_PROFILES=caddy`, arahkan record A `kaffe.dearunika.my.id` dan `card.dearunika.my.id` ke IP VPS, dan buka port 22, 80, dan 443. HTTPS-nya diurus Caddy. Kalau
+Isi `COMPOSE_PROFILES=caddy`, arahkan record A `kaffe.dearunika.my.id` dan `cardkaffe.dearunika.my.id` ke IP VPS, dan buka port 22, 80, dan 443. HTTPS-nya diurus Caddy. Kalau
 DNS-nya di Cloudflare, pilih **DNS only** (awan abu-abu): batas salah login dihitung per IP, dan lewat awan oranye semua orang
 terlihat memakai IP Cloudflare. Datanya dipindahkan dengan backup & restore (bagian 5).
 </details>
@@ -46,7 +46,7 @@ terlihat memakai IP Cloudflare. Datanya dipindahkan dengan backup & restore (bag
    ```
    docker compose exec web python manage.py setup_tenant --name "Nama Usaha" --username owner --pin 123456
    ```
-5. Buka `https://kaffe.dearunika.my.id/login/`, lalu `https://card.dearunika.my.id/` (harus muncul "Belum ada kartu di sini").
+5. Buka `https://kaffe.dearunika.my.id/login/`, lalu `https://cardkaffe.dearunika.my.id/` (harus muncul "Belum ada kartu di sini").
 
 Paket yang sama dipakai untuk staging: pasang, coba semuanya dengan data karangan, lalu kosongkan **sebelum ada transaksi asli**
 dengan `docker compose down -v` (menghapus seluruh database) dan ulangi langkah 3–4.
