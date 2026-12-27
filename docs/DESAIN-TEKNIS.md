@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Versi | 0.3 — dicocokkan dengan kode (M0–M2, M4, persiapan pilot) & PRD v0.4 |
-| Tanggal | 25 Desember 2026 |
-| Dasar | [PRD v0.4](PRD.md) |
+| Versi | 0.4 — dicocokkan dengan kode (M0–M4, persiapan pilot) & PRD v0.6 |
+| Tanggal | 27 Desember 2026 |
+| Dasar | [PRD v0.6](PRD.md) |
 
 ## 0. Ringkasan Keputusan
 
@@ -101,7 +101,7 @@ KaffePOS/
 ## 4. Skema Database
 
 **Konvensi**
-- PK `id` = UUIDv7, tersimpan sebagai `char(32)`. Data transaksi diberi ID di HP. Data master diberi ID oleh server dengan `uuid.uuid7()` bawaan Python 3.14; ID member diturunkan dari token pendaftarannya (§7.4).
+- PK `id` = UUIDv7, tersimpan sebagai `char(32)`. Data transaksi diberi ID di HP. Data master diberi ID oleh server dengan `uuid.uuid7()` bawaan Python 3.14; ID member diturunkan dari token pendaftarannya (§7.4). Pengecualian: `stock_stockentry` memakai `bigint` identity, karena urutannya harus sama persis dengan urutan kejadian (§7.6).
 - `tenant_id` ada di semua tabel, kecuali `core_tenant` dan tabel M2M otomatis.
 - Uang `bigint` Rupiah; persentase `int` basis poin (1000 = 10,00%); waktu `datetime2` UTC.
 - Teks `nvarchar(n)`: n dihitung dalam unit UTF-16 (satu emoji = 2), berbeda dari `len()` Python dan batas di Flutter. `core/text.py` menyamakannya: form dashboard menolak teks yang kepanjangan, sedangkan teks dari HP dan audit log dipotong. Opsi `setdecoding` di `settings.py` membuat pembacaan pesan error database toleran, karena pesan yang memotong emoji di tengah membuat pyodbc mematikan proses server.
@@ -153,6 +153,16 @@ KaffePOS/
 - `kind`: EARN, REDEEM, REVERSE_EARN, REVERSE_REDEEM, ADJUST, EXPIRE.
 - `ref` membuat ledger idempotent tanpa unique bersyarat: `"{kind}:{sale_id}"` untuk entri yang terkait penjualan, UUID acak untuk ADJUST/EXPIRE.
 - Anonimisasi member: username → kosong, phone → `deleted:<id>` (tetap unik), saldo dihanguskan, `customer_label` di penjualannya dikosongkan, `card_epoch` naik, isi `anonymized_at`. Baris aktivasinya tetap ada, supaya pendaftaran yang dikirim ulang HP tidak menghidupkan datanya lagi.
+
+**stock**
+
+| Tabel | Kolom utama | Kunci / index |
+|---|---|---|
+| `stock_item` | name, unit (g/ml/pcs), min_qty, is_active, qty, value (Rupiah), unit_cost (HPP per satuan, `decimal(18,6)`, NULL = belum diketahui) | — |
+| `stock_stockentry` | item_id, at, business_date, kind, qty (+/−), value (+/−), ref, actor_id | unik (tenant, ref); index item_id |
+
+- `kind`: OPENING, PURCHASE, USE, CANCEL, COST_FIX.
+- `ref`: `"CANCEL:{id entri}"` membuat satu entri hanya bisa dibatalkan sekali; UUID acak untuk yang lain.
 
 Ditambah tabel bawaan Django: session, cache (`DatabaseCache`), auth/permission, dan migrasi.
 
@@ -449,6 +459,16 @@ Format `{KODE_OUTLET}-{NO_DEVICE}-{YYMMDD}-{URUT 4 digit}`. YYMMDD = tanggal lok
 - Void selama shift berjalan dilakukan di HP. Setelah shift ditutup, atau HP-nya dicabut, hanya owner yang bisa, dari `/transaksi/<id>/` (PRD W-07). HP tidak diberi tahu, jadi penjualan itu tetap dihitung saat angka shift dari HP dicocokkan dengan server.
 - Shift di HP yang hilang atau di-install ulang tidak akan pernah ditutup. Cabut device-nya: peringatannya berhenti dan transaksinya bisa di-void owner. Tutup paksa dari dashboard belum dibuat.
 
+### 7.6 Buku stok & HPP rata-rata
+Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan `cancel()`; ketiganya mengunci baris barang seperti §7.3.
+
+- Barang menyimpan `qty`, `value`, dan `unit_cost`. Selalu berlaku: `qty = Σ entri.qty` dan `value = Σ entri.value`. Stok 0 selalu bernilai 0.
+- **Masuk**: `qty` dan `value` bertambah, lalu `unit_cost = value / qty`.
+- **Keluar**: nilai yang keluar = `value × jumlah keluar / qty`, setengah dibulatkan ke atas. Bagian yang melebihi stok dinilai dengan `unit_cost`, jadi stok boleh minus. Kalau `unit_cost` belum diketahui, nilainya 0.
+- **Masuk saat stok minus**: seluruh stok dinilai ulang dengan harga yang baru datang. Bedanya ditulis sebagai entri COST_FIX (`qty` 0).
+- **Batal**: entri kebalikan dengan nilai yang sama. Kalau sejak itu sudah ada barang keluar atau COST_FIX, atau stoknya minus, sisa stok dinilai ulang: untuk barang masuk dengan harga beli sah terakhir, untuk barang keluar dengan `unit_cost` sekarang. Bedanya menjadi COST_FIX.
+- `stock_item` bukan data master untuk HP, jadi perubahan stok tidak menaikkan `master_version` (§3.4).
+
 ## 8. Web
 
 ### 8.1 Dashboard (`app.<domain>`)
@@ -459,6 +479,7 @@ Django templates + satu file CSS ringan tanpa proses build (Pico.css). Tanpa HTM
 | `/` | Ringkasan hari ini + status device |
 | `/laporan/…` | Penjualan (termasuk pajak terkumpul & omzet sebelum pajak), produk & modifier, kategori, metode bayar, staf, shift, void & diskon; ekspor `.xlsx` |
 | `/transaksi/`, `/transaksi/<id>/` | Cari no struk, filter, hanya yang perlu ditinjau; detail transaksi; void oleh owner (§7.5) |
+| `/bahan/`, `/bahan/<id>/stok/` | Stok bahan, stok awal, dan riwayatnya (§7.6); hanya owner |
 | `/outlet`, `/device`, `/menu`, `/staf`, `/stamp`, `/member`, `/audit`, `/usaha` | Kelola data master, member, audit log, profil usaha |
 
 - Laporan dihitung langsung dari tabel penjualan (GROUP BY `business_date`, outlet, staf, produk). Tabel ringkasan baru ditambah kalau laporan mulai lambat.
@@ -560,6 +581,7 @@ FROM sales_sale WHERE duration_s IS NOT NULL AND business_date BETWEEN '2027-01-
 | Sync server | Push batch yang sama 2× → tidak ada duplikat; event tidak berurutan → `retry` lalu `ok`; total salah → diterima + flag |
 | Isolasi tenant | Fixture 2 tenant; semua URL dashboard & endpoint API dicek tidak pernah mengembalikan data tenant lain |
 | Stamp | Earn + batas harian; redeem idempotent; saldo kurang → 409; void membalik; expire |
+| Stok & HPP | Rata-rata, stok minus, batal, dan urutan acak: jumlah buku stok selalu sama dengan stok, dan HPP selalu di antara harga beli yang sah |
 | Member & kartu | Normalisasi no HP (`shared/phone_cases.json`) sama di Python & Dart; kartu aktif tidak bisa diambil alih lewat pendaftaran ulang; kunci lama mati setelah QR baru; hapus akun |
 | Versi master | Ubah produk/staf/relasi M2M → versi naik; snapshot hanya berisi data outlet itu |
 | Void & kas shift | Void oleh owner setelah shift ditutup, void ganda, event terlambat → kas seharusnya dihitung ulang; manager & outlet lain ditolak |

@@ -4,7 +4,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 7. Papan sebelumnya: `doc
 
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
-| T52 | PRD dan desain teknis memuat stok, HPP, dan keuangan | A | - | Siap |
+| T52 | PRD dan desain teknis memuat stok, HPP, dan keuangan | A | - | Selesai |
 | T53 | Buku stok menghitung stok dan HPP rata-rata | C | T52 | Siap |
 | T54 | Owner mengelola daftar bahan di menu Stok | B | T53 | Siap |
 | T55 | Owner mengisi stok awal dan melihat riwayat stok | C | T54 | Siap |

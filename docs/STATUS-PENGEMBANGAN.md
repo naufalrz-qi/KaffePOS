@@ -84,7 +84,7 @@ Kodenya siap. Yang tersisa butuh akun, alat, atau server milik pemilik:
 
 ### Fitur P1 / nanti (sengaja ditunda di PRD)
 - Harga beda per outlet (M-07).
-- Stok, resep, HPP, dan keuangan (M-08, K-19, W-06): usulan rencananya di [RENCANA-STOK-KEUANGAN.md](RENCANA-STOK-KEUANGAN.md), belum disetujui dan belum dikerjakan.
+- Stok, resep, HPP, dan keuangan (S-01…S-08): sedang dikerjakan per paket menurut [RENCANA-STOK-KEUANGAN.md](RENCANA-STOK-KEUANGAN.md).
 - Open bill, split payment, QRIS dinamis, GPS transaksi (K-16…K-20).
 - Tutup paksa shift dari dashboard (sekarang hanya peringatan; shift di HP hilang diatasi dengan mencabut device).
 - Modul SaaS (registrasi usaha, paket, tagihan, super admin) — P2.
@@ -116,7 +116,6 @@ Kodenya siap. Yang tersisa butuh akun, alat, atau server milik pemilik:
 | # | Pertanyaan | Kenapa penting |
 |---|---|---|
 | Q1 | Skala usaha (outlet/gerobak sekarang dan target 1 tahun) | Ukuran server |
-| Q3 | Kontrol stok cup: cukup P1 atau wajib sebelum pilot | Ruang lingkup |
 | Q4 | QRIS dinamis (ada biaya) atau cukup statis | Ruang lingkup |
 | Q6 | Gerobak/outlet mana yang jadi pilot | **Menghalangi M5** |
 | Q7 | Lisensi SQL Server berbayar atau Express | Kapasitas (Express maks 50 GB) |

@@ -1,6 +1,6 @@
 # Rencana Stok, HPP, dan Keuangan
 
-Dibuat 27 Desember 2026. Status: **usulan, belum dikerjakan**.
+Dibuat 27 Desember 2026. Status: **disetujui 27 Desember 2026**. Kartu tugasnya di [tugas/PAPAN.md](tugas/PAPAN.md).
 
 Tujuan: owner tahu stok bahan di gudang, stok botol di gudang dan tiap outlet, untung per menu, dan laba bersih usaha, tanpa menambah kerja kasir saat jualan.
 
@@ -36,7 +36,7 @@ Satu kali racik "Es Kopi Susu" jadi 20 botol:
 
 ## 2. Keputusan yang dipakai
 
-Ini anggapan awal. Yang tidak cocok bisa diganti sebelum dikerjakan.
+Disetujui 27 Desember 2026.
 
 | # | Keputusan | Alasan |
 |---|---|---|
