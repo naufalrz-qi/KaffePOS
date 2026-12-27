@@ -145,6 +145,7 @@ class StockEntry(TenantScoped):
         COOK = "COOK", "Hasil racik"
         SEND = "SEND", "Kirim ke outlet"
         RETURN = "RETURN", "Retur ke gudang"
+        SALE = "SALE", "Penjualan"
         CANCEL = "CANCEL", "Dibatalkan"
         COST_FIX = "COST_FIX", "Koreksi HPP"
 
@@ -158,6 +159,7 @@ class StockEntry(TenantScoped):
     ref = models.CharField(max_length=60)  # membuat setiap kejadian hanya bisa masuk sekali
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+")
     doc = models.ForeignKey(StockDoc, on_delete=models.PROTECT, null=True, related_name="entries")
+    sale = models.ForeignKey("sales.Sale", on_delete=models.PROTECT, null=True, related_name="+")  # penjualan, dan void-nya
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["tenant", "ref"], name="uniq_stock_ref_per_tenant")]

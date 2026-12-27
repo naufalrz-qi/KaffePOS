@@ -85,7 +85,8 @@ class Sale(TenantScoped):
 
     FLAGS = {"total_mismatch": "Total tidak cocok", "duplicate_receipt_no": "No struk ganda",
              "clock_ahead": "Jam HP di depan server", "unknown_approver": "Penyetuju tidak dikenal",
-             "member_unknown": "Member tidak ditemukan", "reward_unverified": "Reward tanpa potong stamp"}
+             "member_unknown": "Member tidak ditemukan", "reward_unverified": "Reward tanpa potong stamp",
+             "stock_failed": "Stok tidak ikut berubah"}
 
     class Meta:
         indexes = [models.Index(fields=["tenant", "business_date", "outlet"])]
@@ -95,7 +96,7 @@ class Sale(TenantScoped):
         return [self.FLAGS.get(f, f) for f in dict.fromkeys(self.flags.split(",")) if f]
 
     def add_flags(self, *flags):
-        self.flags = ",".join(filter(None, [self.flags, *flags]))
+        self.flags = ",".join(dict.fromkeys(filter(None, [*self.flags.split(","), *flags])))
         self.save(update_fields=["flags"])
 
     @property
@@ -115,6 +116,8 @@ class SaleItem(TenantScoped):
     modifiers_total = models.BigIntegerField(default=0)
     discount = models.BigIntegerField(default=0)
     line_total = models.BigIntegerField()
+    # HPP seluruh `qty`, disalin saat transaksi diterima dan tidak berubah lagi. NULL = belum diketahui. Hanya untuk owner
+    cost = models.BigIntegerField(null=True)
     is_reward = models.BooleanField(default=False)
     earns_stamp = models.BooleanField(default=False)
     note = models.CharField(max_length=120, blank=True)

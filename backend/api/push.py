@@ -22,6 +22,7 @@ from loyalty.models import CardActivation
 from sales.models import CashMovement, Payment, Sale, SaleItem, SaleItemModifier, Shift
 from sales.shifts import expected_cash, recount, void_sale
 from sales.totals import compute_totals
+from stock import selling
 
 logger = logging.getLogger(__name__)
 
@@ -217,7 +218,7 @@ def sale_completed(device, data):
     if d.member and member is None:
         flags.append("member_unknown")
     sale = Sale.objects.create(
-        id=d.sale_id, outlet_id=device.outlet_id, device=device, shift=shift,
+        id=d.sale_id, outlet=device.outlet, device=device, shift=shift,
         staff=staff, discount_approved_by=approver, receipt_no=d.receipt_no, created_at=d.created_at,
         business_date=shift.business_date,
         local_hour=local_time(d.created_at, device.outlet.timezone).hour,
@@ -244,6 +245,7 @@ def sale_completed(device, data):
     extra = stamps.settle(sale, d.items)
     if extra:
         sale.add_flags(*extra)
+    selling.sell(sale)
     if sale.discount_total > 0:
         approved = f", disetujui {approver.display_name}" if approver else ""
         record(AuditLog.Action.DISCOUNT, sale, actor=staff, device=device,
@@ -326,6 +328,7 @@ def redeem_cancelled(device, data):
     return "ok"
 
 
+MOVES_STOCK = {"sale.completed"}
 HANDLERS = {
     "shift.opened": shift_opened,
     "cash.moved": cash_moved,

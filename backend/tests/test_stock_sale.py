@@ -1,0 +1,160 @@
+"""Penjualan dari HP menggerakkan stok botol outlet (docs/DESAIN-TEKNIS.md §7.6)."""
+import uuid
+
+import pytest
+from django.db import DatabaseError, connection
+from django.db.models import Sum
+from django.test.utils import CaptureQueriesContext
+
+from catalog.models import Category, ModifierGroup, ModifierOption, Product
+from core.models import Tenant
+from core.tenancy import tenant_context
+from sales.models import Sale, SaleItem
+from stock import ledger
+from stock.models import Item, StockEntry
+from tests.test_api_push import kasir, push, sale_event, shift_opened  # noqa: F401
+
+Kind = StockEntry.Kind
+
+
+@pytest.fixture
+def es(tctx):
+    return Product.objects.create(category=Category.objects.create(name="Kopi"), name="Es Kopi Susu", price=18_000)
+
+
+@pytest.fixture
+def botol(es, outlet):
+    """20 botol di outlet, HPP Rp8.000."""
+    item = Item.bottle(es, outlet)
+    ledger.receive(item.pk, Kind.SEND, 20, 160_000)
+    return item
+
+
+@pytest.fixture
+def shift(client, auth, kasir):  # noqa: F811
+    pk = uuid.uuid4()
+    push(client, auth, shift_opened(pk, kasir))
+    return pk
+
+
+def jual(shift, kasir, *isi, **lain):  # noqa: F811
+    """Event penjualan. `isi`: (menu, qty) atau (menu, qty, [opsi modifier])."""
+    pk = uuid.uuid4()
+    jenis, data = sale_event(pk, shift, kasir, receipt=f"R-{pk.hex[:8]}")
+    contoh = data["items"][0]
+    data["items"] = [contoh | {"id": str(uuid.uuid4()), "product_id": str(getattr(menu, "pk", menu)), "qty": qty, "modifiers": [
+        {"option_id": str(opsi.pk), "group_name": "x", "name": opsi.name, "price_delta": 0} for opsi in (sisa[0] if sisa else [])]}
+        for menu, qty, *sisa in isi]
+    total = data["payments"][0]["amount"] = 18_000 * sum(i[1] for i in isi)
+    data |= {"member": None, "subtotal": total, "total": total}
+    return pk, (jenis, data | lain)
+
+
+def isi(item):
+    """(stok, nilai) sekarang. Sekaligus memastikan buku stoknya cocok."""
+    item.refresh_from_db()
+    buku = item.entries.aggregate(qty=Sum("qty"), value=Sum("value"))
+    assert (buku["qty"], buku["value"]) == (item.qty, item.value)
+    return item.qty, item.value
+
+
+def hpp(sale):
+    return sorted(SaleItem.objects.filter(sale=sale).values_list("qty", "cost"))
+
+
+def test_penjualan_mengurangi_stok_outlet_dan_menyimpan_hpp(client, auth, kasir, shift, es, botol):  # noqa: F811
+    besar = ModifierOption.objects.create(group=ModifierGroup.objects.create(name="Ukuran"), name="Large", cost=1_500)
+    polos = ModifierOption.objects.create(group=besar.group, name="Regular")
+    gudang = Item.bottle(es)
+    ledger.receive(gudang.pk, Kind.OPENING, 5, 50_000)
+    pk, event = jual(shift, kasir, (es, 2, [besar, polos]), (es, 3))
+    assert push(client, auth, event)[0] == ["ok"] and push(client, auth, event)[0] == ["duplicate"]
+    assert isi(botol) == (15, 120_000) and isi(gudang) == (5, 50_000)
+    assert hpp(pk) == [(2, 19_000), (3, 24_000)]  # 2 x (8.000 + 1.500), dan 3 x 8.000
+    entri = StockEntry.objects.filter(kind=Kind.SALE)
+    assert {(e.sale_id, e.actor, e.business_date.isoformat()) for e in entri} == {(pk, kasir, "2026-11-19")}
+    ledger.receive(botol.pk, Kind.SEND, 15, 240_000)  # harga naik tidak mengubah HPP transaksi lama
+    assert hpp(pk) == [(2, 19_000), (3, 24_000)]
+
+
+def test_menu_gratis_tetap_mengurangi_stok(client, auth, kasir, shift, es, botol):  # noqa: F811
+    pk, (jenis, data) = jual(shift, kasir, (es, 1))
+    data["items"][0] |= {"unit_price": 0, "is_reward": True}
+    assert push(client, auth, (jenis, data))[0] == ["ok"]
+    assert isi(botol) == (19, 152_000) and hpp(pk) == [(1, 8_000)]
+
+
+def test_terjual_sebelum_kirimannya_dicatat(client, auth, kasir, shift, es, outlet):  # noqa: F811
+    pk, event = jual(shift, kasir, (es, 12))
+    assert push(client, auth, event)[0] == ["ok"]
+    botol = Item.bottle(es, outlet)
+    assert isi(botol) == (-12, 0) and hpp(pk) == [(12, None)]
+    ledger.receive(botol.pk, Kind.SEND, 50, 400_000)
+    assert isi(botol) == (38, 304_000)  # 12 botol yang sudah terjual masuk koreksi HPP
+    assert botol.entries.get(kind=Kind.COST_FIX).value == -96_000
+
+
+def test_menu_tanpa_stok_memakai_hpp_manual(client, auth, kasir, shift, es):  # noqa: F811
+    besar = ModifierOption.objects.create(group=ModifierGroup.objects.create(name="Ukuran"), name="Large", cost=1_500)
+    air = Product.objects.create(category=es.category, name="Air", price=5_000, track_stock=False, cost=2_500)
+    teh = Product.objects.create(category=es.category, name="Teh", price=5_000, track_stock=False)
+    with tenant_context(Tenant.objects.create(name="Lain").pk):
+        lain = Product.objects.create(category=Category.objects.create(name="Lain"), name="Lain", price=1, track_stock=False, cost=9)
+    pk, event = jual(shift, kasir, (air, 1), (air, 2, [besar]), (teh, 3, [besar]), (lain, 4), (uuid.uuid4(), 5))
+    assert push(client, auth, event)[0] == ["ok"]
+    assert hpp(pk) == [(1, 2_500), (2, 8_000), (3, None), (4, None), (5, None)]
+    assert not StockEntry.objects.exists() and Sale.objects.get(pk=pk).flags == ""
+
+
+def test_penjualan_tetap_diterima_walaupun_stoknya_gagal(client, auth, kasir, shift, es, botol, outlet):  # noqa: F811
+    mahal = Product.objects.create(category=es.category, name="Mahal", price=1)
+    ledger.receive(Item.bottle(mahal, outlet).pk, Kind.SEND, 1, 10**11)
+    gagal, event = jual(shift, kasir, (es, 1), (mahal, 100))  # nilainya 10^13, melewati LIMIT
+    sehat, lanjut = jual(shift, kasir, (es, 2))
+    assert push(client, auth, event, lanjut)[0] == ["ok", "ok"]
+    sale = Sale.objects.get(pk=gagal)
+    assert (sale.flag_labels, sale.total) == (["Stok tidak ikut berubah"], 101 * 18_000)
+    assert hpp(gagal) == [(1, None), (100, None)] and hpp(sehat) == [(2, 16_000)]
+    assert isi(botol) == (18, 144_000)  # satu transaksi berubah seluruhnya atau tidak sama sekali
+    sale.add_flags("unknown_approver", "stock_failed")
+    assert sale.flags == "stock_failed,unknown_approver"
+
+
+def test_stok_yang_gagal_di_tengah_tidak_berubah_separuh(client, auth, kasir, shift, es, botol, outlet, monkeypatch):  # noqa: F811
+    asli, dipanggil = ledger.issue, []
+
+    def issue(*args, **kwargs):
+        dipanggil.append(args)
+        if len(dipanggil) == 2:
+            raise RuntimeError("uji")
+        return asli(*args, **kwargs)
+    monkeypatch.setattr(ledger, "issue", issue)
+    pk, event = jual(shift, kasir, (es, 1), (es, 3))
+    assert push(client, auth, event)[0] == ["ok"] and Sale.objects.get(pk=pk).flags == "stock_failed"
+    assert isi(botol) == (20, 160_000) and {cost for _, cost in hpp(pk)} == {None}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_deadlock_di_stok_menggagalkan_seluruh_push(client, auth, kasir, shift, es, botol, monkeypatch):  # noqa: F811
+    """Penjualannya sendiri sudah ikut dibatalkan database, jadi HP harus mengirim ulang."""
+    def deadlock(*args, **kwargs):
+        connection.cursor().execute("ROLLBACK")  # yang dilakukan SQL Server ke korban deadlock
+        raise DatabaseError("deadlock")
+    monkeypatch.setattr(ledger, "issue", deadlock)
+    pk, event = jual(shift, kasir, (es, 1))
+    with pytest.raises(DatabaseError, match="deadlock"):
+        push(client, auth, event)
+    assert not Sale.objects.filter(pk=pk).exists()
+
+
+def dikunci_dulu(queries, jangan):
+    """Buku stok dikunci sebelum query yang memuat semua kata di `jangan`."""
+    sql = [q["sql"] for q in queries]
+    kunci = next(i for i, s in enumerate(sql) if "stock_stockbook" in s)
+    return not any(all(kata in s for kata in jangan) for s in sql[:kunci]) and any(all(kata in s for kata in jangan) for s in sql)
+
+
+def test_push_mengunci_buku_stok_paling_awal(client, auth, kasir, shift, es, botol):  # noqa: F811
+    with CaptureQueriesContext(connection) as q:
+        push(client, auth, jual(shift, kasir, (es, 1))[1])
+    assert dikunci_dulu(q.captured_queries, ["sales_"])

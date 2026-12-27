@@ -16,8 +16,9 @@ from core.ratelimit import client_ip, hit
 from core.tenancy import activate_tenant
 from loyalty import members, stamps
 from loyalty.models import StampRule
+from stock.models import StockBook
 
-from .push import process_event
+from .push import MOVES_STOCK, process_event
 from .snapshot import build_snapshot
 
 api = NinjaAPI(title="KaffePOS API", version="1", urls_namespace="api_v1")
@@ -160,6 +161,8 @@ class PushIn(Schema):
 @api.post("/sync/push", auth=device_auth)
 def sync_push(request, payload: PushIn):
     device = request.auth
+    if any(e.type in MOVES_STOCK for e in payload.events):
+        StockBook.lock()  # paling awal: dua HP yang mengirim bersamaan bergantian, bukan saling menunggu di tengah jalan
     results = [process_event(device, e.id, e.type, e.data) for e in payload.events]
     retries = sum(r["status"] == "retry" for r in results)  # masih antre di HP
     Device.all_tenants.filter(pk=device.pk).update(
