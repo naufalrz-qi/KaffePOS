@@ -183,7 +183,7 @@ index b5e2c6d..dfa8339 100644
 
 ```diff
 diff --git a/backend/stock/views.py b/backend/stock/views.py
-index 5e577fa..28f7553 100644
+index 1ccfb11..db3d80f 100644
 --- a/backend/stock/views.py
 +++ b/backend/stock/views.py
 @@ -14,7 +14,7 @@ from dashboard.forms import NumberField
@@ -214,7 +214,7 @@ index 5e577fa..28f7553 100644
  
      def get_context_data(self, pk, **kwargs):
          doc = get_object_or_404(docs(), pk=pk)
-@@ -211,3 +212,35 @@ class DocDetail(StockPage, TemplateView):
+@@ -212,3 +213,35 @@ class DocDetail(StockPage, TemplateView):
                  record(AuditLog.Action.UPDATE, doc, f"Pembelian {doc.business_date:%d/%m/%Y} {doc.supplier}".strip() + f" — {form_changes(form)}",
                         actor=request.user)
          return redirect("catatan", pk=pk)

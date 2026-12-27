@@ -42,6 +42,7 @@ Tidak ada. Temuan ditulis di laporan. Semua percobaan dilakukan di folder sement
 | Ribuan urutan acak beli, racik, kirim, retur, jual, dan batal | Buku stok selalu cocok, dan hasilnya sama dengan pembanding yang ditulis terpisah |
 | Enam orang membeli, meracik, mengirim, meretur, dan mengubah bahan yang sama bersamaan | Tidak ada gerakan yang hilang dan tidak ada permintaan yang gagal |
 | Satu form dikirim enam kali bersamaan | Satu catatan |
+| Catatan dibatalkan saat lima orang lain menyimpan tanggal bayarnya | Tidak ada pembayaran yang tercatat setelah batal |
 | Contoh rencana bagian 1: takaran 20 botol, jadi 19 | HPP 8.374 per botol |
 | Pembelian tanpa total harga (salah) | Ditolak dengan pesan, tanpa menyimpan apa pun |
 | Manager membuka halaman stok mana pun (salah) | 403 |
@@ -248,6 +249,7 @@ for k, v in salah.items(): print(k, len(v)); print("   contoh terpendek:", min(v
 ```python test_bersamaan.py
 """Percobaan Gerbang: permintaan yang datang bersamaan ke database yang sebenarnya."""
 import threading
+import time
 import uuid
 
 import pytest
@@ -258,7 +260,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from catalog.models import Category, Product
-from core.models import Outlet, Tenant, User
+from core.models import AuditLog, Outlet, Tenant, User
 from core.tenancy import tenant_context
 from stock import ledger
 from stock.models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry
@@ -320,11 +322,27 @@ def test_bersamaan(snapshot):
         assert Recipe.objects.count() == 1 and RecipeLine.objects.count() == 2
         ledger.receive(Item.bottle(es).pk, Kind.OPENING, 100, 700_000)
         ledger.receive(Item.bottle(es, gerobak).pk, Kind.OPENING, 100, 700_000)
+    # Membatalkan catatan yang tanggal bayarnya sedang diubah lima orang lain
+    for _ in range(8):
+        lain = beli()
+        kirim(0, reverse("pembelian_create"), lain)
+        url = reverse("catatan", args=[lain["id"]])
+
+        def bayar_atau_batal(n):
+            if n == 0:
+                time.sleep(0.03)  # di tengah kiriman pembayaran yang berulang
+                kirim(n, url, {"cancel": 1})
+            for i in range(8 if n else 0):
+                kirim(n, url, {"pay": 1, "paid_on": "" if i % 2 else timezone.localdate()})
+        serentak(bayar_atau_batal)
+        with tenant_context(t.pk):
+            batal = StockDoc.objects.get(pk=lain["id"]).cancelled_at
+            assert batal and not AuditLog.objects.filter(object_id=str(lain["id"]), at__gt=batal).exists(), "catatan yang batal masih bisa dibayar"
     # Membatalkan catatan yang sama enam kali bersamaan
     catatan = reverse("catatan", args=[sama["id"]])
     serentak(lambda n: kirim(n, catatan, {"cancel": 1}))
     with tenant_context(t.pk):
-        assert kopi.entries.count() == 2 and ledger.is_blank(kopi)
+        assert kopi.entries.count() == 2 * 9 and ledger.is_blank(kopi)
     kirim(0, reverse("pembelian_create"), beli())
 
     ulang = 8

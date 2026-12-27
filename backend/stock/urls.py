@@ -3,11 +3,19 @@ from django.urls import path
 from dashboard.crud import crud
 
 from . import views
-from .models import Item
+from .forms import PurchaseForm
+from .models import Item, StockDoc
+
+Kind = StockDoc.Kind
 
 urlpatterns = [
     path("bahan/", views.ItemList.as_view(), name="bahan_list"),
     path("bahan/<uuid:pk>/stok/", views.ItemStock.as_view(), name="bahan_stok"),
+    path("pembelian/", views.DocList.as_view(kinds=[Kind.PURCHASE], tab="pembelian_list", template_name="stock/pembelian_list.html"),
+         name="pembelian_list"),
+    path("pembelian/baru/", views.DocCreate.as_view(form_class=PurchaseForm, tab="pembelian_list", template_name="stock/pembelian_form.html"),
+         name="pembelian_create"),
+    path("catatan/<uuid:pk>/", views.DocDetail.as_view(), name="catatan"),
     path("resep/", views.RecipeList.as_view(), name="resep_list"),
     path("resep/<uuid:pk>/", views.RecipeEdit.as_view(), name="resep"),
     path("botol/", views.BottleList.as_view(), name="botol_list"),

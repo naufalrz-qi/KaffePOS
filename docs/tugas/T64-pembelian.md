@@ -42,7 +42,7 @@ File lain tidak boleh diubah.
 - Tanggal: hari ini sampai 90 hari yang lalu.
 - `Sudah dibayar` dicentang berarti dibayar pada tanggal pembelian. Tanggal bayar bisa diubah di halaman catatan, antara tanggal pembelian dan hari ini, dan perubahannya masuk audit log.
 - `DocCreate.post` memegang `StockBook.lock()` sebelum isian diperiksa. ID catatan dibuat saat form dibuka. Karena itu tombol Simpan yang tertekan dua kali tetap menghasilkan satu catatan, dan yang kedua mendapat pesan `Catatan ini sudah tersimpan sebelumnya.`
-- Catatan tidak bisa diubah. Salah catat dibatalkan lewat `warehouse.cancel`, lalu dicatat ulang. Catatan yang batal tidak bisa dibayar.
+- Catatan tidak bisa diubah. Salah catat dibatalkan lewat `warehouse.cancel`, lalu dicatat ulang. Catatan yang batal tidak bisa dibayar. `DocDetail.post` memegang kunci yang sama sebelum catatannya dibaca, supaya berlaku juga saat dua orang menekan tombolnya bersamaan.
 
 ## Langkah
 
@@ -223,7 +223,7 @@ index c2baa73..b5e2c6d 100644
 
 ```diff
 diff --git a/backend/stock/views.py b/backend/stock/views.py
-index 3b4992d..5e577fa 100644
+index 3b4992d..1ccfb11 100644
 --- a/backend/stock/views.py
 +++ b/backend/stock/views.py
 @@ -1,21 +1,21 @@
@@ -262,7 +262,7 @@ index 3b4992d..5e577fa 100644
  
  
  class ItemList(StockPage, ListView):
-@@ -156,3 +156,58 @@ class RecipeEdit(StockPage, FormView):
+@@ -156,3 +156,59 @@ class RecipeEdit(StockPage, FormView):
              RecipeLine.objects.create(recipe=recipe, item=item, qty=values["qty"])
          record(AuditLog.Action.UPDATE, self.product, f"Resep {self.product}: {form.summary()}", actor=self.request.user)
          return super().form_valid(form)
@@ -309,6 +309,7 @@ index 3b4992d..5e577fa 100644
 +        return super().get_context_data(**{"doc": doc, "entries": entries, "form": PaidForm(doc=doc)} | kwargs)
 +
 +    def post(self, request, pk):
++        StockBook.lock()  # sebelum catatannya dibaca, supaya yang baru saja dibatalkan orang lain tidak ikut terbayar
 +        doc = get_object_or_404(StockDoc, pk=pk)
 +        if "cancel" in request.POST:
 +            warehouse.cancel(doc, request.user)

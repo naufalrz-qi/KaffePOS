@@ -1,0 +1,20 @@
+{% extends "stock/base.html" %}{% load rupiah %}
+{% block isi %}
+<h2>{{ doc.get_kind_display }} {{ doc.business_date|date:"d/m/Y" }}</h2>
+{% if doc.cancelled_at %}<p><mark class="info">Dibatalkan {{ doc.cancelled_at|date:"d/m/Y H:i" }}</mark></p>{% endif %}
+<p>
+{% if doc.kind == "PURCHASE" %}Total: <strong>{{ doc.nilai|rupiah }}</strong><br>{% endif %}
+{% if doc.supplier %}Beli di: <strong>{{ doc.supplier }}</strong><br>{% endif %}
+{% if doc.note %}Catatan: <strong>{{ doc.note }}</strong><br>{% endif %}
+Dicatat oleh {{ doc.actor.display_name }}, {{ doc.at|date:"d/m/Y H:i" }}
+</p>
+<div class="overflow-auto"><table><thead><tr><th>Barang</th><th class="angka">Jumlah</th><th class="angka">Nilai</th><th class="angka">Per satuan</th></tr></thead><tbody>
+{% for e in entries %}<tr><td><a href="{% url 'bahan_stok' e.item_id %}">{{ e.item }}</a>{% if e.item.qty < 0 %} <mark class="bahaya">Stok minus</mark>{% endif %}</td>
+<td class="angka">{% if e.qty > 0 %}+{% endif %}{{ e.qty|rupiah }} {{ e.item.unit }}</td><td class="angka">{% if e.value > 0 %}+{% endif %}{{ e.value|rupiah }}</td><td class="angka">{{ e.price_label }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if not doc.cancelled_at %}
+{% if doc.kind == "PURCHASE" %}<form method="post">{% csrf_token %}{{ form.as_div }}<button type="submit" name="pay" value="1">Simpan pembayaran</button></form>{% endif %}
+<p><small>Salah catat? Batalkan, lalu catat ulang. Kalau barangnya sudah dipakai di catatan lain, catatan itu perlu dibatalkan dan dicatat ulang juga supaya HPP-nya ikut benar.</small></p>
+<form method="post" onsubmit="return confirm('Batalkan catatan ini? Stoknya kembali seperti sebelum dicatat.')">{% csrf_token %}<button name="cancel" value="1" class="secondary">Batalkan catatan</button></form>
+{% endif %}
+{% endblock %}

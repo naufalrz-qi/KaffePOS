@@ -1,12 +1,23 @@
 """Form stok yang punya satu baris isian per barang."""
-from django import forms
+import uuid
+from datetime import timedelta
 
+from django import forms
+from django.utils import timezone
+
+from catalog.models import Product
 from core.audit import rupiah
 from dashboard.forms import NumberField
 
-from .models import Item
+from . import warehouse
+from .models import Item, StockDoc
 
 MAX_BOTTLES = 10**5
+MAX_BACKDATE = 90  # hari
+
+
+def date_input():
+    return forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})
 
 
 class RowsForm(forms.Form):
@@ -28,7 +39,7 @@ class RowsForm(forms.Form):
     @property
     def main(self):
         """Isian di atas daftar barang."""
-        return [self[name] for name in self.base_fields]
+        return [self[name] for name in self.fields if name in self.base_fields]
 
     @property
     def rows(self):
@@ -67,3 +78,59 @@ class RecipeForm(RowsForm):
         """Isi resep untuk audit log."""
         return ", ".join([f"{rupiah(self.cleaned_data['yield_qty'])} botol",
                           *(f"{item} {rupiah(values['qty'])} {item.unit}" for item, values in self.filled)])
+
+
+class DocForm(RowsForm):
+    """Dasar form catatan gudang. ID catatannya dibuat saat form dibuka, jadi tombol Simpan yang tertekan dua kali
+    tetap menghasilkan satu catatan."""
+    id = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid7)
+    business_date = forms.DateField(label="Tanggal", initial=timezone.localdate, widget=date_input())
+    note = forms.CharField(label="Catatan", max_length=200, required=False)
+
+    def clean_business_date(self):
+        date, today = self.cleaned_data["business_date"], timezone.localdate()
+        if not today - timedelta(MAX_BACKDATE) <= date <= today:
+            raise forms.ValidationError(f"Isi hari ini, atau paling lama {MAX_BACKDATE} hari yang lalu.")
+        return date
+
+    def doc(self, actor):
+        data = self.cleaned_data
+        return StockDoc(id=data["id"], business_date=data["business_date"], note=data["note"], actor=actor)
+
+
+class PurchaseForm(DocForm):
+    empty = "Isi minimal satu barang yang dibeli."
+    supplier = forms.CharField(label="Beli di", max_length=60, required=False)
+    paid = forms.BooleanField(label="Sudah dibayar", required=False, initial=True)
+    field_order = ["id", "business_date", "supplier", "paid", "note"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        menus = Product.objects.filter(is_active=True, recipe=None).defer("photo").order_by("name")  # dibeli jadi, tanpa racik
+        for thing in [*Item.ingredients.filter(is_active=True), *menus]:
+            unit = getattr(thing, "unit", Item.Unit.PCS)
+            self.add_row(thing, f"{thing} ({unit})" if isinstance(thing, Item) else f"{thing} (menu, {unit})",
+                         packs=NumberField(label="Jumlah kemasan", min_value=1, max_value=10**5),
+                         size=NumberField(label=f"Isi per kemasan ({unit})", min_value=1, max_value=10**6),
+                         value=NumberField(label="Total harga (Rp)", min_value=1, max_value=10**11))
+
+    def save(self, actor):
+        doc = self.doc(actor)
+        doc.kind, doc.supplier = StockDoc.Kind.PURCHASE, self.cleaned_data["supplier"]
+        doc.paid_on = doc.business_date if self.cleaned_data["paid"] else None
+        warehouse.purchase(doc, [(thing if isinstance(thing, Item) else Item.bottle(thing), row["packs"] * row["size"], row["value"])
+                                 for thing, row in self.filled])
+
+
+class PaidForm(forms.Form):
+    paid_on = forms.DateField(label="Dibayar tanggal", required=False, widget=date_input(), help_text="Kosongkan kalau belum dibayar.")
+
+    def __init__(self, *args, doc, **kwargs):
+        super().__init__(*args, initial={"paid_on": doc.paid_on}, **kwargs)
+        self.doc = doc
+
+    def clean_paid_on(self):
+        date = self.cleaned_data["paid_on"]
+        if date and not self.doc.business_date <= date <= timezone.localdate():
+            raise forms.ValidationError("Isi tanggal antara hari pembelian dan hari ini.")
+        return date

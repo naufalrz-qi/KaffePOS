@@ -1,0 +1,11 @@
+{% extends "stock/base.html" %}
+{% block isi %}
+<h2>Catat pembelian</h2>
+<form method="post">{% csrf_token %}{% include "stock/_isian.html" %}
+<h4>Yang dibeli</h4>
+<p><small>Buka hanya barang yang dibeli. Contoh: 3 karung isi 1.000 g seharga Rp540.000 diisi 3, 1.000, dan 540.000.</small></p>
+{% for label, isian in form.rows %}<details{% for f in isian %}{% if f.value %} open{% endif %}{% endfor %}><summary>{{ label }}</summary>
+<div class="isian">{% for f in isian %}<label>{{ f.label }}{{ f }}{{ f.errors }}</label>{% endfor %}</div></details>
+{% empty %}<p>Belum ada bahan. <a href="{% url 'bahan_create' %}">Tambah bahan</a> dulu.</p>{% endfor %}
+<button type="submit">Simpan pembelian</button></form>
+{% endblock %}

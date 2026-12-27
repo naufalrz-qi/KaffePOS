@@ -1,13 +1,16 @@
 """Halaman Stok di dashboard (docs/RENCANA-STOK-KEUANGAN.md bagian 4)."""
 import re
+import uuid
+from datetime import timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from catalog.models import Category, Product
 from core.models import AuditLog
 from stock import ledger
-from stock.models import Item, Recipe, StockEntry
+from stock.models import Item, Recipe, StockDoc, StockEntry
 
 Kind = StockEntry.Kind
 
@@ -175,3 +178,92 @@ def test_resep_salah_ditolak(owner_client, dapur, es):
         r = owner_client.post(url, isi)
         assert r.status_code == 200 and pesan in r.content.decode()
     assert not Recipe.objects.exists()
+
+
+def teks(client, url):
+    """Isi halaman tanpa menu dan tanpa tag."""
+    return " ".join(re.sub(r"<[^>]+>", " ", client.get(url).content.decode().split("<main")[1]).split())
+
+
+def beli(*isian, **lain):
+    """Isian form pembelian. `isian`: (barang, jumlah kemasan, isi per kemasan, total harga)."""
+    data = {"id": uuid.uuid4(), "business_date": timezone.localdate(), "paid": "on"} | lain
+    for barang, *angka in isian:
+        data |= {f"{nama}_{barang.pk.hex}": n for nama, n in zip(("packs", "size", "value"), angka)}
+    return data
+
+
+def test_pembelian_menambah_stok_dan_hpp(owner_client, owner, kopi):
+    susu = Item.objects.create(name="Susu", unit="ml")
+    ledger.receive(kopi.pk, Kind.OPENING, 1000, 180_000)
+    kemarin = timezone.localdate() - timedelta(1)
+    data = beli((kopi, 3, "1.000", "630.000"), (susu, 2, 12_000, 432_000), supplier="Toko Biji", note="Nota 17", business_date=kemarin)
+    r = owner_client.post(reverse("pembelian_create"), data)
+    doc = StockDoc.objects.get()
+    assert r.url == reverse("catatan", args=[doc.pk]) and (doc.pk, doc.paid_on, doc.actor) == (data["id"], kemarin, owner)
+    kopi.refresh_from_db()
+    assert (kopi.qty, kopi.value, kopi.unit_cost) == (4000, 810_000, 202.5)
+    assert set(doc.entries.values_list("business_date", "actor")) == {(kemarin, owner.pk)}
+    isi = teks(owner_client, r.url)
+    assert "Total: 1.062.000 Beli di: Toko Biji Catatan: Nota 17 Dicatat oleh Pak Owner" in isi
+    assert "Kopi +3.000 g +630.000 210.000 / kg Susu +24.000 ml +432.000 18.000 / liter" in isi
+    assert baris(owner_client, "Toko Biji", "pembelian_list") == f"{kemarin:%d/%m/%Y} Toko Biji 1.062.000"
+    assert f'href="{r.url}">Pembelian</a>' in owner_client.get(reverse("bahan_stok", args=[kopi.pk])).content.decode()
+    r = owner_client.post(reverse("pembelian_create"), data, follow=True)  # tombol tertekan dua kali
+    assert "sudah tersimpan sebelumnya" in r.content.decode() and StockDoc.objects.count() == 1 and kopi.entries.count() == 2
+
+
+def test_pembelian_yang_belum_dibayar(owner_client, kopi):
+    data = beli((kopi, 1, 1000, 180_000), supplier="Toko Biji")
+    del data["paid"]
+    url = owner_client.post(reverse("pembelian_create"), data).url
+    assert "Belum dibayar" in baris(owner_client, "Toko Biji", "pembelian_list")
+    hari = timezone.localdate()
+    r = owner_client.post(url, {"pay": 1, "paid_on": hari + timedelta(1)})
+    assert r.status_code == 200 and "Isi tanggal antara hari pembelian dan hari ini." in r.content.decode()
+    owner_client.post(url, {"pay": 1, "paid_on": hari})
+    assert StockDoc.objects.get().paid_on == hari and "Belum dibayar" not in baris(owner_client, "Toko Biji", "pembelian_list")
+    log = AuditLog.objects.get()
+    assert log.detail == f"Pembelian {hari:%d/%m/%Y} Toko Biji — Dibayar tanggal: - → {hari}"
+    owner_client.post(url, {"pay": 1, "paid_on": hari})
+    assert AuditLog.objects.count() == 1  # tidak ada yang berubah
+    owner_client.post(url, {"pay": 1, "paid_on": ""})
+    assert StockDoc.objects.get().paid_on is None
+
+
+def test_pembelian_dibatalkan(owner_client, kopi):
+    ledger.receive(kopi.pk, Kind.OPENING, 1000, 180_000)
+    url = owner_client.post(reverse("pembelian_create"), beli((kopi, 1, 1000, 1_800_000), supplier="Toko Biji")).url
+    for _ in range(2):
+        owner_client.post(url, {"cancel": 1})
+    kopi.refresh_from_db()
+    assert (kopi.qty, kopi.value, kopi.unit_cost) == (1000, 180_000, 180) and kopi.entries.count() == 3
+    isi = teks(owner_client, url)
+    assert "Dibatalkan" in isi and "Batalkan catatan" not in isi and "Simpan pembayaran" not in isi and "Kopi +1.000 g" in isi
+    assert "Dibatalkan" in baris(owner_client, "Toko Biji", "pembelian_list")
+    owner_client.post(url, {"pay": 1, "paid_on": ""})
+    assert StockDoc.objects.get().paid_on  # catatan yang batal tidak bisa diubah lagi
+
+
+def test_menu_yang_dibeli_jadi(owner_client, dapur, es):
+    air = Product.objects.create(category=es.category, name="Air Mineral", price=5000)
+    owner_client.post(reverse("resep", args=[es.pk]), dapur | {"yield_qty": 20})
+    Item.objects.create(name="Sirup lama", is_active=False)
+    html = owner_client.get(reverse("pembelian_create")).content.decode()
+    assert "Air Mineral (menu, pcs)" in html and "Kopi (g)" in html and "Es Kopi Susu" not in html and "Sirup lama" not in html
+    url = owner_client.post(reverse("pembelian_create"), beli((air, 2, 24, 96_000))).url
+    assert "Air Mineral (Gudang) +48 pcs +96.000 2.000 / pcs" in teks(owner_client, url)
+    assert baris(owner_client, "Air Mineral", "botol_list") == "Air Mineral 48 2.000 / pcs 5.000"
+
+
+@pytest.mark.parametrize("isian, lain, pesan", [
+    ((), {}, "Isi minimal satu barang yang dibeli."), ((3, 1000, ""), {}, "Isi juga yang ini, atau kosongkan semuanya."),
+    ((0, 1000, 180_000), {}, "lebih besar"), ((1, "1.5", 180_000), {}, "Isi dengan bilangan bulat"), ((1, 1000, 10**12), {}, "lebih kecil"),
+    ((1, 1000, 180_000), {"business_date": timezone.localdate() + timedelta(1)}, "paling lama 90 hari yang lalu"),
+    ((1, 1000, 180_000), {"business_date": timezone.localdate() - timedelta(91)}, "paling lama 90 hari yang lalu"),
+    ((1, 1000, 180_000), {"business_date": "0001-01-01"}, "paling lama 90 hari yang lalu"), ((1, 1000, 180_000), {"id": "bukan-id"}, "UUID"),
+    ((1, 1000, 180_000), {"supplier": "x" * 61}, "paling banyak 60 karakter")])
+def test_pembelian_salah_ditolak(owner_client, kopi, isian, lain, pesan):
+    r = owner_client.post(reverse("pembelian_create"), beli(*([(kopi, *isian)] if isian else []), **lain))
+    assert r.status_code == 200 and pesan in r.content.decode() and 'class="errorlist' in r.content.decode()
+    assert not StockDoc.objects.exists() and not kopi.entries.exists()

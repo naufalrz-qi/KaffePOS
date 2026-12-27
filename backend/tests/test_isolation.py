@@ -10,11 +10,12 @@ from core.models import AuditLog, Device, Outlet, Tenant, User, token_hash
 from core.pins import check_pin
 from core.tenancy import tenant_context
 from loyalty.models import Member, StampRule
-from stock.models import Item
+from stock.models import Item, StockDoc
 from tests.factories import make_sale, make_shift, make_staff
 
 LIST_PAGES = ["outlet_list", "kategori_list", "produk_list", "modifier_list", "opsi_list", "staf_list", "device_list",
-              "member_list", "stamp", "bahan_list", "botol_list", "resep_list"]
+              "member_list", "stamp", "bahan_list", "botol_list", "resep_list",
+              "pembelian_list", "pembelian_create"]
 
 
 @pytest.fixture
@@ -59,6 +60,15 @@ def test_dashboard_never_shows_other_tenant(client, two_tenants):
     for name in ("botol", "resep"):
         assert client.get(reverse(name, args=[two_tenants["b"]["objects"]["produk"].pk])).status_code == 404, name
     assert "RAHASIA" not in client.get(reverse("resep", args=[two_tenants["a"]["objects"]["produk"].pk])).content.decode()
+
+
+def test_catatan_gudang_usaha_lain_tidak_bisa_dibuka(client, two_tenants):
+    with tenant_context(two_tenants["b"]["device"].tenant_id):
+        doc = StockDoc.objects.create(kind="PURCHASE", business_date=timezone.localdate(), supplier="RAHASIA Toko")
+    client.force_login(two_tenants["owner_a"])
+    assert "RAHASIA" not in client.get(reverse("pembelian_list")).content.decode()
+    url = reverse("catatan", args=[doc.pk])
+    assert client.get(url).status_code == client.post(url, {"cancel": 1}).status_code == 404
 
 
 def test_api_snapshot_never_contains_other_tenant(client, two_tenants):

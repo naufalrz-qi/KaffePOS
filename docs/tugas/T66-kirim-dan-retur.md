@@ -135,7 +135,7 @@ index 98b3422..4629399 100644
 
 ```diff
 diff --git a/backend/stock/views.py b/backend/stock/views.py
-index 28f7553..86fc368 100644
+index db3d80f..584674d 100644
 --- a/backend/stock/views.py
 +++ b/backend/stock/views.py
 @@ -14,7 +14,7 @@ from dashboard.forms import NumberField
@@ -166,7 +166,7 @@ index 28f7553..86fc368 100644
  
      def get_context_data(self, pk, **kwargs):
          doc = get_object_or_404(docs(), pk=pk)
-@@ -244,3 +245,31 @@ class CookCreate(DocCreate):
+@@ -245,3 +246,31 @@ class CookCreate(DocCreate):
  
      def get_context_data(self, **kwargs):
          return super().get_context_data(recipe=self.recipe, **kwargs)

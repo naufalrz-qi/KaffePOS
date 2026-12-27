@@ -1,21 +1,21 @@
 """Halaman stok di dashboard. Hanya owner, karena menampilkan harga modal."""
 from django import forms
 from django.contrib import messages
-from django.db.models import Prefetch, Q
+from django.db.models import F, Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.utils.functional import cached_property
 from django.views.generic import FormView, ListView, TemplateView, View
 
 from catalog.models import Product
-from core.audit import record
+from core.audit import form_changes, record
 from core.models import AuditLog, Outlet
 from dashboard.forms import NumberField
 from dashboard.views import OwnerRequired
 
-from . import ledger
-from .forms import RecipeForm
-from .models import Item, Recipe, RecipeLine, StockBook, StockEntry
+from . import ledger, warehouse
+from .forms import PaidForm, RecipeForm
+from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry
 
 Kind = StockEntry.Kind
 
@@ -23,7 +23,7 @@ Kind = StockEntry.Kind
 class StockPage(OwnerRequired):
     """Halaman di menu Stok. `tab` adalah tautan yang ditandai di stock/base.html."""
     tab = "bahan_list"
-    tabs = [("bahan_list", "Bahan"), ("resep_list", "Resep"), ("botol_list", "Botol")]
+    tabs = [("bahan_list", "Bahan"), ("pembelian_list", "Pembelian"), ("resep_list", "Resep"), ("botol_list", "Botol")]
 
 
 class ItemList(StockPage, ListView):
@@ -156,3 +156,59 @@ class RecipeEdit(StockPage, FormView):
             RecipeLine.objects.create(recipe=recipe, item=item, qty=values["qty"])
         record(AuditLog.Action.UPDATE, self.product, f"Resep {self.product}: {form.summary()}", actor=self.request.user)
         return super().form_valid(form)
+
+
+def docs():
+    """Catatan gudang. `masuk` dan `nilai` = jumlah dan nilai barang yang masuk di catatan itu."""
+    incoming = Q(entries__kind=F("kind"), entries__qty__gt=0)
+    return StockDoc.objects.select_related("actor", "product", "outlet").defer("product__photo", "outlet__qris_image").annotate(
+        masuk=Sum("entries__qty", filter=incoming), nilai=Sum("entries__value", filter=incoming))
+
+
+class DocList(StockPage, ListView):
+    kinds = ()
+
+    def get_queryset(self):
+        # ponytail: 100 catatan terakhir saja, tambah halaman kalau ada yang butuh lebih
+        return docs().filter(kind__in=self.kinds).order_by("-business_date", "-at")[:100]
+
+
+class DocCreate(StockPage, FormView):
+    def post(self, request, *args, **kwargs):
+        StockBook.lock()  # sebelum isian diperiksa, supaya yang diperiksa masih benar saat ditulis
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        pk = form.cleaned_data["id"]
+        if StockDoc.objects.filter(pk=pk).exists():
+            messages.info(self.request, "Catatan ini sudah tersimpan sebelumnya. Kalau isinya salah, batalkan lalu catat ulang.")
+        else:
+            form.save(self.request.user)
+        return redirect("catatan", pk=pk)
+
+
+class DocDetail(StockPage, TemplateView):
+    template_name = "stock/catatan.html"
+    TABS = {StockDoc.Kind.PURCHASE: "pembelian_list"}
+
+    def get_context_data(self, pk, **kwargs):
+        doc = get_object_or_404(docs(), pk=pk)
+        self.tab = self.TABS[doc.kind]
+        entries = doc.entries.exclude(kind__in=ledger.DERIVED).select_related("item__product", "item__outlet").defer(
+            "item__product__photo", "item__outlet__qris_image").order_by("pk")
+        return super().get_context_data(**{"doc": doc, "entries": entries, "form": PaidForm(doc=doc)} | kwargs)
+
+    def post(self, request, pk):
+        StockBook.lock()  # sebelum catatannya dibaca, supaya yang baru saja dibatalkan orang lain tidak ikut terbayar
+        doc = get_object_or_404(StockDoc, pk=pk)
+        if "cancel" in request.POST:
+            warehouse.cancel(doc, request.user)
+        elif "pay" in request.POST and doc.kind == StockDoc.Kind.PURCHASE and not doc.cancelled_at:
+            form = PaidForm(request.POST, doc=doc)
+            if not form.is_valid():
+                return self.render_to_response(self.get_context_data(pk=pk, form=form))
+            if form.has_changed():
+                StockDoc.objects.filter(pk=pk).update(paid_on=form.cleaned_data["paid_on"])
+                record(AuditLog.Action.UPDATE, doc, f"Pembelian {doc.business_date:%d/%m/%Y} {doc.supplier}".strip() + f" — {form_changes(form)}",
+                       actor=request.user)
+        return redirect("catatan", pk=pk)

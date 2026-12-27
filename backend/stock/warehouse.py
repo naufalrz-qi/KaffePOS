@@ -2,7 +2,20 @@
 from django.utils import timezone
 
 from . import ledger
-from .models import StockBook, StockDoc
+from .models import StockBook, StockDoc, StockEntry
+
+Kind = StockEntry.Kind
+
+
+def _origin(doc):
+    return {"doc": doc, "actor": doc.actor, "business_date": doc.business_date}
+
+
+def purchase(doc, lines):
+    """`lines`: (barang, jumlah, total harga)."""
+    doc.save(force_insert=True)
+    for item, qty, value in lines:
+        ledger.receive(item.pk, Kind.PURCHASE, qty, value, **_origin(doc))
 
 
 def cancel(doc, actor):

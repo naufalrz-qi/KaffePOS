@@ -1,5 +1,6 @@
 """Barang dan buku stok (docs/DESAIN-TEKNIS.md §4 dan §7.6). Jumlah dan nilai hanya diubah lewat stock/ledger.py."""
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -149,6 +150,11 @@ class StockEntry(TenantScoped):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["tenant", "ref"], name="uniq_stock_ref_per_tenant")]
+
+    @property
+    def price_label(self):
+        """Harga per satuan di kejadian ini. Hanya untuk entri yang jumlahnya bukan 0."""
+        return self.item.price_label(Decimal(self.value) / self.qty)
 
 
 class Recipe(TenantScoped):

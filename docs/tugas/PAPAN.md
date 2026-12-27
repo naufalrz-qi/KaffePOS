@@ -7,7 +7,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 8. Papan sebelumnya: `doc
 | T61 | Buku stok mengenal botol jadi dan catatan gudang | C | - | Selesai |
 | T62 | Owner melihat stok botol di gudang dan tiap outlet | B | T61 | Selesai |
 | T63 | Owner menyusun resep dan melihat perkiraan HPP | B | T62 | Selesai |
-| T64 | Owner mencatat pembelian | C | T63 | Siap |
+| T64 | Owner mencatat pembelian | C | T63 | Selesai |
 | T65 | Owner mencatat racik dan mendapat HPP per botol | C | T64 | Siap |
 | T66 | Owner mencatat kirim ke outlet dan retur ke gudang | C | T65 | Siap |
 | T67 | Gerbang gudang | C | T61, T62, T63, T64, T65, T66 | Siap |
@@ -55,4 +55,6 @@ Data:
 - Perbaikan pencarian lewat ID (`backend/core/mssql/`, `backend/tests/test_database.py`, `backend/kaffepos/settings.py`, `docs/DESAIN-TEKNIS.md`) di-commit sebelum T61. T61 membutuhkannya, karena ikut mengubah `backend/tests/test_database.py`.
 - Semua kartu sudah dicoba berurutan di salinan bersih yang memuat perbaikan itu, termasuk semua perintah T67: lebih dari 9.000 langkah acak cocok dengan pembanding, permintaan bersamaan tidak menggandakan atau menghilangkan stok, 33 halaman tanpa salah di 7 ukuran layar, 44 perusakan tertangkap, dan 404 test lulus.
 - Percobaan itu menemukan tiga cacat yang sudah diperbaiki di dalam kartu: botol tidak bisa dibuka karena Django memakai penyaring bahan sebagai bawaan, catatan di hari yang sama tampil tidak menurut waktunya, dan tidak ada test yang menjaga agar menu nonaktif tidak bisa diracik.
+- T64 dilengkapi saat dikerjakan (27 Desember 2026): halaman catatan memegang kunci usaha sebelum catatannya dibaca. Sebelumnya, tanggal bayar yang disimpan tepat saat catatannya dibatalkan orang lain tetap tercatat. Ditemukan pelaksana, dan sekarang ikut dicoba di T67.
+- Sebelum server beta diperbarui: jalankan `backend/tests/test_database.py` dengan ODBC Driver 18 dan SQL Server 2025, pakai database sementara. Perbaikan pencarian lewat ID baru dicoba dengan Driver 17 dan SQL Server 2022.
 - Server beta belum berubah. Pembaruannya menunggu Gerbang lolos, backup, dan izin pemilik.
