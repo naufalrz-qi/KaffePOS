@@ -122,7 +122,8 @@ def cash_moved(device, data):
     shift = shift_for(device, d.shift_id)
     purpose, category = d.purpose if d.direction == "OUT" else "", None
     if purpose == "EXPENSE":
-        category = ExpenseCategory.objects.filter(pk=d.category_id).first()  # yang baru dinonaktifkan owner tetap berlaku
+        # Yang bukan untuk kasir, mis. gaji, dari HP yang daftarnya masih lama: owner yang memilih. Yang baru dinonaktifkan tetap berlaku.
+        category = ExpenseCategory.objects.filter(pk=d.category_id, for_cashier=True).first()
     if not category and purpose not in ("DEPOSIT", "PURCHASE"):
         purpose = ""  # tidak dikenal: uangnya sudah keluar, jadi tetap dicatat dan owner yang memilih jenisnya
     CashMovement.objects.create(id=d.id, shift=shift, staff=staff_for(device, d.staff_id), at=d.at, direction=d.direction,

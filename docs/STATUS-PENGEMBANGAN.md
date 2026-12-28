@@ -96,7 +96,7 @@ Kodenya siap. Yang tersisa butuh akun, alat, atau server milik pemilik:
 | Hal | Dampak | Langkah |
 |---|---|---|
 | Kartu member belum pernah dibuka dari layar utama iPhone/Android asli; baru di Chrome komputer | Kalau iPhone tidak membuka alamat pribadinya, pelanggan harus minta QR baru ke kasir | Uji sebelum kartu dibagikan. Kalau gagal: login no HP + PIN (C-08) |
-| App 1.2.0 belum dicoba di HP asli, baru lewat test dan gambar (dashboard barunya sudah jalan di server beta) | Ketebalan huruf dan kecepatan di HP kasir bisa beda | Pasang di 1 HP kasir, jual tunai, QRIS, dan tukar reward |
+| App 1.2.0 sudah jalan di HP asli, tapi QRIS, tukar reward, dan jualan offline belum terbukti di sana | Ketebalan huruf dan kecepatan di HP kasir bisa beda | Pasang di 1 HP kasir, jual tunai, QRIS, dan tukar reward |
 | Teks S&K dan kebijakan privasi masih draft, belum dicek orang hukum | Risiko UU PDP | Cek sebelum kartu dibagikan |
 | Service `jobs` (stamp hangus, hapus data lama) belum pernah dijalankan di Docker; perintahnya sendiri sudah dites | Stamp tidak hangus otomatis kalau service-nya bermasalah | Lihat lognya sekali setelah server dipasang |
 | Printer Bluetooth belum pernah diuji dengan printer asli; tabel hasil di [printer.md](printer.md) masih kosong | Cetak struk bisa gagal/berantakan di lapangan | Uji 2–3 printer 58/80 mm sebelum pilot |

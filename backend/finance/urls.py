@@ -15,5 +15,5 @@ urlpatterns = [
     path("pengeluaran/<uuid:pk>/batal/", views.ExpenseCancel.as_view(), name="pengeluaran_batal"),
     path("kas-keluar/", views.CashOut.as_view(), name="kas_keluar"),
     path("biaya/", views.CategoryList.as_view(), name="biaya_list"),
-    *crud(ExpenseCategory, ["name", "in_profit", "is_active"], [], "biaya", "Kategori pengeluaran")[1:],  # daftarnya punya halaman sendiri
+    *crud(ExpenseCategory, ["name", "in_profit", "for_cashier", "is_active"], [], "biaya", "Kategori pengeluaran")[1:],  # daftarnya punya halaman sendiri
 ]

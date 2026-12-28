@@ -28,7 +28,7 @@ def baris(html):
 
 def test_kategori_awal_dibuat_sekali(owner_client):
     html = owner_client.get(reverse("biaya_list")).content.decode()
-    assert baris(html)[0] == "Bensin dan parkir Ya Ubah" and baris(html)[-1] == "Cicilan pokok Tidak Ubah"
+    assert baris(html)[0] == "Bensin dan parkir Ya Ya Ubah" and baris(html)[-1] == "Cicilan pokok Tidak Tidak Ubah"
     assert len(baris(html)) == ExpenseCategory.objects.count() == 11
     ExpenseCategory.objects.exclude(name="Gaji").delete()
     owner_client.get(reverse("biaya_list"))
@@ -45,7 +45,7 @@ def test_owner_mengubah_kategori(owner_client):
     assert (gaji.name, gaji.in_profit, gaji.is_active) == ("Gaji dan bonus", True, False)
     assert list(AuditLog.objects.order_by("at").values_list("detail", flat=True)) == [
         "Kategori pengeluaran: Iuran pasar", "Gaji dan bonus — Nama: Gaji → Gaji dan bonus; Aktif: Ya → Tidak"]
-    assert baris(owner_client.get(reverse("biaya_list")).content.decode())[-1] == "Gaji dan bonus Nonaktif Ya Ubah"
+    assert baris(owner_client.get(reverse("biaya_list")).content.decode())[-1] == "Gaji dan bonus Nonaktif Ya Tidak Ubah"
 
 
 def test_menu_keuangan_hanya_untuk_owner(manager_client):
@@ -244,7 +244,8 @@ def test_kasir_memilih_jenisnya_di_hp(client, auth, kasir, tctx):  # noqa: F811
 
     assert catat(purpose="EXPENSE", category_id=str(es.pk)) == ("EXPENSE", es)
     assert catat(purpose="DEPOSIT", category_id=str(es.pk)) == ("DEPOSIT", None) and catat(purpose="PURCHASE") == ("PURCHASE", None)
-    for salah in ({"purpose": "EXPENSE"}, {"purpose": "EXPENSE", "category_id": str(asing.pk)}, {"purpose": "NGAWUR"}, {"purpose": None}):
+    gaji = ExpenseCategory.objects.get(name="Gaji")  # bukan untuk kasir, mis. dari HP yang daftarnya masih lama
+    for salah in ({"purpose": "EXPENSE"}, {"purpose": "EXPENSE", "category_id": str(asing.pk)}, {"purpose": "EXPENSE", "category_id": str(gaji.pk)}, {"purpose": "NGAWUR"}, {"purpose": None}):
         assert catat(**salah) == ("", None)
     assert catat("IN", purpose="EXPENSE", category_id=str(es.pk)) == ("", None)
 
@@ -264,11 +265,12 @@ def test_jenis_yang_rusak_tidak_menolak_kasnya(client, auth, kasir, jenis):  # n
 def test_kategori_dikirim_ke_hp(owner_client, auth, tctx):
     kirim = lambda versi=0: owner_client.get(f"/api/v1/sync/master?version={versi}", **auth).json()  # noqa: E731
     nama = [k["name"] for k in kirim()["snapshot"]["expense_categories"]]
-    assert nama == ["Bensin dan parkir", "Gaji", "Lain-lain", "Listrik, air, dan gas", "Perbaikan", "Perlengkapan", "Promosi", "Sewa tempat"]
+    assert nama == ["Bensin dan parkir", "Lain-lain", "Listrik, air, dan gas", "Perbaikan", "Perlengkapan"]  # tanpa gaji, sewa, dan promosi
     versi = kirim()["version"]
     assert kirim(versi)["changed"] is False
-    owner_client.post(reverse("biaya_update", args=[ExpenseCategory.objects.get(name="Gaji").pk]), {"name": "Gaji", "in_profit": "on"})  # dinonaktifkan
-    assert "Gaji" not in [k["name"] for k in kirim(versi)["snapshot"]["expense_categories"]]
+    ubah = lambda nama, **isi: owner_client.post(reverse("biaya_update", args=[ExpenseCategory.objects.get(name=nama).pk]), {"name": nama, "in_profit": "on"} | isi)  # noqa: E731
+    ubah("Perbaikan", for_cashier="on"), ubah("Promosi", for_cashier="on", is_active="on")  # yang satu dinonaktifkan, yang satu dibuka untuk kasir
+    assert [k["name"] for k in kirim(versi)["snapshot"]["expense_categories"]] == ["Bensin dan parkir", "Lain-lain", "Listrik, air, dan gas", "Perlengkapan", "Promosi"]
 
 
 def test_kas_keluar_usaha_lain_tidak_tersentuh(owner_client, ambil):

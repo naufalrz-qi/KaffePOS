@@ -52,8 +52,8 @@ def build_snapshot(device):
                              "options": [{"id": str(o.id), "name": o.name, "price_delta": o.price_delta}
                                          for o in g.options.all() if o.is_active]}
                             for g in ModifierGroup.objects.prefetch_related("options")],
-        # Jenis kas keluar yang bisa dipilih kasir. Yang bukan biaya usaha, mis. ambil pribadi, tetap dipilih owner di dashboard.
-        "expense_categories": [{"id": str(c.id), "name": c.name} for c in ExpenseCategory.ready().filter(is_active=True, in_profit=True)],
+        # Jenis kas keluar yang bisa dipilih kasir: hanya operasional. Yang lain, mis. gaji, dicatat owner di dashboard.
+        "expense_categories": [{"id": str(c.id), "name": c.name} for c in ExpenseCategory.ready().filter(is_active=True, for_cashier=True)],
         "payment_methods": [m for m in tenant.payment_methods.split(",") if m],
         "card_base_url": settings.CARD_BASE_URL,
         "stamp_rule": _stamp_rule(),

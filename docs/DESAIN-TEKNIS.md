@@ -178,7 +178,7 @@ KaffePOS/
 
 | Tabel | Kolom utama | Kunci / index |
 |---|---|---|
-| `finance_expensecategory` | name, in_profit (mati = hanya masuk arus kas), is_active | — |
+| `finance_expensecategory` | name, in_profit (mati = hanya masuk arus kas), for_cashier (muncul di HP kasir), is_active | — |
 | `finance_expense` | business_date, category_id, outlet_id (NULL = Umum), amount, note, actor_id, at, cancelled_at | index (tenant, business_date) |
 
 Kategori awal dibuat saat halaman Keuangan pertama kali dibuka, dengan ID = UUIDv5 dari ID usaha dan namanya.
@@ -242,7 +242,7 @@ Jika tidak berubah: `{"changed": false, "version": 41, "server_time": "…", "mi
 }}
 ```
 - Isinya hanya produk aktif yang tersedia di outlet itu, dan staf aktif yang punya akses ke outlet itu (owner selalu ikut).
-- `expense_categories` = kategori pengeluaran aktif yang masuk laba rugi, untuk jenis kas keluar. Yang bukan biaya usaha, mis. ambil pribadi, tidak dikirim.
+- `expense_categories` = kategori pengeluaran aktif yang ditandai "Bisa dipilih kasir", untuk jenis kas keluar. Awalnya hanya operasional; gaji, sewa, promosi, dan yang bukan biaya usaha tidak dikirim.
 - `payment_methods` = metode aktif dari profil usaha (PRD M-06). `outlet.qris_image` dan `business.logo` ikut snapshot sebagai base64 supaya tetap tampil saat offline; jika snapshot membesar, pindahkan seperti foto produk.
 - `products[].photo` hanya hash isi fotonya. Byte-nya diambil lewat `GET /products/{id}/photo`, dan hanya untuk hash yang belum ada di HP.
 - Server membaca `master_version` **sebelum** mengambil data. Jika ada perubahan di antara keduanya, HP mendapat data yang lebih baru dengan label versi lama, lalu mengunduh ulang di siklus berikutnya. Jadi tidak ada perubahan yang terlewat.

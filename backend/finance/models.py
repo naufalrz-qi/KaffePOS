@@ -11,14 +11,17 @@ from core.tenancy import TenantScoped, current_tenant_id
 
 
 class ExpenseCategory(TenantScoped):
-    # (nama, masuk laba rugi). Dipakai sekali, saat usaha ini belum punya kategori sama sekali
-    DEFAULTS = [("Gaji", True), ("Sewa tempat", True), ("Listrik, air, dan gas", True), ("Bensin dan parkir", True), ("Perlengkapan", True),
-                ("Perbaikan", True), ("Promosi", True), ("Lain-lain", True), ("Ambil pribadi", False), ("Cicilan pokok", False), ("Beli alat", False)]
+    # (nama, masuk laba rugi, bisa dipilih kasir). Dipakai sekali, saat usaha ini belum punya kategori sama sekali
+    DEFAULTS = [("Gaji", True, False), ("Sewa tempat", True, False), ("Listrik, air, dan gas", True, True), ("Bensin dan parkir", True, True),
+                ("Perlengkapan", True, True), ("Perbaikan", True, True), ("Promosi", True, False), ("Lain-lain", True, True),
+                ("Ambil pribadi", False, False), ("Cicilan pokok", False, False), ("Beli alat", False, False)]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
     name = models.CharField("Nama", max_length=40)
     in_profit = models.BooleanField("Masuk laba rugi", default=True,
                                     help_text="Matikan untuk uang keluar yang bukan biaya usaha, misalnya ambil pribadi atau cicilan pokok.")
+    for_cashier = models.BooleanField("Bisa dipilih kasir", default=False,
+                                      help_text="Muncul sebagai jenis kas keluar di HP kasir. Nyalakan hanya untuk keperluan operasional.")
     is_active = models.BooleanField("Aktif", default=True, help_text="Yang nonaktif tidak bisa dipilih lagi. Catatan lamanya tetap dihitung.")
 
     class Meta:
@@ -35,8 +38,9 @@ class ExpenseCategory(TenantScoped):
     def ready(cls):
         """Kategori usaha ini. Yang belum punya dibuatkan daftar awalnya, dengan ID tetap supaya tidak bisa kembar."""
         if not cls.objects.exists():
-            for name, in_profit in cls.DEFAULTS:
-                cls.objects.get_or_create(pk=uuid.uuid5(current_tenant_id(), name), defaults={"name": name, "in_profit": in_profit})
+            for name, in_profit, for_cashier in cls.DEFAULTS:
+                cls.objects.get_or_create(pk=uuid.uuid5(current_tenant_id(), name),
+                                          defaults={"name": name, "in_profit": in_profit, "for_cashier": for_cashier})
         return cls.objects.all()
 
 
