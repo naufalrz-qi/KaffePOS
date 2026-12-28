@@ -1,19 +1,85 @@
 """Halaman keuangan di dashboard. Hanya owner, karena menampilkan harga modal dan laba."""
-from django.views.generic import ListView
+from datetime import timedelta
 
+from django.contrib import messages
+from django.db.models import Q, Sum
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.views.generic import FormView, ListView, TemplateView, View
+
+from core.audit import record
+from core.models import AuditLog
 from dashboard.views import OwnerRequired
+from reports.filters import presets
 
-from .models import ExpenseCategory
+from .forms import ExpenseForm, FinanceFilter
+from .models import Expense, ExpenseCategory
+
+ROWS = 200  # baris terbanyak di satu halaman
 
 
 class FinancePage(OwnerRequired):
     """Halaman di menu Keuangan. `tab` adalah tautan yang ditandai di finance/base.html."""
-    tab = "biaya_list"
-    tabs = [("biaya_list", "Kategori")]
+    tab = "pengeluaran_list"
+    tabs = [("pengeluaran_list", "Pengeluaran"), ("biaya_list", "Kategori")]
+
+
+class FilteredPage(FinancePage, TemplateView):
+    """Halaman dengan filter tanggal dan outlet. Tanpa pilihan, yang tampil bulan ini."""
+
+    def get_context_data(self, **kwargs):
+        today, data = timezone.localdate(), self.request.GET.copy()
+        data.setdefault("dari", today.replace(day=1).isoformat())
+        data.setdefault("sampai", today.isoformat())
+        last = today.replace(day=1) - timedelta(1)
+        form = FinanceFilter(data, self.request.user)
+        context = super().get_context_data(form=form, query=data.urlencode(), **kwargs,
+                                           presets=[*presets(today), ("Bulan lalu", last.replace(day=1), last)])
+        return context | (self.figures(form, **form.cleaned_data) if form.is_valid() else {})
+
+    def figures(self, form, dari, sampai, outlet):
+        """Isi halaman untuk filter yang sah."""
+        raise NotImplementedError
+
+
+class ExpenseList(FilteredPage):
+    template_name = "finance/pengeluaran_list.html"
+
+    def figures(self, form, dari, sampai, outlet):
+        found = Expense.objects.filter(business_date__range=(dari, sampai))
+        if outlet:
+            found = found.filter(outlet=outlet)
+        rows = found.select_related("category", "outlet", "actor").defer("outlet__qris_image").order_by("-business_date", "-at")[:ROWS + 1]
+        return {"rows": rows[:ROWS], "more": len(rows) > ROWS, "total": found.aggregate(n=Sum("amount", filter=Q(cancelled_at=None)))["n"] or 0}
+
+
+class ExpenseCreate(FinancePage, FormView):
+    template_name = "finance/pengeluaran_form.html"
+    form_class = ExpenseForm
+    success_url = reverse_lazy("pengeluaran_list")
+
+    def form_valid(self, form):
+        if form.save(self.request.user):
+            messages.info(self.request, "Pengeluaran tersimpan.")
+        else:
+            messages.info(self.request, "Pengeluaran ini sudah tersimpan sebelumnya. Kalau isinya salah, batalkan lalu catat ulang.")
+        return super().form_valid(form)
+
+
+class ExpenseCancel(FinancePage, View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        expense = get_object_or_404(Expense.objects.select_related("category"), pk=pk)
+        if Expense.objects.filter(pk=pk, cancelled_at=None).update(cancelled_at=timezone.now()):
+            record(AuditLog.Action.UPDATE, expense, f"Pengeluaran {expense}: dibatalkan", actor=request.user)
+        return redirect(f"{reverse('pengeluaran_list')}?{request.GET.urlencode()}")
 
 
 class CategoryList(FinancePage, ListView):
     template_name = "finance/biaya_list.html"
+    tab = "biaya_list"
 
     def get_queryset(self):
         return ExpenseCategory.ready().order_by("-is_active", "-in_profit", "name")

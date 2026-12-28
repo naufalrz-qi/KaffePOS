@@ -1,0 +1,6 @@
+{% extends "finance/base.html" %}
+{% block isi %}
+<h2>Catat pengeluaran</h2>
+<p><small>Beli bahan dicatat di <a href="{% url 'pembelian_create' %}">Pembelian</a>, bukan di sini, supaya biayanya tidak terhitung dua kali.</small></p>
+<form method="post">{% csrf_token %}{{ form.as_div }}<button type="submit">Simpan</button></form>
+{% endblock %}

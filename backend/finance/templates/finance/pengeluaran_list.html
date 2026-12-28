@@ -1,0 +1,16 @@
+{% extends "finance/base.html" %}{% load rupiah %}
+{% block isi %}
+<h2>Pengeluaran</h2>
+<p><a href="{% url 'pengeluaran_create' %}" role="button">Catat pengeluaran</a></p>
+{% include "reports/_filter.html" %}
+{% if rows is not None %}
+<p>Total: <strong>Rp{{ total|rupiah }}</strong></p>
+{% if more %}<p><small>Baru {{ rows|length }} catatan terbaru yang tampil. Persempit tanggalnya untuk melihat yang lain.</small></p>{% endif %}
+<div class="overflow-auto"><table><thead><tr><th class="barang">Kategori</th><th class="angka">Jumlah</th><th>Tanggal</th><th class="barang">Outlet</th><th></th></tr></thead><tbody>
+{% for e in rows %}<tr><td class="barang">{{ e.category.name }}{% if e.note %}<br><small>{{ e.note }}</small>{% endif %}{% if e.cancelled_at %} <mark class="info">Dibatalkan</mark>{% endif %}</td>
+<td class="angka">{{ e.amount|rupiah }}</td><td>{{ e.business_date|date:"d/m/Y" }}<br><small>{{ e.actor.display_name }}</small></td><td class="barang">{{ e.outlet.name|default:"Umum" }}</td>
+<td>{% if not e.cancelled_at %}<form method="post" action="{% url 'pengeluaran_batal' e.pk %}?{{ query }}" onsubmit="return confirm('Batalkan pengeluaran ini?')">{% csrf_token %}<button class="secondary">Batalkan</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5">Belum ada pengeluaran di tanggal ini.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% endblock %}
