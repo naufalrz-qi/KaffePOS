@@ -6,6 +6,7 @@ from . import views
 from .models import ExpenseCategory
 
 urlpatterns = [
+    path("keuangan/", views.Profit.as_view(), name="keuangan"),
     path("pengeluaran/", views.ExpenseList.as_view(), name="pengeluaran_list"),
     path("pengeluaran/baru/", views.ExpenseCreate.as_view(), name="pengeluaran_create"),
     path("pengeluaran/<uuid:pk>/batal/", views.ExpenseCancel.as_view(), name="pengeluaran_batal"),

@@ -7,11 +7,14 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from catalog.models import Category, Product
 from core.models import AuditLog, Outlet, Tenant
 from core.tenancy import tenant_context
 from finance.models import Expense, ExpenseCategory
-from sales.models import CashMovement
-from tests.factories import make_shift, make_staff
+from sales.models import CashMovement, Sale, SaleItem
+from stock import ledger, warehouse
+from stock.models import Item, StockDoc, StockEntry
+from tests.factories import make_sale, make_shift, make_staff
 from tests.test_api_push import cash_moved, kasir, push, shift_opened  # noqa: F401
 
 HARI = timezone.localdate()
@@ -223,3 +226,91 @@ def test_kas_keluar_usaha_lain_tidak_tersentuh(owner_client, ambil):
     CashMovement.objects.filter(pk=punya.pk).update(tenant=lain)
     owner_client.post(reverse("kas_keluar"), {f"jenis_{punya.pk.hex}": "DEPOSIT", f"initial-jenis_{punya.pk.hex}": ""})
     assert CashMovement.all_tenants.get(pk=punya.pk).purpose == "" and "es batu" not in teks(owner_client.get(reverse("kas_keluar")))
+
+
+def jual(shift, total, hpp, **lain):
+    """Transaksi satu item dengan HPP `hpp`. None = belum diketahui."""
+    sale = make_sale(shift, total, **lain)
+    sale.items.update(cost=hpp)
+    return sale
+
+
+def laba(client, **saring):
+    """{judul baris: isi kolomnya} di halaman Laba rugi, dan judul kolomnya di kunci ''."""
+    r = client.get(reverse("keuangan"), saring)
+    assert r.status_code == 200
+    rows = {row["label"]: row["cells"] for row in r.context["p"]["rows"]}
+    return rows | {"": r.context["p"]["columns"]}
+
+
+def test_laba_rugi_dari_semua_sumber(owner_client, owner, tctx, outlet, ambil):
+    """Angka harapannya dihitung tangan."""
+    kemang = Outlet.objects.create(code="KMG", name="Kemang")
+    Outlet.objects.create(code="LMA", name="Outlet lama", is_active=False)
+    andi = make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=HARI, counted=95_000, expected=100_000)
+    budi = make_shift(kemang, make_staff(tctx, kemang, "Budi"), day=HARI, closed=False, counted=1, expected=100_000)
+    Sale.objects.filter(pk=jual(andi, 110_000, 40_000).pk).update(tax_total=10_000)
+    jual(andi, 50_000, 20_000, voided=True)
+    jual(budi, 50_000, 30_000)
+    es = Item.bottle(Product.objects.create(category=Category.objects.create(name="K"), name="Es", price=1), outlet)
+    gudang = Item.bottle(es.product)
+    for barang in (es, gudang):
+        ledger.receive(barang.pk, "OPENING", 10, 80_000)
+    catat = lambda jenis, tempat: StockDoc(kind=jenis, business_date=HARI, outlet=tempat, actor=owner)  # noqa: E731
+    warehouse.waste(catat("WASTE", outlet), [(es, 1)])
+    warehouse.count(catat("COUNT", outlet), [(es, 7, None)])  # tercatat 9
+    warehouse.waste(catat("WASTE", None), [(gudang, 1)])
+    salah = catat("WASTE", outlet)
+    warehouse.waste(salah, [(es, 5)])
+    warehouse.cancel(salah, owner)
+    StockEntry.objects.create(item=es, business_date=HARI, kind="COST_FIX", qty=0, value=-500, ref="uji")
+    kategori = {k.name: k for k in ExpenseCategory.ready()}
+    for nama, tempat, jumlah in (("Gaji", None, 20_000), ("Bensin dan parkir", outlet, 3_000), ("Beli alat", outlet, 900_000)):
+        Expense.objects.create(business_date=HARI, category=kategori[nama], outlet=tempat, amount=jumlah, actor=owner)
+    Expense.objects.create(business_date=HARI, category=kategori["Gaji"], amount=70_000, actor=owner, cancelled_at=timezone.now())
+    ambil(2_000, dari=andi, purpose="EXPENSE", category=kategori["Bensin dan parkir"])
+    ambil(400_000, dari=andi, purpose="EXPENSE", category=kategori["Ambil pribadi"])
+    ambil(500_000, dari=andi, purpose="DEPOSIT"), ambil(600_000, dari=andi, purpose="PURCHASE")
+    assert laba(owner_client) == {
+        "": ["Total", "Gerobak Sudirman", "Kemang", "Umum"],
+        "Penjualan bersih": [150_000, 100_000, 50_000, 0], "HPP terjual": [-70_000, -40_000, -30_000, 0],
+        "Laba kotor": [80_000, 60_000, 20_000, 0], "Margin kotor": ["53%", "60%", "40%", "-"],
+        "Rusak dan selisih stok": [-32_000, -24_000, 0, -8_000], "Koreksi HPP": [-500, -500, 0, 0], "Selisih kas shift": [-5_000, -5_000, 0, 0],
+        "Bensin dan parkir": [-5_000, -5_000, 0, 0], "Gaji": [-20_000, 0, 0, -20_000],
+        "Laba bersih": [17_500, 25_500, 20_000, -28_000]}
+    html = owner_client.get(reverse("keuangan")).content.decode()
+    assert "<dt>Laba bersih</dt><dd>Rp17.500</dd>" in html and "<dt>Pengeluaran</dt><dd>Rp25.000</dd>" in html and 'class="peringatan"' not in html
+    satu = laba(owner_client, outlet=outlet.pk)
+    assert satu[""] == ["Gerobak Sudirman"] and satu["Laba bersih"] == [25_500] and "Gaji" not in satu
+
+
+def test_stok_awal_dari_hitungan_bukan_keuntungan(owner_client, owner, outlet):
+    es = Item.bottle(Product.objects.create(category=Category.objects.create(name="K"), name="Es", price=1), outlet)
+    warehouse.count(StockDoc(kind="COUNT", business_date=HARI, outlet=outlet, actor=owner), [(es, 30, 8_000)])
+    assert laba(owner_client)["Rusak dan selisih stok"] == [0, 0, 0]
+
+
+def test_peringatan_laba_rugi(owner_client, owner, tctx, outlet, ambil):
+    shift = make_shift(outlet, make_staff(tctx, outlet, "Budi"), day=HARI)
+    jual(shift, 36_000, None, items=(("Es Kopi Susu", "Kopi", 2),))
+    SaleItem.objects.filter(sale=jual(shift, 0, 7_955)).update(is_reward=True)
+    jual(shift, 10_000, 4_000)
+    ambil(15_000), ambil(20_000), ambil(9_000, arah="IN")
+    r = owner_client.get(reverse("keuangan"))
+    assert "2 kas keluar (Rp35.000) belum dipilih jenisnya" in teks(r) and "2 item terjual tanpa HPP" in teks(r)
+    assert "termasuk menu gratis Rp7.955" in teks(r) and laba(owner_client)["Laba bersih"] == [34_045, 34_045, 0]
+    Expense.objects.create(business_date=HARI, category=ExpenseCategory.ready().get(name="Gaji"), amount=36_000, actor=owner)
+    assert "Laba bersih -Rp1.955" in teks(owner_client.get(reverse("keuangan")))
+    tautan = re.search(r'href="([^"]+belum=on)"', r.content.decode())[1].replace("&amp;", "&")
+    assert f"dari={HARI.replace(day=1)}&sampai={HARI}" in tautan and len(owner_client.get(tautan).context["kinds"].rows) == 2
+
+
+def test_laba_rugi_kosong_dan_filter_salah(owner_client, tctx, outlet):
+    assert laba(owner_client)["Laba bersih"] == [0, 0, 0] and laba(owner_client)["Margin kotor"] == ["-", "-", "-"]
+    tutup = Outlet.objects.create(code="LMA", name="Outlet lama", is_active=False)
+    assert "Outlet lama" not in laba(owner_client)[""] and laba(owner_client, outlet=tutup.pk)["Laba bersih"] == [0]
+    jual(make_shift(tutup, make_staff(tctx, tutup, "Budi"), day=HARI), 10_000, 10_000)
+    assert "Outlet lama" in laba(owner_client)[""]  # labanya nol, tetapi ada penjualannya
+    r = owner_client.get(reverse("keuangan"), {"dari": HARI, "sampai": HARI - timedelta(1)})
+    assert "harus sebelum" in teks(r) and "Laba bersih" not in teks(r)
+    assert owner_client.get(reverse("keuangan"), {"outlet": uuid.uuid4()}).status_code == 404

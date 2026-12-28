@@ -15,6 +15,7 @@ from dashboard.views import OwnerRequired
 from reports.filters import presets
 from sales.models import CashMovement
 
+from . import queries as q
 from .forms import CashOutFilter, CashOutForm, ExpenseForm, FinanceFilter
 from .models import Expense, ExpenseCategory
 
@@ -23,8 +24,8 @@ ROWS = 200  # baris terbanyak di satu halaman
 
 class FinancePage(OwnerRequired):
     """Halaman di menu Keuangan. `tab` adalah tautan yang ditandai di finance/base.html."""
-    tab = "pengeluaran_list"
-    tabs = [("pengeluaran_list", "Pengeluaran"), ("kas_keluar", "Kas keluar"), ("biaya_list", "Kategori")]
+    tab = "keuangan"
+    tabs = [("keuangan", "Laba rugi"), ("pengeluaran_list", "Pengeluaran"), ("kas_keluar", "Kas keluar"), ("biaya_list", "Kategori")]
 
 
 class FilteredPage(FinancePage, TemplateView):
@@ -46,8 +47,16 @@ class FilteredPage(FinancePage, TemplateView):
         raise NotImplementedError
 
 
+class Profit(FilteredPage):
+    template_name = "finance/laba_rugi.html"
+
+    def figures(self, form, dari, sampai, outlet):
+        return {"p": q.profit([outlet] if outlet else list(form.allowed.defer("qris_image")), dari, sampai, general=not outlet)}
+
+
 class ExpenseList(FilteredPage):
     template_name = "finance/pengeluaran_list.html"
+    tab = "pengeluaran_list"
 
     def figures(self, form, dari, sampai, outlet):
         found = Expense.objects.filter(business_date__range=(dari, sampai))
@@ -59,6 +68,7 @@ class ExpenseList(FilteredPage):
 
 class ExpenseCreate(FinancePage, FormView):
     template_name = "finance/pengeluaran_form.html"
+    tab = "pengeluaran_list"
     form_class = ExpenseForm
     success_url = reverse_lazy("pengeluaran_list")
 

@@ -506,6 +506,23 @@ Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan 
 - **Stok awal** bisa diisi selama bukunya kosong, atau setelah stok awal yang lama dibatalkan, walaupun sebagian barangnya sudah terpakai.
 - `stock_item` bukan data master untuk HP, jadi perubahan stok tidak menaikkan `master_version` (§3.4).
 
+### 7.7 Laba rugi
+Kode: `finance/queries.py`. Tidak ada tabel ringkasan: angkanya selalu dihitung dari transaksi, buku stok, shift, dan pengeluaran. Jadi void atau pembatalan yang dilakukan belakangan mengubah laba di tanggal aslinya.
+
+| Baris | Asal | Kolom |
+|---|---|---|
+| Penjualan bersih | `total − tax_total` transaksi selesai, sama dengan omzet sebelum pajak (PRD §8.4) | Outlet |
+| HPP terjual | `sales_saleitem.cost` transaksi selesai. Yang NULL dihitung 0, dan jumlah itemnya disebutkan | Outlet |
+| Rusak dan selisih stok | Entri WASTE dan COUNT dari catatan yang tidak dibatalkan. OPENING dari hitungan pertama tidak ikut | Lokasi barang, gudang = Umum |
+| Koreksi HPP | Semua entri COST_FIX | Lokasi barang, gudang = Umum |
+| Selisih kas shift | `counted_cash − expected_cash` shift yang sudah ditutup | Outlet |
+| Pengeluaran per kategori | `finance_expense` yang tidak dibatalkan, ditambah kas keluar berjenis EXPENSE. Hanya kategori yang masuk laba rugi | Outlet, tanpa outlet = Umum |
+
+- Tanggalnya selalu tanggal bisnis. Kas keluar mengikuti tanggal shift-nya.
+- Setoran ke owner dan beli bahan tidak pernah masuk. Biaya bahan baru muncul sebagai HPP saat botolnya terjual, atau sebagai rusak dan selisih.
+- Kas keluar yang jenisnya belum dipilih tidak dihitung, dan disebutkan jumlahnya.
+- Pemeriksaan silang: selama tidak ada HPP manual dan tambahan HPP modifier, `HPP + rusak + selisih + koreksi = stok awal + pembelian − nilai stok sekarang`.
+
 ## 8. Web
 
 ### 8.1 Dashboard (`app.<domain>`)
@@ -526,6 +543,7 @@ Django templates + satu file CSS ringan tanpa proses build (Pico.css). Tanpa HTM
 | `/kirim/`, `/kirim/baru/<id outlet>/`, `/retur/baru/<id outlet>/` | Kirim botol ke outlet dan retur ke gudang; hanya owner |
 | `/hitung/`, `/hitung/baru/`, `/hitung/baru/<id outlet>/` | Hitung stok di gudang (hanya owner) atau satu outlet. Manager hanya outletnya, tanpa nilai rupiah |
 | `/rusak/baru/`, `/rusak/baru/<id outlet>/` | Barang rusak di gudang (hanya owner) atau satu outlet; daftarnya di `/hitung/`. Manager hanya outletnya |
+| `/keuangan/` | Laba rugi per outlet dan Umum (§7.7), dengan peringatan kas keluar yang belum dipilih jenisnya dan item tanpa HPP; hanya owner |
 | `/pengeluaran/`, `/pengeluaran/baru/`, `/pengeluaran/<id>/batal/` | Pengeluaran per tanggal dan outlet. Salah catat dibatalkan, dan pembatalannya masuk audit log; hanya owner |
 | `/kas-keluar/` | Memilih jenis tiap kas keluar dari HP: satu kategori pengeluaran, setoran ke owner, atau beli bahan; perubahannya masuk audit log; hanya owner |
 | `/biaya/`, `/biaya/baru/`, `/biaya/<id>/` | Kategori pengeluaran, dan mana yang masuk laba rugi; perubahannya masuk audit log; hanya owner |
