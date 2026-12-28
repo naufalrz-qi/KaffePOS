@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.db.models import Max, Q, Sum
 
-from .models import Item, StockEntry
+from .models import Item, StockDoc, StockEntry
 
 Kind = StockEntry.Kind
 GONE = Q(doc__cancelled_at__isnull=False) & ~Q(kind=Kind.COST_FIX)  # isi catatan yang dibatalkan, beserta entri pembatalnya
@@ -79,3 +79,50 @@ def card(item, dari, sampai):
             qty, value = qty + row["qty"], value + row["value"]
         row |= {"left": qty, "worth": value}
     return {"first": first, "rows": rows, "last": (qty, value)}
+
+
+def purchases(dari, sampai):
+    """Pembelian yang tidak dibatalkan: per barang beserta riwayat harganya, dan per pemasok."""
+    bought = StockEntry.objects.filter(kind=Kind.PURCHASE, doc__cancelled_at=None, business_date__range=(dari, sampai)).select_related(
+        "item__product", "item__outlet", "doc").defer("item__product__photo", "item__outlet__qris_image").order_by("business_date", "pk")
+    goods, shops = {}, {}
+    for entry in bought:
+        good = goods.setdefault(entry.item_id, {"item": entry.item, "name": str(entry.item), "times": 0, "qty": 0, "value": 0, "prices": []})
+        good["times"] += 1
+        good["qty"] += entry.qty
+        good["value"] += entry.value
+        good["prices"].append(Decimal(entry.value) / entry.qty)
+        shop = shops.setdefault(entry.doc.supplier.casefold(), {"docs": set(), "value": 0, "unpaid": 0})  # "toko jaya" dan "Toko Jaya" satu pemasok
+        shop["name"] = entry.doc.supplier or "Tanpa nama"
+        shop["docs"].add(entry.doc_id)
+        shop["value"] += entry.value
+        shop["unpaid"] += entry.value if entry.doc.paid_on is None else 0
+    for good in goods.values():
+        prices, label = good["prices"], good["item"].price_label
+        good |= {"average": price(good["item"], good["qty"], good["value"]), "low": label(min(prices)), "high": label(max(prices)), "last": label(prices[-1])}
+    by_value = {"key": lambda row: (-row["value"], row["name"].lower())}
+    return {"goods": sorted(goods.values(), **by_value), "shops": sorted(shops.values(), **by_value),
+            "total": sum(shop["value"] for shop in shops.values()), "unpaid": sum(shop["unpaid"] for shop in shops.values())}
+
+
+def batches(dari, sampai):
+    """Catatan racik yang tidak dibatalkan, yang lama dulu. `made` = botol yang jadi, `cost` = biaya bahannya."""
+    result = Q(entries__kind=Kind.COOK)
+    return StockDoc.objects.filter(kind=StockDoc.Kind.COOK, cancelled_at=None, business_date__range=(dari, sampai)).select_related("product", "actor").defer(
+        "product__photo").annotate(made=Sum("entries__qty", filter=result), cost=Sum("entries__value", filter=result)).order_by("business_date", "at")
+
+
+def cooking(dari, sampai):
+    """Hasil racik per menu dibanding takaran resepnya, dan HPP per botolnya."""
+    menus = {}
+    for doc in batches(dari, sampai):
+        row = menus.setdefault(doc.product_id, {"name": doc.product.name, "times": 0, "planned": 0, "made": 0, "cost": 0, "prices": []})
+        row["times"] += 1
+        row["planned"] += doc.planned
+        row["made"] += doc.made
+        row["cost"] += doc.cost
+        row["prices"].append(doc.cost / doc.made)
+    for row in menus.values():
+        row |= {"yield": f"{round(100 * row['made'] / row['planned'])}%", "average": round(row["cost"] / row["made"]),
+                "low": round(min(row["prices"])), "high": round(max(row["prices"])), "last": round(row["prices"][-1])}
+    return sorted(menus.values(), key=lambda row: row["name"].lower())

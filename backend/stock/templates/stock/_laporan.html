@@ -1,0 +1,1 @@
+<nav aria-label="Jenis laporan"><ul>{% for alamat, label in view.pages %}<li><a href="{% url alamat %}?{{ query }}"{% if alamat == view.page %} aria-current="page"{% endif %}>{{ label }}</a></li>{% endfor %}</ul></nav>

@@ -1,0 +1,25 @@
+{% extends "stock/base.html" %}{% load rupiah %}
+{% block isi %}
+{% include "stock/_laporan.html" %}
+<h2>Laporan pembelian</h2>
+{% include "reports/_filter.html" %}
+{% if b %}
+{% if b.goods %}
+<article>
+  <dl class="ringkas">
+    <div><dt>Total belanja</dt><dd>{{ b.total|uang }}</dd></div>
+    <div><dt>Belum dibayar</dt><dd>{{ b.unpaid|uang }}</dd></div>
+  </dl>
+</article>
+<h3>Per barang</h3>
+<div class="overflow-auto"><table><thead><tr><th class="barang">Barang</th><th class="angka">Total</th><th class="angka">Jumlah</th><th class="angka">Berapa kali</th><th class="angka">Harga rata-rata</th><th class="angka">Termurah</th><th class="angka">Termahal</th><th class="angka">Terakhir</th></tr></thead><tbody>
+{% for r in b.goods %}<tr><td class="barang"><a href="{% url 'bahan_kartu' r.item.pk %}?{{ query }}">{{ r.name }}</a></td><td class="angka">{{ r.value|rupiah }}</td><td class="angka">{{ r.qty|rupiah }} {{ r.item.unit }}</td><td class="angka">{{ r.times|rupiah }}</td><td class="angka">{{ r.average }}</td><td class="angka">{{ r.low }}</td><td class="angka">{{ r.high }}</td><td class="angka">{{ r.last }}</td></tr>
+{% endfor %}</tbody></table></div>
+<h3>Per pemasok</h3>
+<div class="overflow-auto"><table><thead><tr><th class="barang">Beli di</th><th class="angka">Total</th><th class="angka">Berapa kali</th><th class="angka">Belum dibayar</th></tr></thead><tbody>
+{% for r in b.shops %}<tr><td class="barang">{{ r.name }}</td><td class="angka">{{ r.value|rupiah }}</td><td class="angka">{{ r.docs|length }}</td><td class="angka">{{ r.unpaid|rupiah }}</td></tr>
+{% endfor %}</tbody></table></div>
+<p><small>Dihitung di tanggal belinya, bukan tanggal bayarnya.</small></p>
+{% else %}<p>Belum ada pembelian di rentang ini.</p>{% endif %}
+{% endif %}
+{% endblock %}

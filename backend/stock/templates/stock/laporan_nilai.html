@@ -1,5 +1,6 @@
 {% extends "stock/base.html" %}{% load rupiah %}
 {% block isi %}
+{% include "stock/_laporan.html" %}
 <h2>Nilai stok</h2>
 {% include "reports/_filter.html" %}
 {% if n %}

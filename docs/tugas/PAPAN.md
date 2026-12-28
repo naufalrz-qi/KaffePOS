@@ -8,7 +8,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 11 dan bagian 5. Papan se
 | T91 | Arus kas per outlet | C | T90 | Selesai |
 | T92 | Nilai stok di akhir satu tanggal | C | T91 | Selesai |
 | T93 | Kartu stok satu barang per tanggal | C | T92 | Selesai |
-| T94 | Laporan pembelian dan racik | C | T93 | Siap |
+| T94 | Laporan pembelian dan racik | C | T93 | Selesai |
 | T95 | Laporan rusak dan selisih stok | C | T94 | Siap |
 | T96 | Unduh Excel untuk Keuangan dan Stok | C | T95 | Siap |
 | T97 | Gerbang arus kas dan laporan | C | T90, T91, T92, T93, T94, T95, T96 | Siap |

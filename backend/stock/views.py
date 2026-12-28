@@ -425,9 +425,15 @@ class WasteCreate(ReportAccess, AtPlace, DocCreate):
         return super().get_context_data(title=f"Barang rusak {self.place}", kosong="Belum ada barang di sini.", **kwargs)
 
 
-class ValueReport(StockPage, PeriodPage):
-    template_name = "stock/laporan_nilai.html"
+class StockReport(StockPage, PeriodPage):
+    """Halaman di tab Laporan. `page` adalah tautan yang ditandai di stock/_laporan.html."""
     tab = "stok_nilai"
+    pages = [("stok_nilai", "Nilai stok"), ("stok_beli", "Pembelian"), ("stok_racik", "Racik")]
+
+
+class ValueReport(StockReport):
+    template_name = "stock/laporan_nilai.html"
+    page = "stok_nilai"
 
     def figures(self, form, dari, sampai, outlet):
         return {"n": reports.worth(form.chosen, dari, sampai, general=not outlet), "sampai": sampai}
@@ -447,3 +453,21 @@ class ItemCard(StockPage, PeriodPage):
 
     def figures(self, form, dari, sampai):
         return {"card": reports.card(self.item, dari, sampai)}
+
+
+class PurchaseReport(StockReport):
+    template_name = "stock/laporan_beli.html"
+    page = "stok_beli"
+    filter_class = DateFilter
+
+    def figures(self, form, dari, sampai):
+        return {"b": reports.purchases(dari, sampai)}
+
+
+class CookReport(StockReport):
+    template_name = "stock/laporan_racik.html"
+    page = "stok_racik"
+    filter_class = DateFilter
+
+    def figures(self, form, dari, sampai):
+        return {"menus": reports.cooking(dari, sampai)}

@@ -11,7 +11,7 @@ from catalog.models import Category, Product
 from core.models import Outlet, Tenant
 from core.tenancy import tenant_context
 from stock import ledger, warehouse
-from stock.models import Item, StockDoc, StockEntry
+from stock.models import Item, Recipe, RecipeLine, StockDoc, StockEntry
 from tests.factories import make_sale, make_shift, make_staff
 from tests.test_finance import HARI, baris, teks
 
@@ -152,3 +152,40 @@ def test_kartu_stok_barang_yang_tidak_ada_atau_filter_salah(owner_client, usaha)
     assert owner_client.get(reverse("bahan_kartu", args=[uuid.uuid4()])).status_code == 404
     r = owner_client.get(reverse("bahan_kartu", args=[usaha["kopi"].pk]), {"dari": HARI, "sampai": lalu(3)})
     assert "harus sebelum" in teks(r) and "card" not in r.context
+
+
+def test_laporan_pembelian(owner_client, usaha, catat):
+    """Kopi dibeli Rp140.000, Rp130.000 dan Rp180.000 per kg. Es Kopi dibeli jadi untuk stok botol di gudang."""
+    kopi = usaha["kopi"]
+    warehouse.purchase(catat("PURCHASE", 4, supplier="toko jaya"), [(kopi, 2000, 260_000), (usaha["gudang"], 2, 15_000)])
+    warehouse.purchase(catat("PURCHASE", 3), [(kopi, 500, 90_000)])
+    warehouse.purchase(catat("PURCHASE", 31, supplier="Bulan lalu"), [(kopi, 1, 1)])
+    r = owner_client.get(reverse("stok_beli"), {"dari": lalu(30), "sampai": HARI})
+    assert [x for tabel in r.content.decode().split("<h3>")[1:] for x in baris(tabel)] == [
+        "Kopi 490.000 3.500 g 3 140.000 / kg 130.000 / kg 180.000 / kg 180.000 / kg",
+        "Es Kopi (Gudang) 15.000 2 pcs 1 7.500 / pcs 7.500 / pcs 7.500 / pcs 7.500 / pcs",
+        "toko jaya 415.000 2 275.000", "Tanpa nama 90.000 1 90.000"]
+    assert "Total belanja Rp505.000 Belum dibayar Rp365.000" in teks(r)
+    kosong = owner_client.get(reverse("stok_beli"), {"dari": lalu(60), "sampai": lalu(50)})
+    assert "Belum ada pembelian di rentang ini." in teks(kosong) and baris(kosong.content.decode()) == []
+
+
+def test_laporan_racik(owner_client, usaha, es, catat):
+    """Resep 10 botol memakai 100 g kopi seharga Rp120/g. Racik 10 jadi 8 (HPP 1.500), lalu racik 20 jadi 20 (HPP 1.200)."""
+    resep = Recipe.objects.create(product=es, yield_qty=10)
+    RecipeLine.objects.create(recipe=resep, item=usaha["kopi"], qty=100)
+    for hari, takaran, jadi in ((2, 10, 8), (1, 20, 20), (1, 10, 1)):
+        doc = catat("COOK", hari, product=es, planned=takaran)
+        warehouse.cook(doc, resep, jadi)
+    warehouse.cancel(doc, doc.actor)
+    r = owner_client.get(reverse("stok_racik"), {"dari": lalu(30), "sampai": HARI})
+    assert baris(r.content.decode()) == ["Es Kopi 2 30 28 93% 1.286 1.200 1.500 1.200"]
+    assert "Belum ada racik di rentang ini." in teks(owner_client.get(reverse("stok_racik"), {"dari": HARI, "sampai": HARI}))
+
+
+def test_pindah_laporan_membawa_tanggalnya(owner_client, usaha, outlet):
+    html = owner_client.get(reverse("stok_beli"), {"dari": lalu(9), "sampai": lalu(2), "outlet": outlet.pk}).content.decode()
+    assert f'href="/stok/laporan/?dari={lalu(9)}&amp;sampai={lalu(2)}&amp;outlet={outlet.pk}"' in html and 'name="outlet"' not in html
+    for name in ("stok_beli", "stok_racik"):
+        r = owner_client.get(reverse(name), {"dari": HARI, "sampai": lalu(2)})
+        assert "harus sebelum" in teks(r) and "Belum ada" not in teks(r)

@@ -1,0 +1,12 @@
+{% extends "stock/base.html" %}{% load rupiah %}
+{% block isi %}
+{% include "stock/_laporan.html" %}
+<h2>Laporan racik</h2>
+{% include "reports/_filter.html" %}
+{% if menus %}
+<div class="overflow-auto"><table><thead><tr><th class="barang">Menu</th><th class="angka">Berapa kali</th><th class="angka">Takaran</th><th class="angka">Jadi</th><th class="angka">Hasil</th><th class="angka">HPP rata-rata</th><th class="angka">Termurah</th><th class="angka">Termahal</th><th class="angka">Terakhir</th></tr></thead><tbody>
+{% for r in menus %}<tr><td class="barang">{{ r.name }}</td><td class="angka">{{ r.times|rupiah }}</td><td class="angka">{{ r.planned|rupiah }}</td><td class="angka">{{ r.made|rupiah }}</td><td class="angka">{{ r.yield }}</td><td class="angka">{{ r.average|rupiah }}</td><td class="angka">{{ r.low|rupiah }}</td><td class="angka">{{ r.high|rupiah }}</td><td class="angka">{{ r.last|rupiah }}</td></tr>
+{% endfor %}</tbody></table></div>
+<p><small>Hasil di bawah 100% berarti botol yang jadi lebih sedikit dari takaran resepnya. HPP di sini per botol, menurut harga bahan saat diracik.</small></p>
+{% elif menus is not None %}<p>Belum ada racik di rentang ini.</p>{% endif %}
+{% endblock %}
