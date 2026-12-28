@@ -3,6 +3,7 @@ import io
 
 from django.utils import timezone
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Font
 
 from . import queries as q
@@ -14,14 +15,13 @@ RUPIAH = "#,##0"
 
 def _sheet(wb, title, header, rows, money_cols=(), money_rows=()):
     ws = wb.create_sheet(title)
-    ws.append(header)
+    for row in [header, *rows]:
+        ws.append([ILLEGAL_CHARACTERS_RE.sub("", value) if isinstance(value, str) else value for value in row])  # karakter kendali membuat openpyxl berhenti
+    for cell in (cell for row in ws.iter_rows() for cell in row):  # cegah formula injection: teks berawalan = + - @ tetap teks
+        if isinstance(cell.value, str) and cell.value[:1] in ("=", "+", "-", "@"):
+            cell.data_type = "s"
     for cell in ws[1]:
         cell.font = Font(bold=True)
-    for row in rows:
-        ws.append(list(row))
-        for cell in ws[ws.max_row]:  # cegah formula injection: teks berawalan = + - @ tetap teks
-            if isinstance(cell.value, str) and cell.value[:1] in ("=", "+", "-", "@"):
-                cell.data_type = "s"
     for col in money_cols:
         for (cell,) in ws.iter_rows(min_row=2, min_col=col, max_col=col):
             cell.number_format = RUPIAH
@@ -34,6 +34,25 @@ def _sheet(wb, title, header, rows, money_cols=(), money_rows=()):
 def _naive(dt):
     # Excel tidak menyimpan zona waktu: tulis dalam WIB, sama dengan tampilan halaman
     return timezone.localtime(dt).replace(tzinfo=None) if dt else None
+
+
+def workbook(usaha, form, notes, sheets):
+    """File .xlsx untuk halaman dengan filter tanggal: lembar Ringkasan berisi `notes`, lalu `sheets`: (judul, [kepala kolom], baris)."""
+    dari, sampai, outlet = (form.cleaned_data.get(name) for name in ("dari", "sampai", "outlet"))
+    head = [("Laporan", usaha), ("Periode", f"{dari:%d/%m/%Y} – {sampai:%d/%m/%Y}")]
+    if "outlet" in form.fields:
+        head.append(("Outlet", outlet.name if outlet else "Semua outlet"))
+    wb = Workbook()
+    wb.remove(wb.active)
+    for title, header, rows in [("Ringkasan", ["Keterangan", "Nilai"], [*head, *notes]), *sheets]:
+        _sheet(wb, title, header, rows)
+        for row in wb[title].iter_rows(min_row=2):
+            for cell in row:
+                if isinstance(cell.value, int):
+                    cell.number_format = RUPIAH
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
 
 
 def build_workbook(outlet_ids, dari, sampai, staff=None, judul=""):

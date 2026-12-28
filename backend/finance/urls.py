@@ -8,6 +8,7 @@ from .models import ExpenseCategory
 urlpatterns = [
     path("keuangan/", views.Profit.as_view(), name="keuangan"),
     path("keuangan/arus-kas/", views.CashFlow.as_view(), name="arus_kas"),
+    path("keuangan/excel/", views.FinanceExcel.as_view(), name="keuangan_excel"),
     path("keuangan/margin/", views.Margin.as_view(), name="margin"),
     path("pengeluaran/", views.ExpenseList.as_view(), name="pengeluaran_list"),
     path("pengeluaran/baru/", views.ExpenseCreate.as_view(), name="pengeluaran_create"),

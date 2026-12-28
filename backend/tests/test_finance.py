@@ -115,7 +115,7 @@ def test_pengeluaran_disaring_tanggal_dan_outlet(owner_client, owner, outlet):
     assert "Total: Rp4.000.000" in teks(r) and 'aria-current="true">Bulan lalu</a>' in r.content.decode()
     r = owner_client.get(url, {"dari": HARI, "sampai": HARI - timedelta(1)})
     assert "harus sebelum" in teks(r) and "Total:" not in teks(r)
-    assert "Staf" not in r.content.decode().split("<main")[1] and "Unduh Excel" not in teks(r)
+    assert "Staf" not in r.content.decode().split("<main")[1] and "Unduh Excel" in teks(r)
 
 
 def test_daftar_panjang_disebutkan_terpotong(owner_client, owner, monkeypatch):

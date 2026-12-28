@@ -560,6 +560,7 @@ Django templates + satu file CSS ringan tanpa proses build (Pico.css 2.1.1). Fil
 | `/stok/laporan/` | Nilai stok di akhir satu tanggal, per bahan dan per menu di setiap lokasi (§7.8); hanya owner |
 | `/stok/laporan/pembelian/`, `/stok/laporan/racik/` | Belanja per barang (dengan harga termurah, termahal, dan terakhir) dan per pemasok; hasil racik per menu dibanding takarannya, beserta HPP per botolnya; hanya owner |
 | `/stok/laporan/rusak/` | Barang rusak dan selisih hitung stok, per lokasi dan per barang; hanya owner |
+| `/keuangan/excel/`, `/stok/laporan/excel/`, `/bahan/<id>/kartu/excel/` | Unduhan Excel halaman Keuangan, laporan stok, dan satu kartu stok, dengan filter yang sama; hanya owner |
 | `/keuangan/` | Laba rugi per outlet dan Umum (§7.7), dengan peringatan kas keluar yang belum dipilih jenisnya dan item tanpa HPP; hanya owner |
 | `/keuangan/arus-kas/` | Uang masuk per metode bayar, uang keluar, dan pembelian yang belum dibayar sampai sekarang (§7.7); hanya owner |
 | `/keuangan/margin/` | Penjualan bersih, HPP, laba kotor, dan margin per menu dan per kategori; hanya owner |

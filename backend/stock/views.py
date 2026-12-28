@@ -6,7 +6,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F, Max, Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils.functional import cached_property
 from django.views.generic import FormView, ListView, TemplateView, View
 
@@ -16,9 +16,9 @@ from core.models import AuditLog, User
 from dashboard.forms import NumberField
 from dashboard.views import OwnerRequired
 from reports.filters import DateFilter, allowed_outlets
-from reports.views import PeriodPage, ReportAccess
+from reports.views import PeriodExcel, PeriodPage, ReportAccess
 
-from . import ledger, reports, warehouse
+from . import excel, ledger, reports, warehouse
 from .forms import CookForm, CountForm, MinimumForm, MoveForm, PaidForm, RecipeForm, WasteForm
 from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry, stocked_menus
 
@@ -427,7 +427,7 @@ class WasteCreate(ReportAccess, AtPlace, DocCreate):
 
 class StockReport(StockPage, PeriodPage):
     """Halaman di tab Laporan. `page` adalah tautan yang ditandai di stock/_laporan.html."""
-    tab = "stok_nilai"
+    tab, excel = "stok_nilai", reverse_lazy("stok_excel")
     pages = [("stok_nilai", "Nilai stok"), ("stok_beli", "Pembelian"), ("stok_racik", "Racik"), ("stok_rusak", "Rusak dan selisih")]
 
 
@@ -439,13 +439,19 @@ class ValueReport(StockReport):
         return {"n": reports.worth(form.chosen, dari, sampai, general=not outlet), "sampai": sampai}
 
 
-class ItemCard(StockPage, PeriodPage):
-    template_name = "stock/kartu.html"
-    filter_class = DateFilter
-
+class ItemByID:
     @cached_property
     def item(self):
         return get_object_or_404(Item.objects.select_related("product", "outlet").defer("product__photo", "outlet__qris_image"), pk=self.kwargs["pk"])
+
+
+class ItemCard(ItemByID, StockPage, PeriodPage):
+    template_name = "stock/kartu.html"
+    filter_class = DateFilter
+
+    @property
+    def excel(self):
+        return reverse("kartu_excel", args=[self.item.pk])
 
     @property
     def tab(self):
@@ -453,6 +459,21 @@ class ItemCard(StockPage, PeriodPage):
 
     def figures(self, form, dari, sampai):
         return {"card": reports.card(self.item, dari, sampai)}
+
+
+class ItemCardExcel(ItemByID, OwnerRequired, PeriodExcel):
+    filter_class = DateFilter
+    file_name = "kartu-stok"
+
+    def content(self, form, dari, sampai):
+        return excel.card(self.item, dari, sampai)
+
+
+class StockExcel(OwnerRequired, PeriodExcel):
+    file_name = "stok"
+
+    def content(self, form, **choices):
+        return excel.content(form, **choices)
 
 
 class PurchaseReport(StockReport):

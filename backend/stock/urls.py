@@ -12,6 +12,7 @@ urlpatterns = [
     path("bahan/", views.ItemList.as_view(), name="bahan_list"),
     path("bahan/<uuid:pk>/stok/", views.ItemStock.as_view(), name="bahan_stok"),
     path("bahan/<uuid:pk>/kartu/", views.ItemCard.as_view(), name="bahan_kartu"),
+    path("bahan/<uuid:pk>/kartu/excel/", views.ItemCardExcel.as_view(), name="kartu_excel"),
     path("pembelian/", views.DocList.as_view(kinds=[Kind.PURCHASE], tab="pembelian_list", template_name="stock/pembelian_list.html"),
          name="pembelian_list"),
     path("pembelian/baru/", views.DocCreate.as_view(form_class=PurchaseForm, tab="pembelian_list", template_name="stock/pembelian_form.html"),
@@ -37,5 +38,6 @@ urlpatterns = [
     path("stok/laporan/pembelian/", views.PurchaseReport.as_view(), name="stok_beli"),
     path("stok/laporan/racik/", views.CookReport.as_view(), name="stok_racik"),
     path("stok/laporan/rusak/", views.DamageReport.as_view(), name="stok_rusak"),
+    path("stok/laporan/excel/", views.StockExcel.as_view(), name="stok_excel"),
     *crud(Item, ["name", "unit", "min_qty", "is_active"], [], "bahan", "Bahan", manager="ingredients")[1:],  # daftarnya punya halaman sendiri
 ]

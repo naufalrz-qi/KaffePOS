@@ -11,10 +11,11 @@ from django.views.generic import FormView, ListView, View
 from core.audit import record
 from core.models import AuditLog
 from dashboard.views import OwnerRequired
-from reports.views import PeriodPage
+from reports.views import PeriodExcel, PeriodPage
 from sales.models import CashMovement
 
 from . import queries as q
+from .excel import content
 from .forms import CashOutFilter, CashOutForm, ExpenseForm
 from .models import Expense, ExpenseCategory
 
@@ -28,7 +29,14 @@ class FinancePage(OwnerRequired):
 
 
 class FilteredPage(FinancePage, PeriodPage):
-    pass
+    excel = reverse_lazy("keuangan_excel")
+
+
+class FinanceExcel(OwnerRequired, PeriodExcel):
+    file_name = "keuangan"
+
+    def content(self, form, **choices):
+        return content(form, **choices)
 
 
 class Profit(FilteredPage):

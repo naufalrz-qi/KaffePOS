@@ -5,6 +5,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views import View
@@ -16,7 +17,7 @@ from sales.models import Sale
 from sales.shifts import void_sale
 
 from . import queries as q
-from .excel import build_workbook
+from .excel import build_workbook, workbook
 from .filters import PeriodFilter, ReportFilter, TransactionFilter, allowed_outlets, default_dates, presets
 
 TABS = [("laporan", "Penjualan"), ("laporan_produk", "Produk"), ("laporan_shift", "Shift"),
@@ -36,9 +37,32 @@ def _filter(request, form_cls=ReportFilter):
     return data, form_cls(data, user=request.user)
 
 
+def download(body, name, form):
+    response = HttpResponse(body, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    response["Content-Disposition"] = f'attachment; filename="{name}-{form.cleaned_data["dari"]}_{form.cleaned_data["sampai"]}.xlsx"'
+    return response
+
+
+class PeriodExcel(View):
+    """Unduhan Excel untuk halaman dengan filter tanggal."""
+    filter_class = PeriodFilter
+    file_name = "laporan"
+
+    def get(self, request, **kwargs):
+        form = _filter(request, self.filter_class)[1]
+        if not form.is_valid():
+            return HttpResponse("Filter tidak valid", status=400)
+        return download(workbook(request.user.tenant.name, form, *self.content(form, **form.cleaned_data)), self.file_name, form)
+
+    def content(self, form, **choices):
+        """(baris tambahan di lembar Ringkasan, lembar-lembar lainnya)"""
+        raise NotImplementedError
+
+
 class PeriodPage(TemplateView):
     """Halaman dengan filter tanggal dan outlet. Tanpa pilihan, yang tampil bulan ini."""
     filter_class = PeriodFilter
+    excel = None  # alamat unduhan Excel-nya
 
     def get_context_data(self, **kwargs):
         today, data = timezone.localdate(), self.request.GET.copy()
@@ -46,7 +70,7 @@ class PeriodPage(TemplateView):
         data.setdefault("sampai", today.isoformat())
         last = today.replace(day=1) - timedelta(1)
         form = self.filter_class(data, self.request.user)
-        context = super().get_context_data(form=form, query=data.urlencode(), **kwargs,
+        context = super().get_context_data(form=form, query=data.urlencode(), excel=self.excel, **kwargs,
                                            presets=[*presets(today), ("Bulan lalu", last.replace(day=1), last)])
         return context | (self.figures(form, **form.cleaned_data) if form.is_valid() else {})
 
@@ -76,7 +100,7 @@ class Laporan(ReportAccess, TemplateView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         data, form = _filter(self.request)
-        ctx.update(form=form, tab=self.tab, tabs=TABS, presets=presets(timezone.localdate()),
+        ctx.update(form=form, tab=self.tab, tabs=TABS, presets=presets(timezone.localdate()), excel=reverse("laporan_excel"),
                    query=data.urlencode(), has_outlets=form.allowed.exists())
         if form.is_valid() and ctx["has_outlets"]:
             c = form.cleaned_data
@@ -101,9 +125,7 @@ class Excel(ReportAccess, View):
             return HttpResponse("Filter tidak valid", status=400)
         c = form.cleaned_data
         body = build_workbook(form.outlet_ids, c["dari"], c["sampai"], c["staf"], judul=request.user.tenant.name)
-        response = HttpResponse(body, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        response["Content-Disposition"] = f'attachment; filename="laporan-{c["dari"]}_{c["sampai"]}.xlsx"'
-        return response
+        return download(body, "laporan", form)
 
 
 class Transaksi(ReportAccess, ListView):
