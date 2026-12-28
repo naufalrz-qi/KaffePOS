@@ -1,8 +1,11 @@
 """Tampilan dashboard: gaya, menu, dan tabel (docs/RENCANA-UI.md, Paket 4)."""
+import base64
+import hashlib
 import re
 from datetime import timedelta
 
 import pytest
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -15,12 +18,24 @@ from sales.models import Sale, Shift
 from tests.factories import make_sale, make_shift, make_staff
 
 
-def test_pico_dikunci_dan_selalu_terang(client, db):
+DOMAIN_LAIN = re.compile(r"""<(?:link|script)\b[^>]*\b(?:href|src)\s*=\s*["']?\s*(?:https?:)?//"""
+                         r"""|(?:@import|url\()\s*["']?\s*(?:https?:)?//""", re.I)
+
+
+def test_gaya_dan_script_tidak_dari_domain_lain():
+    berkas = [*settings.BASE_DIR.glob("*/templates/**/*.html"), *settings.BASE_DIR.glob("dashboard/*.css")]
+    assert len(berkas) > 30
+    assert [b.name for b in berkas if DOMAIN_LAIN.search(b.read_text(encoding="utf-8"))] == []
+
+
+def test_pico_dari_server_sendiri_dan_selalu_terang(client, db):
     html = client.get("/login/").content.decode()
     assert '<html lang="id" data-theme="light">' in html
-    assert ('/pico@2.1.1/css/pico.blue.min.css" integrity="sha384-pY1aH5nN4z9hXcKYWYs2q6ehemCEbSaOocJJYvhCOLn9dDxuToTCHVNPGS4baLpI"'
-            ' crossorigin="anonymous">') in html
     assert "--pico-primary: #0369a1" in html and "{#" not in html
+    css = client.get(re.search(r'<link rel="stylesheet" href="([^"]+)">', html)[1])  # tanpa login
+    assert css.status_code == 200 and css["Content-Type"].startswith("text/css") and "max-age=31536000" in css["Cache-Control"]
+    # Hash resmi pico.blue.min.css 2.1.1: isinya tidak berubah sejak diunduh
+    assert base64.b64encode(hashlib.sha384(css.content).digest()) == b"pY1aH5nN4z9hXcKYWYs2q6ehemCEbSaOocJJYvhCOLn9dDxuToTCHVNPGS4baLpI"
 
 
 def menu(client, url):

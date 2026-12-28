@@ -1,16 +1,32 @@
+from pathlib import Path
+
 import segno
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import LoginView
+from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.safestring import mark_safe
+from django.views.decorators.cache import cache_control
+from django.views.decorators.gzip import gzip_page
+from django.views.decorators.http import require_safe
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from core.audit import form_changes, record
 from core.models import AuditLog, Device, User
 
 from .forms import BusinessForm, LoginForm
+
+PICO = Path(__file__).with_name("pico-2.1.1.blue.min.css").read_bytes()
+
+
+@require_safe
+@gzip_page
+@cache_control(public=True, max_age=365 * 24 * 3600, immutable=True)
+def pico(request):
+    """Pico CSS (MIT), dibuka tanpa login. Browser menyimpannya setahun: ganti versi berarti ganti nama file dan alamatnya."""
+    return HttpResponse(PICO, content_type="text/css; charset=utf-8")
 
 
 class OwnerRequired(LoginRequiredMixin, UserPassesTestMixin):

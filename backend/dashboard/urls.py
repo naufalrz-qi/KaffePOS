@@ -9,6 +9,7 @@ from .crud import crud
 from .forms import OutletForm, ProductForm, StaffForm
 
 urlpatterns = [
+    path("pico-2.1.1.css", views.pico, name="pico"),
     path("login/", views.Login.as_view(), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("usaha/", views.BusinessUpdate.as_view(), name="usaha"),

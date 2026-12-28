@@ -1,3 +1,5 @@
 # Dipakai di dalam container Linux: akhiran baris Windows membuat skripnya gagal.
 deploy/** text eol=lf
 backend/Dockerfile text eol=lf
+# Salinan persis dari rilisnya: test mencocokkan hash-nya, jadi akhiran barisnya tidak boleh diubah git.
+backend/dashboard/pico-*.css -text

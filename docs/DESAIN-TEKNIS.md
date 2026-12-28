@@ -527,7 +527,7 @@ Kode: `finance/queries.py`. Tidak ada tabel ringkasan: angkanya selalu dihitung 
 ## 8. Web
 
 ### 8.1 Dashboard (`app.<domain>`)
-Django templates + satu file CSS ringan tanpa proses build (Pico.css). Tanpa HTMX dan library grafik; belum ada halaman yang membutuhkannya.
+Django templates + satu file CSS ringan tanpa proses build (Pico.css 2.1.1). Filenya disimpan di `backend/dashboard/` dan disajikan server sendiri di `/pico-2.1.1.css`: tanpa login, tersimpan setahun di browser. Ganti versi berarti ganti nama file, alamat, dan hash di test-nya. Halaman tidak memuat CSS atau script dari domain lain. Tanpa HTMX dan library grafik; belum ada halaman yang membutuhkannya.
 
 | Halaman | Isi |
 |---|---|
@@ -553,7 +553,7 @@ Django templates + satu file CSS ringan tanpa proses build (Pico.css). Tanpa HTM
 
 - Laporan dihitung langsung dari tabel penjualan (GROUP BY `business_date`, outlet, staf, produk). Tabel ringkasan baru ditambah kalau laporan mulai lambat.
 - Ekspor pakai `.xlsx` (`openpyxl`), bukan CSV. Excel dengan setting regional Indonesia memakai `;` sebagai pemisah, jadi CSV berkoma akan terbuka berantakan.
-- **Diimplementasi di M4** (app Django `reports`, tanpa model: `filters.py`, `queries.py`, `excel.py`, view + template). URL: `/` (beranda), `/laporan/` (ringkasan), `/laporan/produk/`, `/laporan/shift/`, `/laporan/void-diskon/`, `/laporan/excel/`, `/audit/`. Tema Pico: `pico.blue.min.css` (`pico.azure` tidak ada di CDN).
+- **Diimplementasi di M4** (app Django `reports`, tanpa model: `filters.py`, `queries.py`, `excel.py`, view + template). URL: `/` (beranda), `/laporan/` (ringkasan), `/laporan/produk/`, `/laporan/shift/`, `/laporan/void-diskon/`, `/laporan/excel/`, `/audit/`. Tema Pico: `pico.blue.min.css`.
 - Akses: owner melihat semua outlet; manager hanya outlet di `User.outlets` (outlet lain → 404); halaman Kelola & audit untuk selain owner → 403.
 - Laporan shift membandingkan jumlah & total penjualan versi HP (`reported_*`) dengan yang diterima server dan menandai yang tidak cocok (PRD K-30).
 - Excel (`openpyxl`) berisi 12 sheet, termasuk sheet Void dan Diskon terpisah. Sel teks yang diawali `=`, `+`, `-`, atau `@` disimpan sebagai teks (cegah formula injection).
@@ -601,7 +601,7 @@ Isi paketnya di `deploy/`; langkah pasang, update, dan restore di `deploy/README
 | `cloudflared` | `cloudflare/cloudflared` | Yang dipakai (PRD Q2): Cloudflare Tunnel langsung ke `web:8000`; HTTPS-nya di Cloudflare, tanpa port yang dibuka. Kalau `cloudflared` sudah terpasang di PC server, service ini tidak dipakai dan route-nya ke `127.0.0.1:8020` |
 | `caddy` | `caddy:2` | Hanya kalau pindah ke VPS: HTTPS otomatis (Let's Encrypt) |
 
-`COMPOSE_PROFILES` di `.env` memilih `tunnel` (server sendiri), `caddy` (VPS), atau kosong (`cloudflared` di luar Docker). Server harus **x86_64** (SQL Server untuk Linux tidak tersedia di ARM), RAM ≥ 4 GB, SSD ≥ 40 GB. Versi paket Python dikunci di `backend/constraints.txt`, sama dengan yang dites. Tidak ada file statis: CSS dari CDN, gambar di database.
+`COMPOSE_PROFILES` di `.env` memilih `tunnel` (server sendiri), `caddy` (VPS), atau kosong (`cloudflared` di luar Docker). Server harus **x86_64** (SQL Server untuk Linux tidak tersedia di ARM), RAM ≥ 4 GB, SSD ≥ 40 GB. Versi paket Python dikunci di `backend/constraints.txt`, sama dengan yang dites. Tidak ada penyaji file statis: CSS disajikan Django lewat view kecil (`dashboard.views.pico`), gambar di database.
 
 IP klien untuk rate-limit diambil dari `X-Forwarded-For` paling kanan. Caddy dan Cloudflare Tunnel sama-sama mengisinya dengan IP asli. Kalau Caddy ditaruh di belakang proxy Cloudflare (awan oranye), yang terbaca IP Cloudflare; jadi DNS-nya harus "DNS only".
 
