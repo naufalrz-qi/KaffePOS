@@ -10,10 +10,13 @@
 </head>
 <body>
 {% if request.user.is_authenticated %}
+<aside class="samping">
+  <strong class="merek">{% include "dashboard/_ikon.html" %}Arunika Kaffe</strong>
+  <nav aria-label="Menu utama">{% include "dashboard/_menu.html" %}</nav>
+</aside>
 <header class="atas"><div class="container">
   <strong class="merek">{% include "dashboard/_ikon.html" %}Arunika Kaffe</strong>
-  <nav class="lebar" aria-label="Menu utama">{% include "dashboard/_menu.html" %}</nav>
-  <details class="sempit"><summary>Menu</summary><nav aria-label="Menu utama">{% include "dashboard/_menu.html" with terbuka=True %}</nav></details>
+  <details class="sempit"><summary>Menu</summary><nav aria-label="Menu utama">{% include "dashboard/_menu.html" %}</nav></details>
 </div></header>
 {% endif %}
 <main class="container">

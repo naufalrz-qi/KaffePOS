@@ -10,6 +10,7 @@ import 'package:kasir/sync/api.dart';
 import 'package:kasir/ui/cart_page.dart';
 import 'package:kasir/ui/payment_page.dart';
 import 'package:kasir/ui/pos_page.dart';
+import 'package:kasir/ui/rangka.dart';
 import 'package:kasir/ui/shift_pages.dart';
 import 'package:kasir/ui/start_pages.dart';
 import 'package:kasir/ui/success_page.dart';
@@ -190,24 +191,40 @@ void main() {
     final state = await _state(tester);
     state.stock = {'p-americano': 2};
     await tester.pumpWidget(_app(PosPage(state)));
-    Color? warna(String teks) {
-      Color? hasil;
-      tester.widget<Text>(find.text(teks)).textSpan!.visitChildren((s) {
-        if ((s as TextSpan).text!.contains('Sisa')) hasil = s.style!.color;
-        return true;
-      });
-      return hasil;
-    }
+    Color? warna(String teks) => tester.widget<Text>(find.text(teks)).style!.color;
 
-    expect(find.text('Rp18.000'), findsOneWidget); // Es Kopi Susu tidak dihitung stoknya
-    expect(warna('Rp15.000   Sisa 2'), isNull);
-    for (final sisa in [1, 0, -1]) {
+    expect(find.text('18.000'), findsOneWidget); // Es Kopi Susu tidak dihitung stoknya
+    expect(find.text('15.000'), findsOneWidget);
+    expect(warna('Sisa 2'), Warna.teksRedup);
+    for (final (teks, merah) in [('Sisa 1', false), ('Habis', true), ('Minus 1', true)]) {
       await tester.tap(find.text('Americano'));
       await tester.pump();
-      expect(warna('Rp15.000   Sisa $sisa'), sisa > 0 ? isNull : Warna.diBahaya); // isi keranjang langsung dihitung
+      expect(warna(teks), merah ? Warna.diBahaya : Warna.teksRedup, reason: teks); // isi keranjang langsung dihitung
     }
     expect(state.cart.itemCount, 3);
   });
+
+  testWidgets('kategori setinggi 48 dp dan pembaca layar tahu yang sedang dipilih', (tester) async {
+    final state = await _state(tester);
+    await tester.pumpWidget(_app(PosPage(state)));
+    final kopi = find.ancestor(of: find.text('Kopi'), matching: find.byType(InkWell));
+    expect(tester.getSize(kopi).height, 48);
+    expect(tester.getSemantics(find.text('Kopi')), isSemantics(label: 'Kopi', isButton: true, isSelected: false, hasTapAction: true));
+    await tester.tap(find.text('Kopi'));
+    await tester.pump();
+    expect(tester.getSemantics(find.text('Kopi')), isSemantics(label: 'Kopi', isButton: true, isSelected: true, hasTapAction: true));
+  });
+
+  for (final lebar in const [360.0, 412.0]) {
+    testWidgets('ubin menu 2 kolom di HP selebar ${lebar.toInt()} dp', (tester) async {
+      tester.view.physicalSize = Size(lebar * 2, 1520);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app(PosPage(await _state(tester))));
+      final ubin = find.descendant(of: find.byType(GridView), matching: find.byType(Card));
+      expect(tester.getSize(ubin.first).width, (lebar - 32) / 2); // tepi 12 + 12 dan jarak 8
+    });
+  }
 
   testWidgets('10 produk terlihat utuh di 360×760 saat bar keranjang tampil', (tester) async {
     tester.view.physicalSize = const Size(720, 1520);
@@ -222,7 +239,7 @@ void main() {
       ..stock = {for (var i = 0; i < 20; i++) 'p$i': 12}
       ..online = true;
     state.cart.add(state.snapshot!.products.first, const []);
-    await tester.pumpWidget(_app(PosPage(state)));
+    await tester.pumpWidget(_app(Rangka(state)));
     await tester.pumpAndSettle();
 
     final batas = tester.getRect(find.ancestor(of: find.text('1 item'), matching: find.byType(InkWell))).top;
@@ -265,7 +282,7 @@ void main() {
     expect(state.cart.itemCount, 5);
   });
 
-  testWidgets('penjualan tunai satu produk cukup 6 ketukan', (tester) async {
+  testWidgets('penjualan tunai satu produk cukup 5 ketukan', (tester) async {
     final state = await _state(tester);
     await tester.runAsync(() async {
       await state.store.saveSnapshot(1, snapshotJson());
@@ -273,8 +290,6 @@ void main() {
     });
     await tester.pumpWidget(_app(PosPage(state)));
     await tester.tap(find.text('Americano'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('1 item'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bayar Rp15.000'));
     await tester.pumpAndSettle();
@@ -301,7 +316,7 @@ void main() {
       ..pending = 0
       ..lastSyncAt = DateTime.utc(2026, 11, 19, 3, 5);
     await tester.pumpWidget(_app(PosPage(state, key: const ValueKey('online'))));
-    expect(find.text('Andi'), findsOneWidget);
+    expect(find.text('Gerobak Sudirman'), findsOneWidget);
     expect(find.text('Online · menunggu 0 · sync 10:05').hitTestable(), findsOneWidget);
     expect(find.textContaining('Offline'), findsNothing);
 
@@ -397,14 +412,18 @@ void main() {
     expect(find.text('Bayar Rp10.000'), findsOneWidget);
   });
 
-  testWidgets('metode bayar dipilih lewat kotak berikon', (tester) async {
+  testWidgets('metode bayar dipilih lewat teksnya, setinggi 48 dp', (tester) async {
     final state = await _state(tester);
     state.cart.add(state.snapshot!.products[1], const []);
     await tester.pumpWidget(_app(PaymentPage(state)));
     expect(find.text('Uang diterima'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.qr_code_2));
+    final qris = find.ancestor(of: find.text('QRIS'), matching: find.byType(InkWell));
+    expect(tester.getSize(qris).height, 48);
+    expect(tester.getSemantics(find.text('QRIS')), isSemantics(label: 'QRIS', isButton: true, isSelected: false, hasTapAction: true));
+    await tester.tap(find.text('QRIS'));
     await tester.pump();
+    expect(tester.getSemantics(find.text('QRIS')), isSemantics(label: 'QRIS', isButton: true, isSelected: true, hasTapAction: true));
     expect(find.text('Uang diterima'), findsNothing);
     expect(find.text('Sudah dibayar'), findsOneWidget);
   });
@@ -430,9 +449,110 @@ void main() {
       expect(tester.getSize(find.widgetWithText(OutlinedButton, label)).height, 56, reason: label);
     }
 
-    await tester.tap(find.byIcon(Icons.qr_code_2));
+    await tester.tap(find.text('QRIS'));
     await tester.pump();
     expect(find.text('Kembalian'), findsNothing); // selain tunai tidak ada kembalian
+  });
+
+  /// Layar jualan dengan shift terbuka dan 1 Americano (Rp15.000), lalu bar Bayar diketuk.
+  Future<AppState> bukaBayar(WidgetTester tester) async {
+    final state = await _state(tester);
+    await tester.runAsync(() async {
+      await state.store.saveSnapshot(1, snapshotJson());
+      await state.openShift(0);
+    });
+    state.cart.add(state.snapshot!.products[1], const []);
+    await tester.pumpWidget(_app(PosPage(state)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bayar Rp15.000'));
+    await tester.pumpAndSettle();
+    return state;
+  }
+
+  testWidgets('diskon dari Pesanan mengubah total dan mengosongkan uang diterima', (tester) async {
+    final state = await bukaBayar(tester);
+    state.staff = state.snapshot!.staff[1]; // manager: tidak perlu PIN persetujuan
+    TextEditingController uang() => tester.widget<TextField>(find.byType(TextField)).controller!;
+    expect((find.text('1 item').evaluate().length, find.text('1 Americano').evaluate().length), (1, 1));
+    expect(find.text('Tambah member'), findsNothing); // program stamp belum dimulai
+    await tester.tap(find.text('50.000'));
+    await tester.pump();
+
+    await tester.tap(find.text('Ubah'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Pesanan'), findsOneWidget);
+    await tester.tap(find.text('Bayar Rp15.000')); // kembali tanpa mengubah apa pun: isiannya tetap
+    await tester.pumpAndSettle();
+    expect((find.byType(CartPage).evaluate().length, uang().text), (0, '50000'));
+
+    await tester.tap(find.text('Ubah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Diskon transaksi'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '5000');
+    await tester.enterText(find.byType(TextField).last, 'promo');
+    await tester.pump();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bayar Rp10.000'));
+    await tester.pumpAndSettle();
+    expect((find.text('Rp10.000').evaluate().length, uang().text), (1, ''));
+    expect(tester.widget<TombolUtama>(find.byType(TombolUtama)).onPressed, isNull);
+
+    await tester.tap(find.text('Uang pas'));
+    await tester.pump();
+    await tester.tap(find.text('Selesai'));
+    await _waitFor(tester, find.text('Transaksi baru'));
+    final sale = (await tester.runAsync(state.history))!.single.payload;
+    final bayar = (sale['payments'] as List).single as Map;
+    expect([sale['total'], bayar['amount'], bayar['tendered'], bayar['change']], [10000, 10000, 10000, 0]);
+  });
+
+  for (final lewatTombol in const [true, false]) {
+    testWidgets('pesanan dikosongkan: ${lewatTombol ? 'Pilih menu' : 'tombol kembali Android'} menuju Jualan, tidak ada transaksi',
+        (tester) async {
+      final state = await bukaBayar(tester);
+      await tester.tap(find.text('Ubah'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.remove));
+      await tester.pump();
+      expect(find.text('Pesanan kosong'), findsOneWidget);
+      expect(find.textContaining('Bayar'), findsNothing);
+
+      lewatTombol ? await tester.tap(find.text('Pilih menu')) : await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(PosPage), findsOneWidget);
+      expect(find.byType(PaymentPage, skipOffstage: false), findsNothing);
+      expect((await tester.runAsync(state.history))!, isEmpty);
+    });
+  }
+
+  testWidgets('Selesai ditekan dua kali cepat: satu transaksi, dan totalnya tidak berkedip jadi Rp0', (tester) async {
+    final state = await bukaBayar(tester);
+    await tester.enterText(find.byType(TextField), '20000');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600); // keyboard terbuka
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Selesai'));
+    await tester.tap(find.text('Selesai')); // sebelum layar sempat digambar ulang
+    tester.view.viewInsets = FakeViewPadding.zero; // keyboard menutup: layar Bayar digambar ulang
+    var kosong = false;
+    for (var i = 0; i < 100 && find.text('Transaksi baru').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      if (state.cart.isEmpty && find.byType(PaymentPage).evaluate().isNotEmpty) {
+        kosong = true;
+        tester.view.viewInsets = FakeViewPadding(bottom: i.isEven ? 2 : 0); // paksa gambar ulang sesudah keranjang kosong
+      }
+      await tester.pump(const Duration(milliseconds: 16));
+      if (find.byType(PaymentPage).evaluate().isEmpty) continue;
+      final layar = find.byType(PaymentPage);
+      expect(find.descendant(of: layar, matching: find.text('Rp15.000')), findsOneWidget);
+      expect(find.descendant(of: layar, matching: find.text('1 item')), findsOneWidget);
+    }
+    expect(kosong, isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Rp5.000'), findsOneWidget); // kembalian
+    expect((await tester.runAsync(state.history))!.length, 1);
   });
 
   testWidgets('transaksi gagal disimpan: pesannya tidak menutupi Selesai, dan bisa langsung dicoba lagi', (tester) async {
@@ -546,7 +666,7 @@ void main() {
     await tester.pumpWidget(_app(PosPage(state)));
     expect(find.byType(Image), findsOneWidget); // es kopi belum terunduh: tetap teks
     expect(find.text('Es Kopi Susu'), findsOneWidget);
-    expect(find.text(rp(15000)), findsOneWidget);
+    expect(find.text(ribuan(15000)), findsOneWidget);
   });
 
   testWidgets('scan QR aktivasi: QR lain diabaikan, kode yang benar langsung dipakai', (tester) async {

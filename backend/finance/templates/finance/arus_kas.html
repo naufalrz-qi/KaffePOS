@@ -14,16 +14,18 @@
     <div><dt>Uang keluar</dt><dd>{{ k.out|uang }}</dd></div>
   </dl>
 </article>
-{% include "finance/_kolom.html" with isi=k %}
-<p><small>Pembelian dihitung di tanggal bayarnya. Uang masuk termasuk pajak, karena uangnya diterima lebih dulu.{% if k.added or k.deposit %} Tidak dihitung, karena uangnya hanya berpindah tempat: kas masuk Rp{{ k.added|rupiah }} dan setoran ke owner Rp{{ k.deposit|rupiah }}.{% endif %}{% if k.for_goods %} Kas keluar untuk beli bahan Rp{{ k.for_goods|rupiah }} dihitung lewat Pembelian.{% endif %}</small></p>
+<div class="dua">
+<article>{% include "finance/_kolom.html" with isi=k %}
+<p><small>Pembelian dihitung di tanggal bayarnya. Uang masuk termasuk pajak, karena uangnya diterima lebih dulu.{% if k.added or k.deposit %} Tidak dihitung, karena uangnya hanya berpindah tempat: kas masuk Rp{{ k.added|rupiah }} dan setoran ke owner Rp{{ k.deposit|rupiah }}.{% endif %}{% if k.for_goods %} Kas keluar untuk beli bahan Rp{{ k.for_goods|rupiah }} dihitung lewat Pembelian.{% endif %}</small></p></article>
 {% if debts is not None %}
-<h3>Pembelian belum dibayar</h3>
+<article><h3>Pembelian belum dibayar</h3>
 <p>Total sampai sekarang: <strong>Rp{{ debt|rupiah }}</strong></p>
 {% if more %}<p><small>Baru {{ debts|length }} pembelian terlama yang tampil.</small></p>{% endif %}
 <div class="overflow-auto"><table><thead><tr><th>Tanggal</th><th class="barang">Beli di</th><th class="angka">Total</th></tr></thead><tbody>
 {% for d in debts %}<tr><td><a href="{% url 'catatan' d.pk %}">{{ d.business_date|date:"d/m/Y" }}</a></td><td class="barang">{{ d.supplier|default:"-" }}</td><td class="angka">{{ d.total|rupiah }}</td></tr>
 {% empty %}<tr><td colspan="3">Semua pembelian sudah dibayar.</td></tr>{% endfor %}
-</tbody></table></div>
+</tbody></table></div></article>
 {% endif %}
+</div>
 {% endif %}
 {% endblock %}

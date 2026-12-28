@@ -34,7 +34,7 @@ void main() {
     'peringatan': (Warna.diPeringatan, Warna.peringatan),
     'bahaya': (Warna.diBahaya, Warna.bahaya),
     'bahaya di latar': (Warna.diBahaya, Warna.latar),
-    'bahaya di aksen lembut': (Warna.diBahaya, Warna.aksenLembut), // sisa botol di tile yang sudah dipilih
+    'bahaya di permukaan': (Warna.diBahaya, Warna.permukaan), // sisa botol di ubin menu
     'sukses': (Warna.diSukses, Warna.sukses),
   };
   for (final MapEntry(key: nama, value: (teks, latar)) in pasanganTeks.entries) {

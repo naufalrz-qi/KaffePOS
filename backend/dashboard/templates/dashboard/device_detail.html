@@ -1,6 +1,7 @@
 {% extends "dashboard/base.html" %}
 {% block content %}
 <h2>Device #{{ object.number }} — {{ object.name }}</h2>
+<article>
 <p>Outlet: {{ object.outlet }}</p>
 {% if object.revoked_at %}
   <p><mark>Dicabut {{ object.revoked_at|date:"d M Y H:i" }}</mark></p>
@@ -17,4 +18,5 @@
   {% csrf_token %}<button name="revoke" value="1" class="secondary">Cabut device</button>
 </form>
 {% endif %}
+</article>
 {% endblock %}

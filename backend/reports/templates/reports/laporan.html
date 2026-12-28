@@ -1,8 +1,8 @@
 {% extends "dashboard/base.html" %}{% load rupiah %}
 {% block content %}
+<nav class="bagian" aria-label="Halaman lain di bagian ini">{% include "dashboard/_bagian.html" %}</nav>
 <h2>Laporan</h2>
 {% include "reports/_filter.html" %}
-<nav><ul>{% for name, label in tabs %}<li><a href="{% url name %}?{{ query }}" {% if name == tab %}aria-current="page"{% endif %}>{{ label }}</a></li>{% endfor %}</ul></nav>
 {% if not has_outlets %}<p>Belum ada outlet yang ditugaskan. Minta owner menambahkan outlet di halaman Staf.</p>
 {% elif s %}
 <p><small>Angka mencakup data sampai sync terakhir tiap HP.</small></p>

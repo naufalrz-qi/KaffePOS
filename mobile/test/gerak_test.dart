@@ -32,7 +32,7 @@ void main() {
     await tester.pump();
     expect(tinggiBar(tester), 0);
     await tester.pump(const Duration(milliseconds: 200));
-    expect(tinggiBar(tester), greaterThanOrEqualTo(80));
+    expect(tinggiBar(tester), greaterThanOrEqualTo(68));
     await tester.pumpAndSettle(); // tidak ada animasi tanpa henti
   });
 
@@ -42,7 +42,7 @@ void main() {
     await buka(tester);
     await tester.tap(find.text('Americano'));
     await tester.pump();
-    expect(tinggiBar(tester), greaterThanOrEqualTo(80));
+    expect(tinggiBar(tester), greaterThanOrEqualTo(68));
     final gerak = find.byType(GerakMasuk);
     expect(gerak, findsNWidgets(3)); // grid, lencana, total
     for (var i = 0; i < 3; i++) {

@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kasir/app/app_state.dart';
+import 'package:kasir/core/member.dart';
 import 'package:kasir/data/sales_store.dart';
 import 'package:kasir/data/snapshot.dart';
 import 'package:kasir/sync/api.dart';
@@ -15,6 +17,7 @@ import 'package:kasir/ui/modifier_sheet.dart';
 import 'package:kasir/ui/payment_page.dart';
 import 'package:kasir/ui/pos_page.dart';
 import 'package:kasir/ui/printer_page.dart';
+import 'package:kasir/ui/rangka.dart';
 import 'package:kasir/ui/shift_pages.dart';
 import 'package:kasir/ui/start_pages.dart';
 import 'package:kasir/ui/success_page.dart';
@@ -33,10 +36,12 @@ const _sale = {
   'local': {'member': 'budikopi', 'stamps': 10, 'card_url': 'https://card.uji/a/x'},
 };
 
+const _member = Member(code: 'K7F3X9QA', username: 'pelanggan-setia-budikopi-jakarta', balance: 12, rewards: 1);
+
 void main() {
   late AppState state;
 
-  setUpAll(muatRoboto);
+  setUpAll(muatHuruf);
 
   /// Nama menu panjang, keranjang terisi, offline, belum pernah sync: keadaan yang paling makan tempat.
   Future<void> siapkan(WidgetTester tester) async {
@@ -59,8 +64,12 @@ void main() {
     'login': () => LoginPage(state),
     'buka shift': () => OpenShiftPage(state),
     'jualan': () => PosPage(state),
-    'keranjang': () => CartPage(state),
+    'pesanan': () => CartPage(state),
     'pembayaran': () => PaymentPage(state),
+    'pembayaran dengan member': () => PaymentPage(state..cart.setMember(_member)),
+    'potong stamp': () => PaymentPage(state..cart.addReward(state.snapshot!.products[0], const [])),
+    'pesanan dengan reward': () => CartPage(state),
+    'pesanan kosong': () => CartPage(AppState(store: state.store, api: state.api, autoSync: false)..snapshot = state.snapshot),
     'berhasil': () => SuccessPage(state, _sale),
     'riwayat': () => HistoryPage(state),
     'member': () => MemberPage(state),
@@ -86,6 +95,26 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300)); // gerak masuk selesai
           expect(tester.takeException(), isNull, reason: 'layar $nama');
+        }
+        state.revoked = false;
+        await tester.pumpWidget(MaterialApp(theme: kasirTheme(), home: Rangka(state..rejectedCount = 128)));
+        for (final tab in ['Jualan', 'Riwayat', 'Lainnya']) {
+          await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 600));
+          for (var i = 0; i < 100 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty; i++) {
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10))); // riwayat dari SQLite
+            await tester.pump();
+          }
+          expect(tester.takeException(), isNull, reason: 'tab $tab');
+          final bar = tester.getRect(find.byType(NavigationBar));
+          expect(bar.height, 60);
+          final label = tester.getRect(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
+          expect(label.bottom, lessThanOrEqualTo(bar.bottom), reason: 'label $tab utuh');
+        }
+        for (final baris in find.descendant(of: find.byType(ListTile), matching: find.byType(Text)).evaluate()) {
+          final teks = baris.renderObject! as RenderParagraph;
+          expect(teks.didExceedMaxLines, isFalse, reason: 'tab Lainnya: ${teks.text.toPlainText()}');
         }
       });
     }
@@ -198,6 +227,20 @@ void main() {
     });
   }
 
+  testWidgets('nama menu satu kata tidak terpenggal di ubin 360 dp, huruf ×1.3', (tester) async {
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await siapkan(tester);
+    final json = snapshotJson();
+    (json['products'] as List).last['name'] = 'Cappuccino';
+    state.snapshot = Snapshot(2, json);
+    await tester.pumpWidget(MaterialApp(theme: kasirTheme(), home: PosPage(state)));
+    expect(tester.getSize(find.text('Cappuccino')).height, lessThan(30)); // dua baris = 48
+  });
+
   testWidgets('dialog tidak meluber di posisi mendatar dengan keyboard terbuka', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 2;
@@ -238,6 +281,30 @@ void main() {
     final tile = tester.getRect(find.ancestor(of: find.text('Americano'), matching: find.byType(Card)));
     expect(tile.bottom, lessThanOrEqualTo(tester.getRect(find.byType(GridView)).bottom));
     expect(find.text('Offline · menunggu 0 · belum sync').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('layar Bayar tunai muat tanpa menggulir di 360×640, huruf ×1, juga dengan member', (tester) async {
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 96); // bar sistem 24 dan 48 dp
+    tester.view.padding = const FakeViewPadding(top: 48, bottom: 96);
+    addTearDown(tester.view.reset);
+    await siapkan(tester);
+    final [esKopi, americano] = state.snapshot!.products;
+    state.cart
+      ..clear()
+      ..add(esKopi, const [], qty: 6)
+      ..add(americano, const []) // Rp123.000: enam nominal cepat, jumlah terbanyak
+      ..setMember(_member);
+    await tester.pumpWidget(MaterialApp(theme: kasirTheme(), builder: keepAboveSystemBars, home: PaymentPage(state)));
+    await tester.pumpAndSettle();
+    final batas = tester.getRect(find.byType(ListView)).bottom;
+    for (final isi in [find.byType(GridView), find.byType(TextField)]) {
+      expect(tester.getRect(isi).bottom, lessThanOrEqualTo(batas));
+    }
+    for (final teks in ['Uang pas', '200.000', 'Kembalian', 'Selesai']) {
+      expect(find.text(teks).hitTestable(), findsOneWidget, reason: teks);
+    }
   });
 
   /// Kembalian harus utuh tanpa menggulir. Tidak meluber saja belum cukup: isinya bisa tergulir ke balik tombol.

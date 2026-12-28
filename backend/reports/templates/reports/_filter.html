@@ -9,6 +9,6 @@
     {% if form.struk %}<label>No struk <small>(semua tanggal)</small> {{ form.struk }}</label>
     <label>{{ form.tinjau }} {{ form.tinjau.label }}</label>{% endif %}
     {% if form.belum %}<label>{{ form.belum }} {{ form.belum.label }}</label>{% endif %}
-    <div class="aksi"><button type="submit">Tampilkan</button>{% if excel %} <a role="button" class="secondary" href="{{ excel }}?{{ query }}">Unduh Excel</a>{% endif %}</div>
+    <div class="aksi"><button type="submit">Tampilkan</button>{% if excel %}<a role="button" class="secondary" href="{{ excel }}?{{ query }}">Unduh Excel</a>{% endif %}</div>
   </div>
 </form>

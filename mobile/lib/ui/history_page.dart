@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../data/sales_store.dart';
 import '../data/snapshot.dart';
 import '../print/receipt.dart';
+import 'sync_status.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -16,38 +17,43 @@ class HistoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Riwayat transaksi')),
-        body: ListenableBuilder(
-          listenable: state,
-          builder: (context, _) => FutureBuilder<List<SaleRow>>(
-            future: state.history(),
-            builder: (context, result) {
-              final rows = result.data; // saat dimuat ulang tetap berisi data lama, jadi daftarnya tidak berkedip
-              if (rows == null) return const Center(child: CircularProgressIndicator());
-              if (rows.isEmpty) return const EmptyState(Icons.receipt_long, 'Belum ada transaksi');
-              final hariIni = _tanggal(state.now());
-              return ListView.builder(
-                itemCount: rows.length,
-                itemBuilder: (context, i) {
-                  final hari = _tanggal(rows[i].createdAt);
-                  final baris = _baris(context, rows[i]);
-                  if (i > 0 && hari == _tanggal(rows[i - 1].createdAt)) return baris;
-                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                      child: Semantics(
-                        header: true,
-                        child: Text(namaHari(hari, hariIni),
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Warna.teksRedup)),
-                      ),
-                    ),
-                    baris,
-                  ]);
+        appBar: headerTab(context, state, 'Riwayat'),
+        body: Column(children: [
+          PeringatanSync(state),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: state,
+              builder: (context, _) => FutureBuilder<List<SaleRow>>(
+                future: state.history(),
+                builder: (context, result) {
+                  final rows = result.data; // saat dimuat ulang tetap berisi data lama, jadi daftarnya tidak berkedip
+                  if (rows == null) return const Center(child: CircularProgressIndicator());
+                  if (rows.isEmpty) return const EmptyState(Icons.receipt_long, 'Belum ada transaksi');
+                  final hariIni = _tanggal(state.now());
+                  return ListView.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (context, i) {
+                      final hari = _tanggal(rows[i].createdAt);
+                      final baris = _baris(context, rows[i]);
+                      if (i > 0 && hari == _tanggal(rows[i - 1].createdAt)) return baris;
+                      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                          child: Semantics(
+                            header: true,
+                            child: Text(namaHari(hari, hariIni),
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Warna.teksRedup)),
+                          ),
+                        ),
+                        baris,
+                      ]);
+                    },
+                  );
                 },
-              );
-            },
+              ),
+            ),
           ),
-        ),
+        ]),
       );
 
   /// Tanggal di outlet, tanpa jam.

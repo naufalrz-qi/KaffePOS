@@ -1,5 +1,7 @@
 # Rencana Perubahan UI KaffePOS
 
+> Tata letak dan ukuran di dokumen ini diganti oleh [rencana-ui-modern.md](rencana-ui-modern.md) (28 Desember 2026).
+
 Dibuat 25 Desember 2026. Status: **usulan, belum dikerjakan**.
 
 Tujuan: tampilan yang modern, minimalis, bersih, dan terasa mengalir di tiga permukaan (app kasir, dashboard, kartu member), tanpa memperlambat kasir dan tanpa mengubah aturan bisnis.

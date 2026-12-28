@@ -13,15 +13,17 @@
   </dl>
 </article>
 {% if not n.goods and not n.bottles %}<p>Belum ada stok yang tercatat sampai tanggal ini.</p>{% endif %}
-{% if n.bottles %}<h3>Botol</h3>
+<div class="dua">
+{% if n.bottles %}<article><h3>Botol</h3>
 <div class="overflow-auto"><table><thead><tr><th class="barang">Menu</th><th class="angka">Total</th>{% for nama in n.columns %}<th class="angka">{{ nama }}</th>{% endfor %}</tr></thead><tbody>
 {% for r in n.bottles %}<tr><td class="barang">{{ r.menu.name }}</td><td class="angka">{{ r.value|rupiah }}<br><small>{{ r.qty|rupiah }} botol</small></td>
 {% for c in r.cells %}<td class="angka">{% if c %}<a href="{% url 'bahan_kartu' c.item.pk %}?{{ query }}">{{ c.value|rupiah }}</a><br><small>{{ c.qty|rupiah }} botol</small>{% else %}-{% endif %}</td>{% endfor %}</tr>
-{% endfor %}</tbody></table></div>{% endif %}
-{% if n.goods %}<h3>Bahan</h3>
+{% endfor %}</tbody></table></div></article>{% endif %}
+{% if n.goods %}<article><h3>Bahan</h3>
 <div class="overflow-auto"><table><thead><tr><th class="barang">Nama</th><th class="angka">Nilai</th><th class="angka">Stok</th><th class="angka">Harga rata-rata</th></tr></thead><tbody>
 {% for c in n.goods %}<tr><td class="barang"><a href="{% url 'bahan_kartu' c.item.pk %}?{{ query }}">{{ c.name }}</a></td><td class="angka">{{ c.value|rupiah }}</td><td class="angka">{{ c.qty|rupiah }} {{ c.item.unit }}</td><td class="angka">{{ c.price }}</td></tr>
-{% endfor %}</tbody></table></div>{% endif %}
+{% endfor %}</tbody></table></div></article>{% endif %}
+</div>
 <p><small>Yang dibatalkan tidak dihitung. Kalau isinya terlanjur terpakai dengan harga yang salah, batalkan juga semua catatan racik, kirim, dan rusak yang memakainya, lalu catat ulang. Yang tidak ikut dibatalkan, termasuk yang sudah terjual, tetap memakai harga yang salah, dan nilai sebelum tanggal pembatalannya meleset, bahkan bisa minus.</small></p>
 <p><small>Catatan atau data HP yang terlambat masuk mengikuti tanggal kejadiannya, jadi nilai di tanggal lalu masih bisa berubah.</small></p>
 {% endif %}

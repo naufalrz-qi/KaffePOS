@@ -19,6 +19,7 @@ from core.models import AuditLog, Device, User
 from .forms import BusinessForm, LoginForm
 
 PICO = Path(__file__).with_name("pico-2.1.1.blue.min.css").read_bytes()
+HURUF = Path(__file__).with_name("plus-jakarta-sans.ttf").read_bytes()
 
 
 @require_safe
@@ -27,6 +28,14 @@ PICO = Path(__file__).with_name("pico-2.1.1.blue.min.css").read_bytes()
 def pico(request):
     """Pico CSS (MIT), dibuka tanpa login. Browser menyimpannya setahun: ganti versi berarti ganti nama file dan alamatnya."""
     return HttpResponse(PICO, content_type="text/css; charset=utf-8")
+
+
+@require_safe
+@gzip_page
+@cache_control(public=True, max_age=365 * 24 * 3600, immutable=True)
+def huruf(request):
+    """Plus Jakarta Sans (OFL), dibuka tanpa login. Browser menyimpannya setahun: ganti isi berarti ganti nama file dan alamatnya."""
+    return HttpResponse(HURUF, content_type="font/ttf")
 
 
 class OwnerRequired(LoginRequiredMixin, UserPassesTestMixin):

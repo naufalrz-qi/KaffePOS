@@ -7,11 +7,10 @@ import '../core/format.dart';
 import '../data/snapshot.dart';
 import 'member_page.dart';
 import 'modifier_sheet.dart';
-import 'payment_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Keranjang: ubah qty, catatan, diskon item/transaksi, nama pelanggan (PRD K-07..K-10).
+/// Pesanan, dibuka dari layar Bayar: ubah qty, catatan, diskon item/transaksi, nama pelanggan (PRD K-07..K-10).
 class CartPage extends StatelessWidget {
   const CartPage(this.state, {super.key});
 
@@ -23,12 +22,13 @@ class CartPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([cart, state]),
         builder: (context, _) {
+          if (cart.isEmpty) return _kosong(context);
           final outlet = state.snapshot!.outlet;
           final t = cart.totals(outlet);
           // Tanpa ketiganya subtotal sama dengan total, dan total sudah tertulis di tombol Bayar.
           final adaRincian = cart.orderDiscount > 0 || outlet.taxEnabled || t.rounding != 0;
           return Scaffold(
-            appBar: AppBar(title: const Text('Keranjang')),
+            appBar: AppBar(title: const Text('Pesanan')),
             body: ListView(children: [
               for (final l in cart.lines)
                 ListTile(
@@ -86,12 +86,27 @@ class CartPage extends StatelessWidget {
                 child: TombolUtama(
                   icon: Icons.payments_outlined,
                   label: 'Bayar ${rp(t.total)}',
-                  onPressed: cart.isEmpty ? null : () => _pay(context),
+                  onPressed: () => Navigator.pop(context), // kembali ke layar Bayar
                 ),
               ),
             ),
           );
         },
+      );
+
+  Widget _kosong(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Pesanan')),
+        body: const EmptyState(Icons.shopping_bag_outlined, 'Pesanan kosong'),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: TombolUtama(
+              icon: Icons.storefront_outlined,
+              label: 'Pilih menu',
+              onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
+            ),
+          ),
+        ),
       );
 
   /// Member, perkiraan stamp, dan tukar reward (PRD K-21, K-23, K-24).
@@ -150,16 +165,6 @@ class CartPage extends StatelessWidget {
       builder: (_) => ModifierSheet(product: product, groups: groups, isReward: true),
     );
     if (line != null) cart.addReward(line.product, line.options, note: line.note);
-  }
-
-  /// Stamp dipotong sebelum pelanggan membayar, supaya total yang dibayar tidak berubah lagi.
-  Future<void> _pay(BuildContext context) async {
-    if (cart.reward != null) {
-      final error = await withProgress(context, state.redeemReward());
-      if (!context.mounted) return;
-      if (error != null) return snack(context, error);
-    }
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PaymentPage(state)));
   }
 
   Widget _amount(BuildContext context, String label, int value, {bool bold = false}) {

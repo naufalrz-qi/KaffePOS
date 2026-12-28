@@ -5,7 +5,7 @@ import 'package:kasir/data/snapshot.dart';
 import 'package:kasir/sync/api.dart';
 import 'package:kasir/ui/bottles.dart';
 import 'package:kasir/ui/history_page.dart';
-import 'package:kasir/ui/pos_page.dart';
+import 'package:kasir/ui/rangka.dart';
 import 'package:kasir/ui/shift_pages.dart';
 import 'package:kasir/ui/theme.dart';
 import 'package:kasir/ui/widgets.dart';
@@ -42,12 +42,12 @@ Future<Map<String, Object?>> eventTerakhir(WidgetTester tester, AppState state) 
 VoidCallback? tombol(WidgetTester tester) => tester.widget<TombolUtama>(find.byType(TombolUtama)).onPressed;
 
 void main() {
-  setUpAll(muatRoboto);
+  setUpAll(muatHuruf);
 
   testWidgets('barang rusak: dari menu sampai tercatat, dan sisanya langsung berkurang', (tester) async {
     final state = await kasir(tester);
-    await tester.pumpWidget(MaterialApp(theme: kasirTheme(), home: PosPage(state)));
-    await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+    await tester.pumpWidget(MaterialApp(theme: kasirTheme(), home: Rangka(state)));
+    await tester.tap(find.text('Lainnya'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Barang rusak'));
     await tester.pumpAndSettle();
@@ -237,8 +237,8 @@ void main() {
 
   testWidgets('tanpa menu yang dihitung stoknya, Barang rusak tidak ada di menu', (tester) async {
     final state = await kasir(tester, stock: const {'p-lain': 3}); // tidak dijual di outlet ini
-    await tester.pumpWidget(MaterialApp(theme: kasirTheme(), home: PosPage(state)));
-    await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+    await tester.pumpWidget(MaterialApp(theme: kasirTheme(), home: Rangka(state)));
+    await tester.tap(find.text('Lainnya'));
     await tester.pumpAndSettle();
     expect([find.text('Tutup shift').evaluate().length, find.text('Barang rusak').evaluate().length], [1, 0]);
   });

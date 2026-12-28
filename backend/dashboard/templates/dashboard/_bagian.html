@@ -1,0 +1,3 @@
+{# Tautan halaman anak dari bagian yang sedang dibuka. Dipakai di bawah menu (_menu.html) dan, di HP, sebagai baris tab di atas isi halaman. #}
+{% for alamat, label in view.visible_tabs %}<a href="{% url alamat %}{% if query %}?{{ query }}{% endif %}"{% if alamat == view.tab %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}

@@ -1,9 +1,10 @@
 {# Gaya dashboard, menimpa Pico (docs/RENCANA-UI.md bagian 2). Ditulis di halaman karena server produksi belum menyajikan file statis. #}
 <style>
+  @font-face { font-family: "Plus Jakarta Sans"; src: url("{% url 'huruf' %}") format("truetype"); font-weight: 200 800; font-display: swap }
   :root[data-theme=light] {
-    --pico-font-size: 100%; --pico-border-radius: 12px;
-    --pico-background-color: #f1f5f9; --pico-color: #0f172a; --pico-muted-color: #475569; --pico-muted-border-color: #cbd5e1;
-    --pico-h2-color: #0f172a; --pico-h3-color: #0f172a; --pico-h4-color: #0f172a;
+    --pico-font-size: 100%; --pico-font-family: "Plus Jakarta Sans", system-ui, sans-serif; --pico-border-radius: 10px; --kecil: max(.875rem, 13px);
+    --pico-background-color: #edf1f5; --pico-color: #0f172a; --pico-muted-color: #475569; --pico-muted-border-color: #cbd5e1;
+    --pico-h2-color: #0f172a; --pico-h3-color: #0f172a; --pico-h4-color: #475569;
     --pico-primary: #0369a1; --pico-primary-background: #0369a1; --pico-primary-hover: #075985; --pico-primary-hover-background: #075985;
     --pico-primary-underline: #0369a180; --pico-primary-focus: transparent;
     --pico-secondary-background: #fff; --pico-secondary-border: #64748b; --pico-secondary-inverse: #0f172a;
@@ -14,23 +15,26 @@
     --pico-accordion-open-summary-color: #0f172a; --pico-accordion-active-summary-color: #0f172a;
   }
   body { font-variant-numeric: tabular-nums; overflow-wrap: break-word }
-  h2, h3 { --pico-font-size: 1.75rem; --pico-font-weight: 600 } h4 { --pico-font-weight: 600 } h2 { --pico-typography-spacing-top: 0 }
-  small { color: #475569; font-size: .875rem }
-  .container { max-width: 1168px; padding-inline: 16px }
+  h2 { --pico-font-size: max(1.25rem, 20px); --pico-typography-spacing-top: 0 } h3 { --pico-font-size: max(1rem, 16px); --pico-font-weight: 600; --pico-typography-spacing-top: 1.5rem }
+  h4 { --pico-font-size: var(--kecil); --pico-font-weight: 600; --pico-typography-spacing-top: 1.25rem } h3, h4 { --pico-typography-spacing-vertical: .5rem }
+  small { color: #475569; font-size: var(--kecil) }
+  .container { max-width: none; padding-inline: 16px }
   svg { max-width: 100%; height: auto }
-  :is(a, button, summary, [type=checkbox], [tabindex]):focus-visible { outline: 3px solid #0369a1; outline-offset: 2px }
+  :is(a, button, summary, [type=checkbox], [tabindex]):focus-visible, details summary:focus-visible:not([role]) { outline: 3px solid #0369a1; outline-offset: 2px }
 
-  article, .overflow-auto { margin-bottom: 24px; border-radius: 16px; background: #fff }
-  article { padding: 24px }
-  article > :last-child, article form > :last-child { margin-bottom: 0 }
-  article .overflow-auto { margin: 0; padding: 0; border-radius: 0 } article :is(td, th):first-child { padding-left: 0 } article :is(td, th):last-child { padding-right: 0 }
-  .dua { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); align-items: start; gap: 0 16px }
-  .peringatan { margin-bottom: 16px; padding: 14px 20px; border-radius: 16px; background: #fef3c7 } .peringatan p { margin: 0; color: #78350f } .peringatan p + p { margin-top: 8px }
+  article, .overflow-auto, main > form[method=post]:not([role=search]):has(:is(input, select):not([type=hidden])), main > details > form { margin-bottom: 10px; border-radius: 14px; background: #fff }
+  article, main > form[method=post]:not([role=search]):has(:is(input, select):not([type=hidden])), main > details > form { padding: 16px 18px }
+  article > :last-child, article form > :last-child, main > form[method=post]:not([role=search]) > :last-child, main > details > form > :last-child { margin-bottom: 0 }
+  article .overflow-auto { margin: 0 } :is(article, form[method=post]:has(:is(input, select):not([type=hidden]))) .overflow-auto { padding: 0; border-radius: 0 } :is(article, form[method=post]:has(:is(input, select):not([type=hidden]))) :is(td, th):first-child { padding-left: 0 } :is(article, form[method=post]:has(:is(input, select):not([type=hidden]))) :is(td, th):last-child { padding-right: 0 }
+  form[method=post] > .overflow-auto { margin-bottom: 16px }
+  .dua { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 0 10px }
+  .dua > :is(:has(th:nth-child(5)), :has(th:nth-child(5)) + :last-child) { grid-column: 1 / -1 } .dua h3 { --pico-h3-color: #475569; --pico-font-size: var(--kecil) }
+  .peringatan { margin-bottom: 10px; padding: 14px 18px; border-radius: 14px; background: #fef3c7 } .peringatan p { margin: 0; color: #78350f } .peringatan p + p { margin-top: 8px }
 
-  .ringkas { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 32px } .ringkas > * { flex: 1 1 0 }
-  .ringkas dt, .ringkas dd { margin: 0 } .ringkas dt { color: #475569; font-size: .875rem; font-weight: 400 }
-  .ringkas dt + dd { font-size: 1.25rem; font-weight: 600; line-height: 1.25 }
-  .ringkas > :first-child { flex-basis: 100% } .ringkas > :first-child dt + dd { font-size: clamp(1.75rem, 9vw, 2.5rem); font-weight: 700; line-height: 1.15 }
+  .ringkas { display: flex; flex-wrap: wrap; gap: 16px } .ringkas > * { flex: 1 1 0 }
+  .ringkas dt, .ringkas dd { margin: 0 } .ringkas dt { color: #475569; font-size: var(--kecil); font-weight: 400 }
+  .ringkas dt + dd { font-size: 20px; font-weight: 600; line-height: 1.25 }
+  .ringkas > :first-child { flex-basis: 100% } .ringkas > :first-child dt + dd { font-size: 28px; font-weight: 700; line-height: 1.15 }
 
   .ramai { margin-bottom: 12px }
   .per-jam { display: flex; position: relative; margin: 0; padding: 0; container-type: inline-size }
@@ -41,28 +45,47 @@
   .per-jam li:is(:hover, :focus) .nilai { opacity: 1 } .per-jam:has(li:is(:hover, :focus)) li:not(:hover, :focus) .batang { opacity: .35 }
   .per-jam:has(li:focus-visible) li:not(:focus-visible), .per-jam:not(:has(li:focus-visible)):has(li:hover) li:not(:hover) { .nilai { opacity: 0 } .batang { opacity: .35 } }
 
-  .struk { max-width: 480px } .struk td { overflow-wrap: anywhere } .struk .total td { padding-top: 16px; font-size: 1.25rem; font-weight: 600 }
-  .isian { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 12px } .isian > label { flex: 1 1 140px; min-width: 0; margin: 0 } .isian > label:has(> [type=search]) { flex-basis: 175px } .isian > label:has(> [type=checkbox]) { flex-wrap: nowrap; margin-bottom: 16px }
-  .pilihan { display: flex; flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere }
-  .aksi { margin-bottom: 16px; white-space: nowrap } .aksi > * { margin: 0 }
+  h2:has(+ p > [role=button]:only-child) { float: left; margin: 0; padding: 9px 16px 9px 0 } h2 + p:has(> [role=button]:only-child) { text-align: right } h2 + p:has(> [role=button]:only-child) + * { clear: both }
+  .judul { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px }
+  .ubin { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px }
+  .ubin > article { grid-column: span 2; margin: 0 } .ubin > .separuh { grid-column: span 1 }
+  .ubin :is(h4, dl, dd, ul, p) { margin: 0 } .ubin h4 { margin-bottom: 6px } .ubin :is(ul + .judul, p + .judul, ul + dl, p + dl) { margin-top: 14px }
+  .ubin dt { color: #475569; font-size: var(--kecil); font-weight: 600 } .ubin dd { font-size: max(1.5rem, 24px); font-weight: 700; line-height: 1.3 }
+  .ubin ul { padding: 0 } .ubin li { margin: 0; list-style: none } .ubin li > span > small, .tindak small { display: block }
+  .omzet { --pico-color: #fff; background: #0369a1; color: #fff } .omzet :is(dt, small) { color: #cfe6f4 } .omzet dd { font-size: clamp(28px, 9vw, 40px); line-height: 1.2 }
+  .omzet .ramai { margin-bottom: 14px } .omzet li:focus-visible { outline-color: #fff } .omzet li > small:last-child { border-color: #8ccbec }
+  .omzet .nilai { background: #0369a1; color: #fff } .omzet .batang { background: #8ccbec } .omzet li:has(.batang[style$=": 100"]) .batang { background: #fbbf24 }
+  .baris > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 4px 0 } .baris > li > :nth-child(2) { text-align: right }
+  .baris > li > i { grid-column: 1 / -1; width: calc(var(--isi) * 1%); height: 4px; margin: 3px 0; border-radius: 2px; background: #0369a1 }
+  .baris span > i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 3px }
+  .tumpuk { display: flex; gap: 2px; height: 10px; margin: 4px 0 6px } .tumpuk > i { flex: 0 1 0; border-radius: 2px }
+  .m-qris { background: #0369a1 } .m-cash { background: #3b9bcb } .m-ewallet { background: #d97706 } .m-transfer { background: #64748b }
+  .tindak li > * { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 0; color: inherit; line-height: 1.4; text-decoration: none } .tindak a strong { color: #0369a1 } .tindak a:hover strong { text-decoration: underline }
+  .tindak svg { flex: none; border-radius: 9px; background: #fef3c7; color: #78350f }
 
-  .overflow-auto { padding: 4px 8px }
+  .struk { max-width: 480px } .struk td { overflow-wrap: anywhere } .struk .total td { padding-top: 16px; font-size: 1.25rem; font-weight: 600 }
+  .isian { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 12px } .isian > label { flex: 1 1 140px; min-width: 0; margin: 0 } .isian > label:has(> [type=search]) { flex-basis: 175px } .isian > label:has(> [type=checkbox]) { flex-wrap: nowrap; margin-bottom: var(--pico-spacing) }
+  .pilihan { display: flex; flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere }
+  .aksi { margin-bottom: var(--pico-spacing); white-space: nowrap } .aksi > * { margin: 0 } .aksi > * + * { margin-left: 8px } [method=get]:has(.isian) { margin-bottom: 0 } .isian [type=search] { --pico-border-radius: 10px }
+
+  main > :is(h3, h4) { margin-top: 1.25rem }
+  .overflow-auto { padding: 4px 6px }
   table { margin: 0 }
-  td, th { padding: 12px; background: none } td > input[inputmode] { min-width: 7rem; margin: 0 } td > select { min-width: 11rem; margin: 0 } form td, .barang { overflow-wrap: anywhere } .barang, .tempat { min-width: 9rem }
+  td, th { padding: 12px; background: none } td form, td form > button { margin: 0 } td.aksi { text-align: right } td a[href^="/transaksi/"] { white-space: nowrap } td > input[inputmode] { min-width: 7rem; margin: 0 } td > select { min-width: 11rem; margin: 0 } form td, .barang { overflow-wrap: anywhere } .barang, .tempat { min-width: 9rem }
   thead th, tfoot td { --pico-border-width: 1px; --pico-font-weight: 400 }
-  thead th { --pico-color: #475569; font-size: .875rem }
+  thead th { --pico-color: #475569; font-size: var(--kecil) }
   tbody tr:last-child > * { border-bottom: 0 }
   .angka { text-align: right; white-space: nowrap } th.angka { max-width: 9rem; white-space: normal }
 
   mark { display: inline-block; padding: 2px 10px; border-radius: 12px }
   mark.info { background: #e0f2fe; color: #075985 } mark.bahaya { background: #fee2e2; color: #991b1b }
-  td mark { font-size: .875rem } .angka mark { margin-right: -10px }
+  td mark { font-size: var(--kecil) } .angka mark { margin-right: -10px }
 
   form[method=post] { max-width: 640px }
   button[type=submit], details summary[role=button] { width: fit-content } form { margin-bottom: 16px } .grid > form { margin-bottom: 0 }
   [role=search] > [type=search] { border-radius: 999px 0 0 999px !important }
   form details { margin: 0; border-bottom: 1px solid #cbd5e1 } form details > summary { padding: 12px 0; line-height: 1.5 } form details:last-of-type { margin-bottom: 24px } form details .isian { align-items: flex-start }
-  .helptext { margin-bottom: 6px; color: #475569; font-size: .875rem }
+  .helptext { margin-bottom: 6px; color: #475569; font-size: var(--kecil) }
   .errorlist { margin-bottom: 6px; padding: 0; color: #991b1b } .errorlist li { color: inherit; list-style: none }
   [type=checkbox] { flex: none; width: 24px; height: 24px; margin: 0; border-radius: 6px }
   label:has(> [type=checkbox]), form div:has(> [type=checkbox]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-bottom: 8px }
@@ -75,30 +98,55 @@
   nav :is(a, summary, button):hover { background: #e2e8f0; color: #0f172a }
   nav [aria-current] { background: #e0f2fe; color: #075985 }
 
-  .atas { padding: 8px 0; background: #f1f5f9 }
-  .atas .container { display: flex; position: relative; align-items: center; justify-content: space-between; gap: 24px; min-height: 48px }
+  .bagian { flex-wrap: nowrap; justify-content: flex-start; margin: -5px -16px 11px; padding: 5px 16px; overflow-x: auto; scroll-padding-inline: 16px; white-space: nowrap }
+  .bagian [aria-current] { scroll-initial-target: nearest }
+
+  .samping { display: none }
+  main:has(> .masuk) { display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); justify-items: center; min-height: 100vh } .masuk { width: 400px; max-width: 100%; margin: 0 }
   .merek { display: flex; flex: none; align-items: center; gap: 10px; white-space: nowrap }
-  .atas :is(nav, details, form), .atas details > summary { margin: 0 }
-  .atas summary::after { height: 24px; transform: none }
-  .lebar { display: none }
+  .atas { padding: 8px 0 }
+  .atas .container { display: flex; position: relative; align-items: center; justify-content: space-between; min-height: 48px }
+  :is(.atas, .samping) :is(nav, details, form), :is(.atas, .samping) details > summary { margin: 0 }
   .sempit > summary { padding: 12px 14px; font-weight: 600; line-height: 1.5 }
-  .sempit > nav { display: block; position: absolute; z-index: 2; inset: 100% 16px auto; padding: 12px; border: 1px solid #cbd5e1; border-radius: 16px; background: #fff }
-  .sempit nav :is(a, button, summary), .kelola a { display: block; padding: 10px 12px; border-radius: 12px }
-  .atas .nama { display: block; padding: 12px 12px 0 }
+  .sempit > summary::after { height: 24px; transform: none }
+  .sempit[open] > summary::before { position: fixed; z-index: 1; inset: 0; content: "" }
+  .sempit > nav { display: block; position: absolute; z-index: 2; inset: 100% 16px auto; padding: 12px; border: 1px solid #cbd5e1; border-radius: 14px; background: #fff }
+  .sempit .anak { display: none }
+  :is(.sempit, .samping) nav :is(a, summary, button) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 12px; border-radius: 9px; text-align: left }
+  nav summary::after { margin-left: auto } nav svg { flex: none }
+  .nama { display: block; padding: 12px 12px 0 }
   .kelola { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 8px } .kelola small { display: block; padding: 4px 12px }
-  .sempit[open] > summary::before, .lebar details[open] > summary::before { position: fixed; z-index: 1; inset: 0; content: "" }
   @media (min-width: 60rem) {
-    .atas { position: sticky; z-index: 3; top: 0 }
-    .sempit { display: none } .lebar { display: flex; flex: 1; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0 }
-    .lebar details { position: relative }
-    .lebar .kelola { position: absolute; z-index: 2; top: calc(100% + 8px); right: 0; grid-template-columns: repeat(3, 1fr); width: 480px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 16px; background: #fff }
-    .atas .lebar .nama { flex: 1; overflow: hidden; padding: 0; text-align: right; text-overflow: ellipsis; white-space: nowrap }
+    :root[data-theme=light] { --pico-font-size: 87.5%; --pico-form-element-spacing-vertical: 8.625px }
+    td, th { padding: 8px 12px }
+    .ubin { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto 1fr auto } .ubin > article { grid-column: span 4 } .ubin > .separuh { grid-column: span 2 }
+    .ubin > .omzet { display: grid; grid-column: span 8; grid-row: span 2; grid-template: auto 1fr / 1fr auto; gap: 14px } .omzet > .per-jam { grid-column: 1 / -1; min-height: 192px; container-type: size }
+    .omzet .per-jam li { height: auto } .omzet .batang { height: calc(var(--persen, 0) * (100cqh - 32px) / 100) } .omzet .nilai { left: auto }
+    .tindak li > * { min-height: 40px }
+    h2:has(+ p > [role=button]:only-child), h2 + p:has(> [role=button]:only-child) { margin-top: -9px }
+    [method=get] > .isian { --pico-form-element-spacing-horizontal: 8px; column-gap: 8px } .isian > label > :is([type=date], select) { --pico-icon-position: 6px }
+    [method=get] > .isian > label { flex-basis: 130px }
+    main nav a { padding-block: 10px } label:has(> [type=checkbox]) { min-height: 40px } form details > summary, div:has(> [type=checkbox]) > label { padding-block: 10px }
+    .atas, .bagian { display: none }
+    body:has(> .samping) { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: start }
+    .samping { display: flex; position: sticky; top: 0; flex-direction: column; gap: 14px; height: 100vh; padding: 16px 10px; overflow-y: auto }
+    .samping ~ main { margin: 0; padding-block: 20px }
+    main:has(.omzet .per-jam) { display: flex; flex-direction: column; min-height: 100vh } main > .ubin { flex: 1 } main > .ubin + p { margin: 0 }
+    .samping .merek { padding-left: 6px }
+    .samping > nav { display: flex; flex: 1 0 auto; flex-flow: column; align-items: stretch; justify-content: flex-start; gap: 2px }
+    .samping nav :is(a, summary, button) { min-height: 38px }
+    .samping nav [aria-current] { --pico-accordion-open-summary-color: #075985; background: #fff; color: #075985; font-weight: 600 }
+    .samping :is(.anak, .kelola) { display: block; margin: 2px 0 6px 21px; padding-left: 6px; border-left: 1px solid #cbd5e1 }
+    .samping :is(.anak, .kelola) a { min-height: 32px } .samping :is(.anak, .kelola) [aria-current] { background: none }
+    .samping .kelola small { padding-top: 8px }
+    .samping .nama { margin-top: auto; overflow-wrap: anywhere }
   }
+  @media (min-width: 72rem) { .dua > :nth-child(5):last-child { grid-column: span 2 } }
   @media (min-width: 48rem) {
     .container { padding-inline: 24px }
-    .ringkas { gap: 24px } .ringkas > :first-child { flex: 1.6 1 0 } .ringkas dt + dd { font-size: 1.75rem }
+    .ringkas { gap: 24px } .ringkas > :first-child { flex: 1.6 1 0 }
   }
-  @media (max-width: 47.99rem) { article { padding: 16px } main nav a { padding-inline: 10px } .barang { min-width: 6rem; max-width: 7rem; overflow-wrap: break-word } }
+  @media (max-width: 47.99rem) { main nav a { padding-inline: 8px } .barang { min-width: 6rem; max-width: 7.5rem; overflow-wrap: break-word } }
   @container (max-width: 480px) { .per-jam:has(> :nth-child(13)) > :nth-child(even) > small:last-child { color: transparent } }
   @media (prefers-reduced-motion: no-preference) {
     @view-transition { navigation: auto }

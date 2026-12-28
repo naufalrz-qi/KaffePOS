@@ -45,7 +45,8 @@ void main() {
 
     state.rejectedCount = 1;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: PeringatanSync(state))));
-    expect(find.text('1 data ditolak server. Lihat menu Masalah sync.'), findsOneWidget);
+    // Tab Lainnya baru ada sesudah shift dibuka
+    expect(find.text('1 data ditolak server. Buka shift, lalu lihat Masalah sync di tab Lainnya.'), findsOneWidget);
     expect(warna(), Warna.bahaya);
   });
 }

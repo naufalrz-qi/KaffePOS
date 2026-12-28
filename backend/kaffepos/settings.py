@@ -62,6 +62,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.tenancy.TenantMiddleware",
+    "core.middleware.selalu_terbaru",
 ]
 
 ROOT_URLCONF = "kaffepos.urls"

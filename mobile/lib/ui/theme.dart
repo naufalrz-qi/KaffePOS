@@ -50,6 +50,7 @@ ThemeData kasirTheme() {
     labelSmall: _huruf(14),
   );
   final tema = ThemeData(
+    fontFamily: 'PlusJakartaSans',
     colorScheme: ColorScheme.fromSeed(
       seedColor: Warna.aksen,
       primary: Warna.aksen,
@@ -66,7 +67,7 @@ ThemeData kasirTheme() {
       onSurface: Warna.teks,
       onSurfaceVariant: Warna.teksRedup,
       surfaceContainerLow: Warna.permukaan, // sheet dan chip
-      surfaceContainer: Warna.permukaan, // menu titik tiga
+      surfaceContainer: Warna.permukaan, // menu pilihan
       surfaceContainerHigh: Warna.permukaan, // dialog
       outline: Warna.garisIsian,
       outlineVariant: Warna.garis,
@@ -99,6 +100,17 @@ ThemeData kasirTheme() {
       filled: true,
       fillColor: Warna.permukaan,
       border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      height: 60,
+      backgroundColor: Warna.permukaan,
+      indicatorColor: Warna.aksenLembut,
+      elevation: 0,
+      // Baris dirapatkan supaya label tetap utuh di tinggi 60 saat huruf HP diperbesar.
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => _huruf(14, FontWeight.w600)
+          .copyWith(height: 1.2, color: s.contains(WidgetState.selected) ? Warna.aksen : Warna.teksRedup)),
+      iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(color: s.contains(WidgetState.selected) ? Warna.aksen : Warna.teksRedup)),
     ),
     listTileTheme: const ListTileThemeData(iconColor: Warna.teksRedup),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: Warna.teks),

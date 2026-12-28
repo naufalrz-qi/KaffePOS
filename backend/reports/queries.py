@@ -51,6 +51,14 @@ def _group(sales, fields, label):
     return [{"label": label(r[fields[-1]]), "omzet": r["omzet"], "transaksi": r["transaksi"]} for r in rows]
 
 
+def with_share(rows, key):
+    """Menambah `persen` (0–100) terhadap nilai terbesar, untuk panjang batang."""
+    top = max((r[key] for r in rows), default=0)
+    for r in rows:
+        r["persen"] = round(r[key] * 100 / top) if top else 0
+    return rows
+
+
 def by_day(sales):
     return _group(sales, "business_date", lambda d: d)
 
@@ -67,7 +75,7 @@ def by_method(sales):
     labels = dict(Payment.Method.choices)
     rows = (Payment.objects.filter(sale__in=_completed(sales)).values("method")
             .annotate(omzet=Sum("amount"), transaksi=Count("sale", distinct=True)).order_by("-omzet"))
-    return [{"label": labels.get(r["method"], r["method"]), "omzet": r["omzet"], "transaksi": r["transaksi"]}
+    return [{"kode": r["method"], "label": labels.get(r["method"], r["method"]), "omzet": r["omzet"], "transaksi": r["transaksi"]}
             for r in rows]
 
 
@@ -75,10 +83,7 @@ def by_hour(sales):
     """Jam kosong di antara jam pertama dan terakhir ikut tampil dengan nilai 0, supaya jam sepi terlihat."""
     ada = {r["label"]: r for r in _group(sales, "local_hour", int)}
     rows = [ada.get(jam, {"label": jam, "omzet": 0, "transaksi": 0}) for jam in range(min(ada), max(ada) + 1)] if ada else []
-    top = max((r["omzet"] for r in rows), default=0)
-    for r in rows:
-        r["persen"] = round(r["omzet"] * 100 / top) if top else 0
-    return rows
+    return with_share(rows, "omzet")
 
 
 def _items(sales, field):
@@ -132,7 +137,7 @@ def shifts_between(outlet_ids, dari, sampai, staff=None):
 def stale_shifts(outlet_ids):
     """Shift di HP yang sudah dicabut tidak akan pernah ditutup, jadi tidak diperingatkan terus-menerus."""
     return list(Shift.objects.filter(outlet_id__in=outlet_ids, closed_at__isnull=True, device__revoked_at__isnull=True,
-                                     opened_at__lt=now() - STALE).select_related("outlet", "staff"))
+                                     opened_at__lt=now() - STALE).select_related("outlet", "staff").order_by("opened_at", "pk"))
 
 
 def transactions(outlet_ids, dari, sampai, staf=None, struk="", tinjau=False):

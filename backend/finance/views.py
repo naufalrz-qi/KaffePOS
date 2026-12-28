@@ -23,9 +23,13 @@ ROWS = 200  # baris terbanyak di satu halaman
 
 
 class FinancePage(OwnerRequired):
-    """Halaman di menu Keuangan. `tab` adalah tautan yang ditandai di finance/base.html."""
+    """Halaman di menu Keuangan. `tab` adalah tautan yang ditandai di dashboard/_bagian.html."""
     tab = "keuangan"
     tabs = [("keuangan", "Laba rugi"), ("arus_kas", "Arus kas"), ("margin", "Margin"), ("pengeluaran_list", "Pengeluaran"), ("kas_keluar", "Kas keluar"), ("biaya_list", "Kategori")]
+
+    @property
+    def visible_tabs(self):
+        return self.tabs
 
 
 class FilteredPage(FinancePage, PeriodPage):

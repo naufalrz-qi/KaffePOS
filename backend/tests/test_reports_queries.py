@@ -46,6 +46,19 @@ def test_products_modifiers_and_hours(data):
     assert 10 not in hours  # jam 10 hanya berisi penjualan void
 
 
+def test_panjang_batang_terhadap_nilai_terbesar(data):
+    rows = [{"qty": 3}, {"qty": 1}, {"qty": 0}]
+    assert q.with_share(rows, "qty") is rows and [r["persen"] for r in rows] == [100, 33, 0]
+    assert [r["persen"] for r in q.with_share([{"qty": 0}, {"qty": 0}], "qty")] == [0, 0]  # semua gratis: tidak dibagi 0
+    assert q.with_share([], "qty") == []
+
+
+def test_metode_membawa_kodenya(data):
+    rows = q.by_method(q.sales_between(data["outlets"], DAY, DAY))
+    assert [(r["kode"], r["label"], r["omzet"]) for r in rows] == [
+        ("CASH", "Tunai", 30000), ("QRIS", "QRIS", 15000), ("TRANSFER", "Transfer", 12000)]
+
+
 def test_staff_filter_and_empty_period(data):
     assert q.summary(q.sales_between(data["outlets"], DAY, DAY, staff=data["andi"]))["omzet"] == 45000
     empty = q.summary(q.sales_between(data["outlets"], DAY + timedelta(1), DAY + timedelta(1)))
@@ -74,6 +87,15 @@ def test_shift_rows_and_stale_warning(tctx, outlet, monkeypatch):
     Device.objects.update(revoked_at=q.now())  # tidak akan pernah ditutup: berhenti memperingatkan, tetap tampil di laporan
     assert q.stale_shifts([outlet.pk]) == []
     assert [r["dicabut"] for r in q.shifts_between([outlet.pk], DAY, DAY) if r["tutup"] is None] == [True]
+
+
+def test_shift_lama_urut_dari_yang_paling_lama(tctx, outlet, monkeypatch):
+    monkeypatch.setattr(q, "now", lambda: datetime(2026, 11, 30, 3, tzinfo=tz.utc))
+    shifts = [make_shift(outlet, make_staff(tctx, outlet, f"Staf{jam}"), closed=False) for jam in range(5)]
+    for jam, shift in enumerate(shifts):
+        shift.opened_at = datetime(2026, 11, 19, 10 - jam, tzinfo=tz.utc)
+        shift.save()
+    assert q.stale_shifts([outlet.pk]) == shifts[::-1]
 
 
 def test_shift_compares_phone_and_server_sales(tctx, outlet):

@@ -6,11 +6,14 @@ import '../app/app_state.dart';
 import '../core/cart.dart';
 import '../core/format.dart';
 import '../crash.dart';
+import 'cart_page.dart';
+import 'member_page.dart';
 import 'success_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 /// Bayar (PRD K-11): tunai dengan kembalian, QRIS statis, transfer/e-wallet dengan konfirmasi manual.
+/// Pesanan, member, dan potong stamp juga dari sini, karena bar di layar jualan langsung membuka layar ini.
 class PaymentPage extends StatefulWidget {
   const PaymentPage(this.state, {super.key});
 
@@ -26,70 +29,176 @@ class _PaymentPageState extends State<PaymentPage> {
   final _reference = TextEditingController();
   var _busy = false;
 
+  /// Baris reward yang stamp-nya sudah dipotong di layar ini. Barisnya sendiri yang dicatat, bukan ya/tidak:
+  /// reward yang diganti adalah baris lain, jadi otomatis harus dipotong lagi.
+  CartLine? _rewardTerpotong;
+
+  // Angka yang tampil. Tidak dibaca ulang selama menyimpan: checkout mengosongkan keranjang sebelum layar Berhasil
+  // muncul, dan keyboard yang menutup saat itu menggambar ulang layar ini dengan total Rp0.
+  late int _total;
+  late Widget _ringkasan;
+
+  AppState get state => widget.state;
+  Cart get cart => state.cart;
+
+  bool get _perluPotong => cart.reward != null && !identical(cart.reward, _rewardTerpotong);
+  int _hitungTotal() => cart.totals(state.snapshot!.outlet).total;
+
   @override
   Widget build(BuildContext context) {
-    final snap = widget.state.snapshot!;
-    final cart = widget.state.cart;
-    final total = cart.totals(snap.outlet).total;
+    final snap = state.snapshot!;
+    if (!_busy) {
+      _total = _hitungTotal();
+      _ringkasan = _kartuPesanan();
+    }
+    final total = _total;
+    final potong = _perluPotong;
     final tendered = parseMoney(_tendered.text);
     final cash = _method == 'CASH';
-    final qris = snap.outlet.qrisImage;
-    final huruf = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pembayaran')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Total · ${cart.itemCount} item',
-            textAlign: TextAlign.center, style: huruf.bodyMedium?.copyWith(color: Warna.teksRedup)),
-        FittedBox(fit: BoxFit.scaleDown, child: Text(rp(total), style: huruf.displaySmall)),
-        const SizedBox(height: 12),
-        Row(children: [
-          for (final m in snap.paymentMethods)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: _MethodTile(m, selected: m == _method, onTap: () => setState(() => _method = m)),
-              ),
-            ),
-        ]),
-        const SizedBox(height: 16),
-        GerakMasuk(
-          key: ValueKey(_method),
-          durasi: Durations.short4,
-          pudar: 0.2,
-          child: cash ? _tunai(total, tendered) : _nonTunai(qris),
+      appBar: AppBar(title: const Text('Pembayaran'), toolbarHeight: 48), // rapat: semua isian tunai muat di 360×640
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(rp(total),
+              semanticsLabel: 'Total ${rp(total)}',
+              style: Theme.of(context).textTheme.displaySmall?.copyWith(height: 1.1)),
         ),
+        const SizedBox(height: 8),
+        IgnorePointer(ignoring: _busy, child: _ringkasan),
+        if (!potong) ...[
+          const SizedBox(height: 8),
+          _pilihanMetode(snap.paymentMethods),
+          const SizedBox(height: 8),
+          GerakMasuk(
+            key: ValueKey(_method),
+            durasi: Durations.short4,
+            pudar: 0.2,
+            child: cash ? _tunai(total, tendered) : _nonTunai(snap.outlet.qrisImage),
+          ),
+        ],
       ]),
       // Kembalian dan tombol utama selalu terlihat: di luar daftar yang bisa digulir, di atas keyboard (viewInsets),
       // dan di bottomNavigationBar karena hanya bagian itu yang dihindari snackbar.
       bottomNavigationBar: Padding(
         padding: EdgeInsets.fromLTRB(16, 4, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (cash) ...[_kembalian(total, tendered), const SizedBox(height: 8)],
-          TombolUtama(
-            icon: Icons.check,
-            label: cash ? 'Selesai' : 'Sudah dibayar',
-            onPressed: _busy || (cash && tendered < total) ? null : () => _pay(total, tendered),
-          ),
+          if (potong)
+            TombolUtama(icon: Icons.redeem, label: 'Potong stamp', onPressed: _potongStamp)
+          else ...[
+            if (cash) ...[_kembalian(total, tendered), const SizedBox(height: 8)],
+            TombolUtama(
+              icon: Icons.check,
+              label: cash ? 'Selesai' : 'Sudah dibayar',
+              onPressed: _busy || (cash && tendered < total) ? null : () => _pay(total, tendered),
+            ),
+          ],
         ]),
       ),
     );
   }
 
-  Widget _tunai(int total, int tendered) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // Tanpa autofocus: keyboard akan menutupi nominal cepat, padahal kasir lebih sering memakainya.
-        MoneyField(controller: _tendered, label: 'Uang diterima', onChanged: (_) => setState(() {})),
-        const SizedBox(height: 8),
-        GridView(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 56),
-          children: [
-            for (final v in quickAmounts(total)) _nominal(v, v == total ? 'Uang pas' : ribuan(v), dipilih: v == tendered),
-          ],
+  Widget _kartuPesanan() {
+    final member = cart.member, rule = state.stampRule;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        _baris('${cart.itemCount} item', [for (final l in cart.lines) '${l.qty} ${l.product.name}'].join(', '),
+            const Text('Ubah'), () => _buka(CartPage(state))),
+        if (rule != null) ...[
+          const Divider(height: 1),
+          if (member == null)
+            _baris('Tambah member', null, const Icon(Icons.chevron_right), () => _buka(MemberPage(state)))
+          else
+            _baris(
+                member.label,
+                [
+                  if (member.blocked) 'Kartu diblokir: tidak dapat stamp' else '+${cart.stampsFor(rule)} stamp',
+                  if (member.rewards > 0 && cart.reward == null) 'bisa tukar reward',
+                ].join(', '),
+                const Icon(Icons.chevron_right),
+                () => _buka(CartPage(state))),
+        ],
+      ]),
+    );
+  }
+
+  Widget _baris(String judul, String? penjelasan, Widget kanan, VoidCallback onTap) {
+    final huruf = Theme.of(context).textTheme;
+    return ListTile(
+      minTileHeight: 48,
+      minVerticalPadding: 4,
+      title: Text(judul, maxLines: 1, overflow: TextOverflow.ellipsis, style: huruf.titleMedium),
+      subtitle: penjelasan == null
+          ? null
+          : Text(penjelasan,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: huruf.bodyMedium?.copyWith(color: Warna.teksRedup)),
+      trailing: kanan,
+      leadingAndTrailingTextStyle: huruf.titleSmall?.copyWith(color: Warna.aksen),
+      onTap: onTap,
+    );
+  }
+
+  /// Buka Pesanan atau Member, lalu sesuaikan layar ini dengan isi keranjang yang baru.
+  Future<void> _buka(Widget page) async {
+    final sebelum = _total;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    if (!mounted) return;
+    if (cart.isEmpty) {
+      // "Pilih menu" sudah menutup layar ini juga; pop sekali lagi akan menutup layar jualan.
+      if (ModalRoute.of(context)!.isCurrent) Navigator.pop(context);
+      return;
+    }
+    if (_hitungTotal() != sebelum) _tendered.clear(); // kembalian tidak boleh dihitung dari total lama
+    setState(() {});
+  }
+
+  /// Stamp dipotong sebelum pelanggan membayar, supaya total yang dibayar tidak berubah lagi (PRD K-24).
+  Future<void> _potongStamp() async {
+    final reward = cart.reward;
+    final error = await withProgress(context, state.redeemReward());
+    if (!mounted) return;
+    if (error != null) return snack(context, error);
+    setState(() => _rewardTerpotong = reward);
+  }
+
+  Widget _pilihanMetode(List<String> metode) => Material(
+        color: Warna.garis,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: 48,
+          child: Row(children: [
+            for (final m in metode)
+              Expanded(child: _Metode(paymentLabels[m] ?? m, aktif: m == _method, onTap: () => setState(() => _method = m))),
+          ]),
         ),
-      ]);
+      );
+
+  Widget _tunai(int total, int tendered) {
+    final tema = Theme.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      GridView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 56),
+        children: [
+          for (final v in quickAmounts(total)) _nominal(v, v == total ? 'Uang pas' : ribuan(v), dipilih: v == tendered),
+        ],
+      ),
+      const SizedBox(height: 8),
+      // Tanpa autofocus: keyboard akan menutupi nominal cepat, padahal kasir lebih sering memakainya.
+      Theme(
+        data: tema.copyWith(
+            inputDecorationTheme: tema.inputDecorationTheme
+                .copyWith(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8))),
+        child: MoneyField(controller: _tendered, label: 'Uang diterima', onChanged: (_) => setState(() {})),
+      ),
+    ]);
+  }
 
   Widget _nonTunai(Uint8List? qris) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (_method == 'QRIS' && qris != null)
@@ -148,11 +257,12 @@ class _PaymentPageState extends State<PaymentPage> {
 
   /// Transaksi disimpan (commit SQLite) dulu, baru layar "Berhasil" muncul (PRD K-11).
   Future<void> _pay(int total, int tendered) async {
+    if (_busy || cart.isEmpty || _perluPotong) return; // ketukan kedua bisa datang sebelum tombolnya digambar mati
     setState(() => _busy = true);
     final cash = _method == 'CASH';
     final reference = _reference.text.trim();
     try {
-      final sale = await widget.state.checkout({
+      final sale = await state.checkout({
         'method': _method,
         'tendered': cash ? tendered : null,
         'change': cash ? tendered - total : null,
@@ -160,7 +270,7 @@ class _PaymentPageState extends State<PaymentPage> {
       });
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute<void>(builder: (_) => SuccessPage(widget.state, sale)), (route) => route.isFirst);
+          MaterialPageRoute<void>(builder: (_) => SuccessPage(state, sale)), (route) => route.isFirst);
     } catch (e, st) {
       reportError(e, st);
       if (!mounted) return;
@@ -170,40 +280,27 @@ class _PaymentPageState extends State<PaymentPage> {
   }
 }
 
-/// Kotak metode bayar: ikon di atas label, supaya empat metode muat di layar 360 dp
-/// (SegmentedButton berikon terlalu lebar).
-class _MethodTile extends StatelessWidget {
-  const _MethodTile(this.method, {required this.selected, required this.onTap});
+/// Satu metode bayar di pilihan mendatar. Sasaran ketuknya setinggi barisnya, bukan hanya kotak putihnya.
+class _Metode extends StatelessWidget {
+  const _Metode(this.label, {required this.aktif, required this.onTap});
 
-  final String method;
-  final bool selected;
+  final String label;
+  final bool aktif;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final fg = selected ? Warna.permukaan : Warna.teks;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? Warna.aksen : Warna.permukaan,
-        clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.circular(12),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: aktif,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-            child: Column(children: [
-              Icon(paymentIcons[method] ?? Icons.payments_outlined, color: fg, size: 28),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(paymentLabels[method] ?? method, style: TextStyle(color: fg, fontWeight: FontWeight.w600)),
-              ),
-            ]),
+          child: Container(
+            margin: const EdgeInsets.all(4),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: aktif ? Warna.permukaan : null, borderRadius: BorderRadius.circular(8)),
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: Theme.of(context).textTheme.titleSmall)),
           ),
         ),
-      ),
-    );
-  }
+      );
 }

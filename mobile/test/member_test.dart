@@ -13,6 +13,7 @@ import 'package:kasir/sync/api.dart';
 import 'package:kasir/ui/cart_page.dart';
 import 'package:kasir/ui/member_page.dart';
 import 'package:kasir/ui/payment_page.dart';
+import 'package:kasir/ui/pos_page.dart';
 import 'package:kasir/ui/success_page.dart';
 import 'package:kasir/ui/theme.dart';
 import 'package:kasir/ui/widgets.dart';
@@ -274,7 +275,7 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Sudah member, pakai nomor ini'), findsOneWidget);
   });
 
-  testWidgets('keranjang: tukar reward mati saat offline, dan pembayaran tertahan kalau stamp gagal dipotong', (tester) async {
+  testWidgets('pesanan: tukar reward mati saat offline', (tester) async {
     final (state, server) = (await tester.runAsync(open))!;
     state.cart
       ..add(state.snapshot!.products[1], const [])
@@ -292,16 +293,117 @@ void main() {
     await tester.tap(find.text('Americano').last);
     await tester.pumpAndSettle();
     expect(find.text('Americano (reward)'), findsOneWidget);
+  });
 
-    server.redeemError = 'Stamp belum cukup: 3 dari 10.';
-    await tester.tap(find.textContaining('Bayar'));
-    await waitFor(tester, find.text('Stamp belum cukup: 3 dari 10.'));
-    expect(find.byType(PaymentPage), findsNothing);
-    server.redeemError = null;
-    await tester.pump(const Duration(seconds: 5));
+  /// Layar Bayar dengan 1 Americano (Rp15.000), member, dan 1 Americano reward.
+  Future<(AppState, FakeServer)> bayarReward(WidgetTester tester) async {
+    final (state, server) = (await tester.runAsync(open))!;
+    state.cart
+      ..add(state.snapshot!.products[1], const [])
+      ..setMember(member)
+      ..addReward(state.snapshot!.products[1], const []);
+    await tester.pumpWidget(app(PosPage(state)));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Bayar'));
-    await waitFor(tester, find.byType(PaymentPage));
+    await tester.tap(find.text('Bayar Rp15.000'));
+    await tester.pumpAndSettle();
+    return (state, server);
+  }
+
+  /// Selama stamp belum dipotong, tidak ada jalan untuk membayar.
+  void belumBisaBayar() {
+    expect(find.widgetWithText(TombolUtama, 'Potong stamp'), findsOneWidget);
+    for (final teks in ['Tunai', 'QRIS', 'Uang pas', 'Uang diterima', 'Kembalian', 'Selesai', 'Sudah dibayar']) {
+      expect(find.text(teks), findsNothing, reason: teks);
+    }
+  }
+
+  Future<void> selesaikan(WidgetTester tester) async {
+    await tester.tap(find.text('Uang pas'));
+    await tester.pump();
+    await tester.tap(find.text('Selesai'));
+    await waitFor(tester, find.text('Transaksi baru'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('stamp gagal dipotong: tidak bisa membayar, pesannya tampil, dan reward bisa dihapus lalu dibayar biasa', (tester) async {
+    final (state, server) = await bayarReward(tester);
+    server.redeemError = 'Stamp belum cukup: 3 dari 10.';
+    belumBisaBayar();
+    await tester.tap(find.text('Potong stamp'));
+    await waitFor(tester, find.text('Stamp belum cukup: 3 dari 10.'));
+    await tester.pumpAndSettle();
+    belumBisaBayar();
+
+    await tester.tap(find.text('Ubah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.widgetWithText(ListTile, 'Americano (reward)'), matching: find.byIcon(Icons.remove)));
+    await tester.pump();
+    await tester.tap(find.text('Bayar Rp15.000'));
+    await tester.pumpAndSettle();
+    expect(find.text('Potong stamp'), findsNothing);
+    await selesaikan(tester);
+    final sale = (await tester.runAsync(state.history))!.single.payload;
+    expect([for (final i in sale['items'] as List) i['is_reward']], [false]);
+    expect(server.redeemed, isEmpty);
+  });
+
+  testWidgets('stamp berhasil dipotong: tepat satu kali, untuk transaksi yang tersimpan', (tester) async {
+    final (state, server) = await bayarReward(tester);
+    await tester.tap(find.text('Potong stamp'));
+    await tester.tap(find.text('Potong stamp'), warnIfMissed: false); // ketukan kedua sebelum layar digambar ulang
+    await waitFor(tester, find.text('Uang pas'));
+    await tester.pumpAndSettle();
+    await selesaikan(tester);
+    final sale = (await tester.runAsync(state.history))!.single.payload;
+    expect(sale['total'], 15000);
+    expect([for (final i in sale['items'] as List) i['is_reward']], [false, true]);
+    expect(server.redeemed, [sale['sale_id']]);
+  });
+
+  testWidgets('reward diganti sesudah stamp dipotong: harus dipotong lagi', (tester) async {
+    final (state, _) = await bayarReward(tester);
+    await tester.tap(find.text('Potong stamp'));
+    await waitFor(tester, find.text('Uang pas'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Ubah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bayar Rp15.000')); // reward yang sama: tidak perlu dipotong lagi
+    await tester.pumpAndSettle();
+    expect(find.text('Potong stamp'), findsNothing);
+
+    await tester.tap(find.text('Ubah'));
+    await tester.pumpAndSettle();
+    state.cart.addReward(state.snapshot!.products[1], const []); // menu yang sama, tapi pilihan baru
+    await tester.pump();
+    await tester.tap(find.text('Bayar Rp15.000'));
+    await tester.pumpAndSettle();
+    belumBisaBayar();
+    expect((await tester.runAsync(state.history))!, isEmpty);
+  });
+
+  testWidgets('layar Bayar: tambah member lewat pencarian, lalu stamp dan reward-nya tertulis', (tester) async {
+    final (state, server) = (await tester.runAsync(open))!;
+    server.members[phone] = {'code': 'K7F3X9QA', 'username': 'budikopi', 'stamp_balance': 12, 'rewards_available': 1, 'blocked': false};
+    state.cart.add(state.snapshot!.products[1], const [], qty: 2);
+    await tester.pumpWidget(app(PaymentPage(state)));
+    await tester.tap(find.text('Tambah member'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '081234567890');
+    await tester.tap(find.byTooltip('Cari'));
+    await waitFor(tester, find.text('budikopi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pakai untuk transaksi ini'));
+    await tester.pumpAndSettle();
+    expect((find.text('budikopi').evaluate().length, find.text('+2 stamp, bisa tukar reward').evaluate().length), (1, 1));
+    await tester.tap(find.text('budikopi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CartPage), findsOneWidget);
+
+    state.cart.setMember(const Member(code: 'ABCDEFGH', username: 'sari', blocked: true));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Kartu diblokir: tidak dapat stamp'), findsOneWidget);
   });
 
   testWidgets('layar member, QR kartu, dan "Berhasil" muat di HP kecil (360 x 640)', (tester) async {

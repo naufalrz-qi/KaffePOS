@@ -1,6 +1,6 @@
 # Status Pengembangan KaffePOS
 
-Per 25 Desember 2026. Ringkasan untuk pemilik proyek: apa yang sudah jadi, apa yang belum, dan kekurangan yang perlu diketahui.
+Per 25 Desember 2026; bagian tampilan diperbarui 28 Desember 2026. Ringkasan untuk pemilik proyek: apa yang sudah jadi, apa yang belum, dan kekurangan yang perlu diketahui.
 Rincian kebutuhan ada di [PRD.md](PRD.md); rincian teknis di [DESAIN-TEKNIS.md](DESAIN-TEKNIS.md).
 
 ## 1. Gambaran singkat
@@ -30,7 +30,7 @@ Urutan dikerjakan: M0 → M1 → M2 → M4 → persiapan M5 → M3 (M4 didahuluk
 
 Semua kebutuhan P0 di PRD v0.5 sudah dikode.
 
-Angka saat ini: 198 test backend dan 97 test app lulus; `flutter analyze` bersih. Sebelum M3, test backend juga lulus semua di image
+Angka saat ini (28 Desember 2026): 628 test backend dan 198 test app lulus; `flutter analyze` bersih. Sebelum M3, test backend juga lulus semua di image
 Linux yang dipakai server (ODBC Driver 18, SQL Server 2025 Express); sejak M3 belum diulang di sana.
 
 ## 3. Yang sudah bisa dipakai
@@ -39,7 +39,8 @@ Linux yang dipakai server (ODBC Driver 18, SQL Server 2025 Express); sejak M3 be
 - Login username atau email + password; profil usaha (nama, logo, warna, kontak) dan metode bayar aktif.
 - Kelola outlet/gerobak (termasuk gambar QRIS statis, pajak, pembulatan), kategori, produk (dengan foto), modifier, staf (peran, PIN, outlet, izin diskon). PIN manager untuk void otomatis aktif di outlet tetap baru.
 - Device: buat kode aktivasi beserta QR-nya (15 menit, sekali pakai), cabut HP yang hilang, lihat sync terakhir & data menunggu.
-- **Beranda:** omzet, transaksi, item, rata-rata hari ini (per zona waktu outlet), per outlet, per metode bayar, per jam, 5 produk terlaris, status HP, peringatan HP/shift > 24 jam.
+- Menu di kiri pada layar lebar, tombol Menu di HP. Tata letaknya menurut [rencana-ui-modern.md](rencana-ui-modern.md).
+- **Beranda** berbentuk ubin dalam satu layar: omzet, transaksi, item, rata-rata hari ini (per zona waktu outlet), per outlet, per metode bayar, per jam, 5 produk terlaris, status HP, dan **Perlu ditindak** (shift dan HP > 24 jam, kas keluar tanpa jenis, menu dan bahan menipis).
 - **Laporan** dengan filter tanggal/outlet/staf: Penjualan (termasuk pajak terkumpul), Produk, Shift (kas, selisih, penutup, dan cocok/tidaknya data HP dengan server), Void & diskon; **unduh Excel** 12 sheet.
 - **Transaksi:** cari nomor struk, filter, tanda untuk ditinjau, detail lengkap; owner bisa void setelah shift ditutup atau HP-nya dicabut, dan kas shift dihitung ulang.
 - **Stamp & member:** atur jumlah stamp per reward, batas harian, masa hangus, dan pilihan reward; cari member, koreksi stamp (wajib alasan), QR kartu baru, blokir, hapus data.
@@ -52,11 +53,12 @@ Linux yang dipakai server (ODBC Driver 18, SQL Server 2025 Express); sejak M3 be
 ### Kasir / rider (app Android)
 - Aktivasi HP sekali dengan mengetik kode atau scan QR; login nama + PIN (bisa offline).
 - Buka shift dengan modal, kas masuk/keluar, tutup shift dengan memasukkan uang fisik; kas seharusnya & selisih baru tampil setelah dikonfirmasi; rekap bisa dicetak/dibagikan. Shift > 24 jam wajib ditutup sebelum transaksi baru.
+- Tiga tab di bawah: Jualan, Riwayat, dan Lainnya (kas, tutup shift, barang rusak, member, printer, masalah sync, ganti staf).
 - Jualan: menu berfoto per kategori + cari, modifier wajib/opsional, catatan, diskon item/transaksi (wajib alasan), nama pelanggan, pajak & pembulatan otomatis.
-- Bayar tunai (nominal cepat, kembalian), QRIS statis (gambar tampil), transfer, e-wallet.
+- Tombol Bayar di layar Jualan langsung membuka layar Bayar; pesanan, member, dan diskon diubah dari sana. Bayar tunai (nominal cepat, kembalian), QRIS statis (gambar tampil), transfer, e-wallet.
 - Nomor struk unik tanpa internet; struk dicetak (Bluetooth, dengan logo) atau dibagikan ke WhatsApp sebagai teks; riwayat lengkap 7 hari, cetak ulang, void.
 - Tetap berjualan saat offline; sync otomatis saat online, status sync selalu terlihat, peringatan jam HP salah & data tertunda > 24 jam.
-- Tampilan tema biru langit, ikon app sendiri.
+- Tampilan tema biru langit dengan huruf Plus Jakarta Sans, ikon app sendiri.
 
 - Member: daftar dengan username + no HP (juga offline, wajib centang persetujuan), scan kartu atau ketik no HP, tukar reward saat online, QR kartu baru untuk yang ganti HP. Menunya baru muncul setelah owner menyimpan aturan stamp.
 
@@ -94,6 +96,7 @@ Kodenya siap. Yang tersisa butuh akun, alat, atau server milik pemilik:
 | Hal | Dampak | Langkah |
 |---|---|---|
 | Kartu member belum pernah dibuka dari layar utama iPhone/Android asli; baru di Chrome komputer | Kalau iPhone tidak membuka alamat pribadinya, pelanggan harus minta QR baru ke kasir | Uji sebelum kartu dibagikan. Kalau gagal: login no HP + PIN (C-08) |
+| Tampilan baru (dashboard ubin, app 1.2.0) belum dipasang di server beta dan belum dicoba di HP asli; baru lewat test dan gambar | Ketebalan huruf dan kecepatan di HP kasir bisa beda | Pasang di 1 HP kasir, jual tunai, QRIS, dan tukar reward |
 | Teks S&K dan kebijakan privasi masih draft, belum dicek orang hukum | Risiko UU PDP | Cek sebelum kartu dibagikan |
 | Service `jobs` (stamp hangus, hapus data lama) belum pernah dijalankan di Docker; perintahnya sendiri sudah dites | Stamp tidak hangus otomatis kalau service-nya bermasalah | Lihat lognya sekali setelah server dipasang |
 | Printer Bluetooth belum pernah diuji dengan printer asli; tabel hasil di [printer.md](printer.md) masih kosong | Cetak struk bisa gagal/berantakan di lapangan | Uji 2–3 printer 58/80 mm sebelum pilot |

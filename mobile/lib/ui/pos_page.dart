@@ -5,18 +5,12 @@ import '../app/app_state.dart';
 import '../core/cart.dart';
 import '../core/format.dart';
 import '../data/snapshot.dart';
-import 'bottles.dart';
-import 'cart_page.dart';
-import 'history_page.dart';
-import 'member_page.dart';
 import 'modifier_sheet.dart';
-import 'printer_page.dart';
+import 'payment_page.dart';
 import 'shift_pages.dart';
 import 'sync_status.dart';
 import 'theme.dart';
 import 'widgets.dart';
-
-const _tinggiHeader = 64.0;
 
 /// Layar jualan (PRD K-06): kategori, pencarian, grid menu bertombol besar, dan bar keranjang.
 class PosPage extends StatefulWidget {
@@ -62,17 +56,6 @@ class _PosPageState extends State<PosPage> {
     HapticFeedback.selectionClick();
   }
 
-  List<(IconData, String, VoidCallback)> _menuItems() => [
-        (Icons.receipt_long, 'Riwayat transaksi', () => _open(HistoryPage(state))),
-        if (state.stampRule != null) (Icons.loyalty_outlined, 'Member', () => _open(MemberPage(state))),
-        (Icons.swap_vert, 'Kas masuk / keluar', () => askCashMove(context, state)),
-        if (state.stockedProducts.isNotEmpty) (Icons.delete_outline, 'Barang rusak', () => _open(WastePage(state))),
-        (Icons.lock_clock, 'Tutup shift', () => _open(CloseShiftPage(state))),
-        (Icons.print_outlined, 'Printer', () => _open(PrinterPage(state))),
-        (Icons.sync_problem, 'Masalah sync', () => _open(SyncProblemsPage(state))),
-        (Icons.switch_account, 'Ganti staf', state.logout),
-      ];
-
   @override
   Widget build(BuildContext context) {
     final snap = state.snapshot!;
@@ -82,26 +65,20 @@ class _PosPageState extends State<PosPage> {
         if ((_mencari || _category == null || p.categoryId == _category) && p.name.toLowerCase().contains(query)) p,
     ];
     final layar = Scaffold(
-      appBar: _mencari ? _headerCari() : _header(),
+      appBar: _mencari
+          ? _headerCari()
+          : headerTab(context, state, snap.outlet.name, actions: [
+              IconButton(tooltip: 'Cari menu', onPressed: () => _cari(true), icon: const Icon(Icons.search)),
+            ]),
       body: Column(children: [
         // Header sedang dipakai kolom cari, jadi status sync turun ke sini (PRD K-27: selalu terlihat).
         _mencari ? Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: BarisSync(state)) : PeringatanSync(state),
         if (!_mencari)
           SizedBox(
-            height: 52,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+            height: 48,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 4), children: [
               for (final (id, name) in [(null, 'Semua'), for (final c in snap.categories) (c.id, c.name)])
-                Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: ChoiceChip(
-                    label: Text(name),
-                    selected: _category == id,
-                    onSelected: (_) => setState(() => _category = id),
-                    showCheckmark: false, // centang mengubah lebar, jadi kategori lain bergeser
-                    side: BorderSide.none,
-                    shape: const StadiumBorder(),
-                  ),
-                ),
+                _Kategori(name, aktif: _category == id, onTap: () => setState(() => _category = id)),
             ]),
           ),
         Expanded(
@@ -122,7 +99,7 @@ class _PosPageState extends State<PosPage> {
                 child: GridView(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 180,
+                    maxCrossAxisExtent: 200, // 2 kolom di semua HP tegak, juga yang lebarnya 412 dp
                     mainAxisSpacing: 8,
                     crossAxisSpacing: 8,
                     mainAxisExtent: _ProductTile.tinggiTeks(context) + (adaFoto ? 72 : 0),
@@ -145,49 +122,19 @@ class _PosPageState extends State<PosPage> {
         ListenableBuilder(listenable: state.cart, builder: (context, _) => _cartBar(context)),
       ]),
     );
-    // Tombol kembali menutup pencarian dulu, bukan keluar dari app.
+    // Tombol kembali menutup pencarian dulu, bukan keluar dari app. Di tab lain, pencarian yang tertinggal dibiarkan.
     return PopScope(
       canPop: !_mencari,
       onPopInvokedWithResult: (keluar, _) {
-        if (!keluar) _cari(false);
+        if (!keluar && Visibility.of(context)) _cari(false);
       },
       child: layar,
     );
   }
 
-  /// Dua baris: nama staf dan status sync. Ketuk untuk sync sekarang (PRD K-26).
-  AppBar _header() => AppBar(
-        toolbarHeight: _tinggiHeader,
-        titleSpacing: 0,
-        title: InkWell(
-          onTap: state.syncNow,
-          child: Container(
-            height: _tinggiHeader,
-            padding: const EdgeInsets.only(left: 16),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(state.staff!.name, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
-              BarisSync(state),
-            ]),
-          ),
-        ),
-        actions: [
-          IconButton(tooltip: 'Cari menu', onPressed: () => _cari(true), icon: const Icon(Icons.search)),
-          PopupMenuButton<VoidCallback>(
-            onSelected: (action) => action(),
-            itemBuilder: (_) => [
-              for (final (icon, label, action) in _menuItems())
-                PopupMenuItem(
-                  value: action,
-                  child: Row(children: [Icon(icon, color: Warna.teksRedup), const SizedBox(width: 12), Text(label)]),
-                ),
-            ],
-          ),
-        ],
-      );
-
   /// Kolom cari di tempat header. Mencari di semua kategori, jadi baris kategori disembunyikan.
   AppBar _headerCari() => AppBar(
-        toolbarHeight: _tinggiHeader,
+        toolbarHeight: tinggiHeader,
         titleSpacing: 12,
         title: TextField(
           autofocus: true,
@@ -213,19 +160,17 @@ class _PosPageState extends State<PosPage> {
     final total = cart.totals(state.snapshot!.outlet).total;
     const on = Warna.permukaan;
     final bar = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       child: Material(
         color: Warna.aksen,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _open(CartPage(state)),
+          onTap: () => _open(PaymentPage(state)),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 60),
+            constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(children: [
-              const Icon(Icons.shopping_bag_outlined, color: on),
-              const SizedBox(width: 8),
               Text('${cart.itemCount} item', style: huruf.bodyLarge?.copyWith(color: on)),
               if (cart.member != null) ...[const SizedBox(width: 8), const Icon(Icons.loyalty, color: on, semanticLabel: 'Ada member')],
               const SizedBox(width: 8),
@@ -237,11 +182,10 @@ class _PosPageState extends State<PosPage> {
                     key: ValueKey(total),
                     durasi: Durations.short3,
                     pudar: 0.2,
-                    child: Text(rp(total), style: huruf.titleLarge?.copyWith(color: on, fontWeight: FontWeight.w700)),
+                    child: Text('Bayar ${rp(total)}', style: huruf.titleLarge?.copyWith(color: on, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ),
-              const Icon(Icons.chevron_right, color: on),
             ]),
           ),
         ),
@@ -256,6 +200,33 @@ class _PosPageState extends State<PosPage> {
       child: bar,
     );
   }
+}
+
+/// Satu kategori: teks dengan garis bawah di yang aktif. Garisnya selalu ada tempatnya, jadi teks tidak bergeser.
+class _Kategori extends StatelessWidget {
+  const _Kategori(this.nama, {required this.aktif, required this.onTap});
+
+  final String nama;
+  final bool aktif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: aktif,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            height: 48,
+            constraints: const BoxConstraints(minWidth: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3, color: aktif ? Warna.aksen : Colors.transparent))),
+            child: Text(nama,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(color: aktif ? Warna.aksen : Warna.teksRedup)),
+          ),
+        ),
+      );
 }
 
 /// Tile menu. Lencana jumlah menandai produk yang sudah di keranjang, jadi kasir langsung tahu ketukannya tercatat.
@@ -278,34 +249,46 @@ class _ProductTile extends StatelessWidget {
     final picked = qty > 0;
     final huruf = Theme.of(context).textTheme;
     final tersisa = sisa == null ? null : sisa! - qty; // habis atau minus tetap bisa dijual, hanya ditandai merah
+    final redup = huruf.bodyMedium?.copyWith(color: Warna.teksRedup);
     final teks = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Padding(
           padding: const EdgeInsets.only(right: 26), // tempat lencana, supaya nama tidak turun baris saat diketuk
-          child: Text(product.name,
-              maxLines: 2, overflow: TextOverflow.ellipsis, style: huruf.titleMedium?.copyWith(height: 1.25)),
+          // Dibatasi 1,1×: lebih besar dari itu, kata seperti "Cappuccino" terpenggal di ubin selebar setengah layar.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.1,
+            child: Text(product.name,
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: huruf.titleMedium?.copyWith(height: 1.25)),
+          ),
         ),
         Padding(
-          padding: EdgeInsets.only(right: opsional ? 22 : 0), // tempat ikon opsi
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text.rich(
-              TextSpan(text: rp(product.price), children: [
-                if (tersisa != null)
-                  TextSpan(
-                    text: '   Sisa $tersisa',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: tersisa > 0 ? null : Warna.diBahaya),
-                  ),
-              ]),
-              style: huruf.bodyMedium?.copyWith(color: picked ? Warna.diAksenLembut : Warna.teksRedup),
+          padding: EdgeInsets.only(right: opsional ? 28 : 0), // tempat ikon opsi
+          child: LayoutBuilder(
+            builder: (_, ruang) => FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: ruang.maxWidth), // sisa menempel di kanan ubin
+                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, spacing: 8, children: [
+                  Text(ribuan(product.price), style: redup),
+                  if (tersisa != null)
+                    Text(
+                      switch (tersisa) { > 0 => 'Sisa $tersisa', 0 => 'Habis', _ => 'Minus ${-tersisa}' },
+                      style: redup?.copyWith(fontWeight: FontWeight.w600, color: tersisa > 0 ? null : Warna.diBahaya),
+                    ),
+                ]),
+              ),
             ),
           ),
         ),
       ]),
     );
     return Card(
-      color: picked ? Warna.aksenLembut : Warna.permukaan,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        side: picked ? const BorderSide(color: Warna.aksen, width: 2) : BorderSide.none,
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

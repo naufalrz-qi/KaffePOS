@@ -12,14 +12,16 @@
     <div><dt>Selisih hitung stok</dt><dd>{{ d.total.COUNT_value|uang }}</dd></div>
   </dl>
 </article>
-<h3>Per lokasi</h3>
+<div class="dua">
+<article><h3>Per lokasi</h3>
 <div class="overflow-auto"><table><thead><tr><th class="barang">Lokasi</th><th class="angka">Total</th><th class="angka">Rusak</th><th class="angka">Selisih</th></tr></thead><tbody>
 {% for r in d.places %}<tr><td class="barang">{{ r.name }}</td><td class="angka">{{ r.value|rupiah }}</td><td class="angka">{{ r.WASTE_value|rupiah }}</td><td class="angka">{{ r.COUNT_value|rupiah }}</td></tr>
-{% endfor %}</tbody></table></div>
-<h3>Per barang</h3>
+{% endfor %}</tbody></table></div></article>
+<article><h3>Per barang</h3>
 <div class="overflow-auto"><table><thead><tr><th class="barang">Barang</th><th class="angka">Total</th><th class="angka">Rusak</th><th class="angka">Selisih</th></tr></thead><tbody>
 {% for r in d.goods %}<tr><td class="barang"><a href="{% url 'bahan_kartu' r.item.pk %}?{{ query }}">{{ r.name }}</a></td><td class="angka">{{ r.value|rupiah }}</td><td class="angka">{{ r.WASTE_value|rupiah }}<br><small>{{ r.WASTE_qty|rupiah }} {{ r.item.unit }}</small></td><td class="angka">{{ r.COUNT_value|rupiah }}<br><small>{{ r.COUNT_qty|rupiah }} {{ r.item.unit }}</small></td></tr>
-{% endfor %}</tbody></table></div>
+{% endfor %}</tbody></table></div></article>
+</div>
 <p><small>Totalnya sama dengan baris Rusak dan selisih stok di <a href="{% url 'keuangan' %}?{{ query }}">Laba rugi</a>. Selisih plus berarti barangnya lebih banyak dari catatan. Barang yang HPP-nya belum diketahui dihitung Rp0, dan biayanya menyusul sebagai koreksi HPP.</small></p>
 {% else %}<p>Tidak ada barang rusak atau selisih di rentang ini.</p>{% endif %}
 {% endif %}

@@ -3,6 +3,7 @@ import base64
 import hashlib
 import re
 from datetime import timedelta
+from html import unescape
 
 import pytest
 from django.conf import settings
@@ -14,7 +15,7 @@ from core.audit import record
 from core.models import AuditLog, Device
 from loyalty.models import Member
 from loyalty.stamps import post
-from sales.models import Sale, Shift
+from sales.models import Payment, Sale, Shift
 from stock.models import Item
 from tests.factories import make_sale, make_shift, make_staff
 
@@ -39,9 +40,21 @@ def test_pico_dari_server_sendiri_dan_selalu_terang(client, db):
     assert base64.b64encode(hashlib.sha384(css.content).digest()) == b"pY1aH5nN4z9hXcKYWYs2q6ehemCEbSaOocJJYvhCOLn9dDxuToTCHVNPGS4baLpI"
 
 
+def test_huruf_dari_server_sendiri(client, db):
+    assert f'url("{reverse("huruf")}")' in client.get("/login/").content.decode()
+    font = client.get(reverse("huruf"))  # tanpa login
+    assert font.status_code == 200 and font["Content-Type"] == "font/ttf" and "max-age=31536000" in font["Cache-Control"]
+    assert hashlib.sha256(font.content).hexdigest() == "89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8"
+
+
 def menu(client, url):
     """Bagian menu saja, tanpa isi halaman."""
     return client.get(url).content.decode().split("<main")[0]
+
+
+def ditandai(html, nilai):
+    """Nama tautan dengan aria-current ini. Ikon di depan namanya dilewati."""
+    return [unescape(nama) for nama in re.findall(rf'<a [^>]*aria-current="{nilai}">(?:<svg.*?</svg>)?([^<]+)</a>', html)]
 
 
 @pytest.mark.parametrize("halaman, label", [
@@ -52,16 +65,44 @@ def menu(client, url):
     ("opsi_list", "Opsi"), ("staf_list", "Staf"), ("member_list", "Member"), ("stamp", "Stamp"), ("usaha", "Usaha"),
     ("outlet_list", "Outlet"), ("device_create", "Device"), ("audit", "Audit log")])
 def test_menu_menandai_halaman_yang_dibuka(owner_client, halaman, label):
-    html = menu(owner_client, reverse(halaman))
-    # Menu ada dua: sebaris untuk layar lebar, dan di dalam tombol Menu untuk HP
-    assert re.findall(r'aria-current="page">([^<]+)</a>', html) == [label, label]
-    kelola = label not in ("Beranda", "Transaksi", "Laporan", "Stok", "Keuangan")
-    assert html.count('<summary aria-current="true">Kelola</summary>') == (2 if kelola else 0)
+    r = owner_client.get(reverse(halaman))
+    html, isi = r.content.decode().split("<main")
+    # Menu ada dua: di samping untuk layar lebar, dan di dalam tombol Menu untuk HP
+    view = r.context["view"]
+    if label in ("Laporan", "Stok", "Keuangan") and halaman != "biaya_create":  # form dari dashboard/crud.py tidak punya halaman anak
+        anak = dict(view.visible_tabs)[view.tab]
+        assert ditandai(html, "true") == [label, label] and ditandai(html, "page") == [anak, anak]
+        baris_tab = isi.split('<nav class="bagian"')[1].split("</nav>")[0]
+        assert re.findall(r">([^<]+)</a>", unescape(baris_tab)) == [nama for _, nama in view.visible_tabs] and ditandai(baris_tab, "page") == [anak]
+    else:
+        assert ditandai(html, "page") == [label, label] and ditandai(html, "true") == []
+        assert 'class="anak"' not in html and 'class="bagian"' not in isi
+    assert len(re.findall(r"<details[^>]* open>", html)) == (0 if label in ("Beranda", "Transaksi", "Laporan", "Stok", "Keuangan") else 2)
+
+
+def test_halaman_dashboard_tidak_disimpan_browser(owner_client):
+    for halaman in ("/", "/transaksi/", "/keuangan/"):
+        assert "no-store" in owner_client.get(halaman)["Cache-Control"]
+    assert "immutable" in owner_client.get(reverse("pico"))["Cache-Control"]  # yang ini memang disimpan
+
+
+def test_menu_manager_tanpa_halaman_owner(manager_client):
+    html = menu(manager_client, reverse("botol_list"))
+    assert "Keuangan" not in html and "Kelola" not in html
+    anak = re.findall(r'<div class="anak">(.*?)</div>', html, re.S)
+    assert [re.findall(r">([^<]+)</a>", a) for a in anak] == [["Stok sekarang", "Hitung dan rusak"]] * 2
+
+
+def test_tautan_anak_membawa_filter(owner_client):
+    html = owner_client.get(reverse("arus_kas"), {"dari": "2026-11-01", "sampai": "2026-11-30"}).content.decode()
+    # Dua menu dan satu baris tab
+    assert html.count(f'href="{reverse("margin")}?dari=2026-11-01&amp;sampai=2026-11-30"') == 3
 
 
 def test_kartu_stok_menandai_menu_dan_angkanya_rata_kanan(owner_client):
     url = reverse("bahan_kartu", args=[Item.objects.create(name="Kopi").pk])
-    assert re.findall(r'aria-current="page">([^<]+)</a>', menu(owner_client, url)) == ["Stok", "Stok"]
+    html = menu(owner_client, url)
+    assert ditandai(html, "true") == ["Stok", "Stok"] and ditandai(html, "page") == ["Bahan", "Bahan"]
     assert kolom_angka(owner_client.get(url).content.decode()) == {"Jumlah (g)", "Sisa", "Nilai", "Nilai sisa"}
 
 
@@ -114,13 +155,63 @@ def penjualan(tctx, outlet):
 
 
 @pytest.mark.parametrize("halaman, angka", [
-    ("home", {"Transaksi", "Omzet", "Jumlah", "Qty", "Nilai item", "Data menunggu (saat sync terakhir)"}),
     ("laporan", {"Transaksi", "Omzet", "Jumlah"}), ("laporan_produk", {"Qty", "Nilai item"}),
     ("laporan_shift", {"Modal", "Kas seharusnya", "Kas fisik", "Selisih"}), ("laporan_void", {"Nilai"}),
     ("transaksi", {"Total"}), ("audit", set())])
 def test_angka_laporan_rata_kanan(owner_client, penjualan, halaman, angka):
     html = owner_client.get(reverse(halaman)).content.decode()
     assert kolom_angka(html) == angka and "<td>" in html
+
+
+def ubin(html, judul):
+    """Isi satu ubin beranda sebagai teks, tanpa judulnya."""
+    isi = html.split(f"<h4>{judul}</h4>")[1].split("</article>")[0]
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", isi)).split())
+
+
+def test_ubin_beranda_memuat_nama_dan_angkanya(owner_client, penjualan):
+    html = owner_client.get("/").content.decode()
+    assert ubin(html, "Produk terlaris") == "Es Kopi Susu 1"
+    assert ubin(html, "Per outlet").startswith("Gerobak Sudirman 1 transaksi 18.000 ")
+    assert ubin(html, "Metode bayar") == "Tunai 18.000 Rata-rata per transaksi Rp18.000"
+    assert re.findall(r"--isi: (\d+)", html) == ["100", "100"]
+
+
+def test_ubin_beranda_tetap_tampil_tanpa_data(owner_client, outlet):
+    html = owner_client.get("/").content.decode()
+    assert html.split("<main")[1].count("<article") == 7
+    assert ubin(html, "Perlu ditindak") == "Tidak ada. Semua beres."
+    assert ubin(html, "Produk terlaris") == ubin(html, "HP kasir").removeprefix("Sync terakhir ") == "Belum ada data."
+    assert ubin(html, "Per outlet").startswith("Belum ada data.") and ubin(html, "Metode bayar").startswith("Belum ada data.")
+
+
+def test_tiap_metode_bayar_punya_warna(owner_client, tctx, outlet):
+    shift = make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=timezone.localdate())
+    for metode in Payment.Method.values:
+        make_sale(shift, 10000, metode)
+    html = owner_client.get("/").content.decode()
+    for metode in Payment.Method.values:
+        kelas = f"m-{metode.lower()}"
+        assert html.count(f'class="{kelas}"') == 2 and f".{kelas} {{ background: #" in html  # di batang dan di daftarnya
+
+
+def test_sync_terakhir_hp_di_beranda(owner_client, outlet):
+    kini = timezone.localtime()
+    lama = kini - timedelta(days=2)
+    for nama, sync, menunggu in (("HP A", kini, 0), ("HP B", lama, 3), ("HP C", None, 0)):
+        Device.objects.create(outlet=outlet, name=nama, activated_at=kini, last_sync_at=sync, pending_count=menunggu, app_version="1.2.0")
+    ket = "Gerobak Sudirman · versi 1.2.0"
+    assert ubin(owner_client.get("/").content.decode(), "HP kasir") == (
+        f"Sync terakhir HP A {ket} {kini:%H:%M} HP B {ket} {lama:%d/%m %H:%M} 3 menunggu HP C {ket} Belum pernah")
+
+
+def test_perlu_ditindak_menautkan_seluruh_barisnya(owner_client, tctx, outlet):
+    make_shift(outlet, make_staff(tctx, outlet, "Andi"), closed=False)
+    Item.objects.create(name="Kopi", min_qty=500)
+    html = owner_client.get("/").content.decode()
+    shift, bahan = re.findall(r"<li>(.*?)</li>", html.split('<ul class="tindak">')[1].split("</ul>")[0], re.S)
+    assert "Shift Andi" in shift and "<a " not in shift
+    assert bahan.startswith(f'<a href="{reverse("bahan_list")}">') and bahan.endswith("</a>") and "1 bahan menipis" in bahan
 
 
 def test_detail_transaksi_rata_kanan_dan_void_merah(owner_client, penjualan):
@@ -165,12 +256,12 @@ def test_peringatan_beranda_satu_kotak_dan_hilang_kalau_kosong(owner_client, tct
     Device.objects.update(activated_at=kini, last_sync_at=kini)
     Shift.objects.update(opened_at=kini)
     html = owner_client.get("/").content.decode()
-    assert 'class="peringatan"' not in html and "<dt>Omzet hari ini</dt><dd>Rp30.000</dd>" in html
+    assert 'class="tindak"' not in html and "<dt>Omzet hari ini</dt><dd>Rp30.000</dd>" in html
     Device.objects.update(last_sync_at=kini - timedelta(hours=30), pending_count=3)
     Shift.objects.update(opened_at=kini - timedelta(hours=25))
     html = owner_client.get("/").content.decode()
-    assert html.count('class="peringatan"') == 1
-    kotak = html.split('<div class="peringatan">')[1].split("</div>")[0]
+    assert html.count('class="tindak"') == 1
+    kotak = html.split('<ul class="tindak">')[1].split("</ul>")[0]
     assert "Shift Andi" in kotak and "ada 3 data menunggu" in kotak
 
 
@@ -184,7 +275,7 @@ def test_pilihan_cepat_ditandai_dan_membawa_filter(owner_client, tctx, outlet):
     assert re.findall(r'aria-current="true">([^<]+)</a>', html) == ["Kemarin"]
     assert html.count(f"&amp;outlet={outlet.pk}") == 4 and "Unduh Excel" not in html
     html = owner_client.get(reverse("laporan"), {"dari": "2026-11-21", "sampai": "2026-11-01"}).content.decode()
-    assert "harus sebelum" in html and 'aria-current="true"' not in html
+    assert "harus sebelum" in html and 'aria-current="true"' not in html.split("<main")[1]
 
 
 def test_ringkasan_laporan(owner_client, penjualan):
@@ -196,7 +287,7 @@ def test_ringkasan_laporan(owner_client, penjualan):
 def test_versi_device_ada_di_bawah_namanya(owner_client, outlet):
     Device.objects.create(outlet=outlet, name="HP Kasir", activated_at=timezone.now(), app_version="1.2.0")
     html = owner_client.get("/").content.decode()
-    assert f"<td>HP Kasir<br><small>{outlet.name} · versi 1.2.0</small></td>" in html and "<th>Versi</th>" not in html
+    assert f"<span>HP Kasir<small>{outlet.name} · versi 1.2.0</small></span>" in html and "<th>Versi</th>" not in html
 
 
 def test_empat_angka_beranda(owner_client, tctx, outlet):
@@ -205,4 +296,4 @@ def test_empat_angka_beranda(owner_client, tctx, outlet):
     make_sale(shift, 10000)
     html = owner_client.get("/").content.decode()
     assert re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", html) == [
-        ("Omzet hari ini", "Rp40.000"), ("Transaksi", "2"), ("Item terjual", "4"), ("Rata-rata", "Rp20.000")]
+        ("Omzet hari ini", "Rp40.000"), ("Transaksi", "2"), ("Item terjual", "4"), ("Rata-rata per transaksi", "Rp20.000")]

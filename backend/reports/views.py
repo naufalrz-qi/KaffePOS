@@ -19,6 +19,7 @@ from sales.shifts import void_sale
 from . import queries as q
 from .excel import build_workbook, workbook
 from .filters import PeriodFilter, ReportFilter, TransactionFilter, allowed_outlets, default_dates, presets
+from .tindak import perlu_ditindak
 
 TABS = [("laporan", "Penjualan"), ("laporan_produk", "Produk"), ("laporan_shift", "Shift"),
         ("laporan_void", "Void & diskon")]
@@ -85,11 +86,11 @@ class Beranda(ReportAccess, TemplateView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         outlets = list(allowed_outlets(self.request.user))
-        ids = [o.pk for o in outlets]
-        sales, devices = q.sales_today(outlets), q.device_status(ids)
-        ctx.update(outlets=outlets, s=q.summary(sales), per_outlet=q.by_outlet(sales), per_metode=q.by_method(sales),
-                   per_jam=q.by_hour(sales), terlaris=q.by_product(sales)[:5], devices=devices,
-                   hp_telat=[d for d in devices if d["telat"]], shift_lama=q.stale_shifts(ids))
+        sales, devices = q.sales_today(outlets), q.device_status([o.pk for o in outlets])
+        ctx.update(outlets=outlets, s=q.summary(sales), per_outlet=q.with_share(q.by_outlet(sales), "omzet"),
+                   per_metode=q.by_method(sales), per_jam=q.by_hour(sales),
+                   terlaris=q.with_share(q.by_product(sales)[:5], "qty"), devices=devices,
+                   tindak=perlu_ditindak(self.request.user, outlets, devices))
         return ctx
 
 
@@ -97,10 +98,14 @@ class Laporan(ReportAccess, TemplateView):
     template_name = "reports/laporan.html"
     tab = "laporan"
 
+    @property
+    def visible_tabs(self):
+        return TABS
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         data, form = _filter(self.request)
-        ctx.update(form=form, tab=self.tab, tabs=TABS, presets=presets(timezone.localdate()), excel=reverse("laporan_excel"),
+        ctx.update(form=form, tab=self.tab, presets=presets(timezone.localdate()), excel=reverse("laporan_excel"),
                    query=data.urlencode(), has_outlets=form.allowed.exists())
         if form.is_valid() and ctx["has_outlets"]:
             c = form.cleaned_data

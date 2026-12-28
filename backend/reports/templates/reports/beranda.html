@@ -1,39 +1,37 @@
 {% extends "dashboard/base.html" %}{% load rupiah %}
 {% block content %}
-<h2>Halo, {{ user.display_name }}</h2>
+<div class="judul"><h2>Beranda</h2><small>{% now "l, j F Y" %}</small></div>
 {% if not outlets %}<p>Belum ada outlet yang ditugaskan. Minta owner menambahkan outlet di halaman Staf.</p>{% else %}
-<p><small>{% now "l, j F Y" %}, per zona waktu outlet. Angka mencakup data sampai sync terakhir tiap HP.</small></p>
-{% if shift_lama or hp_telat %}<div class="peringatan">
-  {% for sh in shift_lama %}<p>Shift {{ sh.staff.display_name }} di {{ sh.outlet.name }} terbuka lebih dari 24 jam.</p>{% endfor %}
-  {% for d in hp_telat %}<p>{{ d.nama }} ({{ d.outlet }}) belum sync lebih dari 24 jam. Saat sync terakhir ada {{ d.menunggu }} data menunggu.</p>{% endfor %}
-</div>{% endif %}
-<article>
-  <dl class="ringkas">
-    <div><dt>Omzet hari ini</dt><dd>Rp{{ s.omzet|rupiah }}</dd></div>
-    <div><dt>Transaksi</dt><dd>{{ s.transaksi }}</dd></div>
-    <div><dt>Item terjual</dt><dd>{{ s.item }}</dd></div>
-    <div><dt>Rata-rata</dt><dd>Rp{{ s.rata_rata|rupiah }}</dd></div>
-  </dl>
-  <h4>Per jam</h4>
+<div class="ubin">
+<article class="omzet">
+  <dl><div><dt>Omzet hari ini</dt><dd>Rp{{ s.omzet|rupiah }}</dd></div></dl>
   {% include "reports/_per_jam.html" %}
 </article>
-<div class="dua">
-<article><h4>Per outlet</h4>
-<div class="overflow-auto"><table><thead><tr><th>Outlet</th><th class="angka">Transaksi</th><th class="angka">Omzet</th></tr></thead><tbody>
-{% for r in per_outlet %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.transaksi }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div></article>
-<article><h4>Metode bayar</h4>
-<div class="overflow-auto"><table><thead><tr><th>Metode</th><th class="angka">Transaksi</th><th class="angka">Jumlah</th></tr></thead><tbody>
-{% for r in per_metode %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.transaksi }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div></article>
+<article class="separuh"><dl><div><dt>Transaksi</dt><dd>{{ s.transaksi }}</dd></div></dl></article>
+<article class="separuh"><dl><div><dt>Item terjual</dt><dd>{{ s.item }}</dd></div></dl></article>
+<article><h4>Perlu ditindak</h4>
+{% if tindak %}<ul class="tindak">
+{% for r in tindak %}<li>{% if r.url %}<a href="{{ r.url }}">{% else %}<div>{% endif %}<svg width="32" height="32" viewBox="-6 -6 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{% if r.jenis == "stok" or r.jenis == "bahan" %}M8 3h4v3l1.5 2.5V16a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V8.5L8 6zM6.5 11h7{% elif r.jenis == "kas" %}M3 6h14v9H3zM10 8.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M3 6l9-3v3{% else %}M10 6v4l2.5 1.5M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14{% endif %}"/></svg><span><strong>{{ r.judul }}</strong><small>{{ r.ket }}</small></span>{% if r.url %}</a>{% else %}</div>{% endif %}</li>
+{% endfor %}</ul>{% else %}<p>Tidak ada. Semua beres.</p>{% endif %}</article>
 <article><h4>Produk terlaris</h4>
-<div class="overflow-auto"><table><thead><tr><th>Produk</th><th class="angka">Qty</th><th class="angka">Nilai item</th></tr></thead><tbody>
-{% for r in terlaris %}<tr><td>{{ r.label }}</td><td class="angka">{{ r.qty }}</td><td class="angka">{{ r.omzet|rupiah }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada data.</td></tr>{% endfor %}
-</tbody></table></div></article>
-<article><h4>Device</h4>
-<div class="overflow-auto"><table><thead><tr><th>Device</th><th>Sync terakhir</th><th class="angka">Data menunggu (saat sync terakhir)</th></tr></thead><tbody>
-{% for d in devices %}<tr><td>{{ d.nama }}<br><small>{{ d.outlet }} · versi {{ d.versi }}</small></td><td>{{ d.sync|date:"d/m/y H:i"|default:"Belum pernah" }}</td><td class="angka">{{ d.menunggu }}</td></tr>{% empty %}<tr><td colspan="3">Belum ada device aktif.</td></tr>{% endfor %}
-</tbody></table></div></article>
+{% if terlaris %}<ul class="baris">
+{% for r in terlaris %}<li><span>{{ r.label }}</span><strong>{{ r.qty }}</strong><i style="--isi: {{ r.persen }}"></i></li>
+{% endfor %}</ul>{% else %}<p>Belum ada data.</p>{% endif %}</article>
+<article><h4>Per outlet</h4>
+{% if per_outlet %}<ul class="baris">
+{% for r in per_outlet %}<li><span>{{ r.label }} <small>{{ r.transaksi }} transaksi</small></span><strong>{{ r.omzet|rupiah }}</strong><i style="--isi: {{ r.persen }}"></i></li>
+{% endfor %}</ul>{% else %}<p>Belum ada data.</p>{% endif %}
+<div class="judul"><h4>HP kasir</h4><small>Sync terakhir</small></div>
+{% now "Ymd" as hari_ini %}{% if devices %}<ul class="baris">
+{% for d in devices %}<li><span>{{ d.nama }}<small>{{ d.outlet }} · versi {{ d.versi }}</small></span><span><strong>{% if not d.sync %}Belum pernah{% elif d.sync|date:"Ymd" == hari_ini %}{{ d.sync|date:"H:i" }}{% else %}{{ d.sync|date:"d/m H:i" }}{% endif %}</strong>{% if d.menunggu %}<small>{{ d.menunggu }} menunggu</small>{% endif %}</span></li>
+{% endfor %}</ul>{% else %}<p>Belum ada data.</p>{% endif %}</article>
+<article><h4>Metode bayar</h4>
+{% if per_metode %}<div class="tumpuk" aria-hidden="true">{% for r in per_metode %}<i class="m-{{ r.kode|lower }}" style="flex-grow: {{ r.omzet }}"></i>{% endfor %}</div>
+<ul class="baris">
+{% for r in per_metode %}<li><span><i class="m-{{ r.kode|lower }}"></i>{{ r.label }}</span><strong>{{ r.omzet|rupiah }}</strong></li>
+{% endfor %}</ul>{% else %}<p>Belum ada data.</p>{% endif %}
+<dl><div><dt>Rata-rata per transaksi</dt><dd>Rp{{ s.rata_rata|rupiah }}</dd></div></dl></article>
 </div>
+<p><small>Angka mencakup data sampai sync terakhir tiap HP.</small></p>
 {% endif %}
 {% endblock %}

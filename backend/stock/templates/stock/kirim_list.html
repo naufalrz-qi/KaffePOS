@@ -2,7 +2,7 @@
 {% block isi %}
 <h2>Kirim dan retur</h2>
 <div class="overflow-auto"><table><thead><tr><th class="barang">Outlet</th><th class="aksi"></th></tr></thead><tbody>
-{% for o in outlets %}<tr><td class="barang">{{ o.name }}</td><td class="aksi">{% if o.is_active %}<a href="{% url 'kirim_create' o.pk %}" role="button">Kirim</a> {% endif %}<a href="{% url 'retur_create' o.pk %}" role="button" class="secondary">Retur</a></td></tr>
+{% for o in outlets %}<tr><td class="barang">{{ o.name }}</td><td class="aksi">{% if o.is_active %}<a href="{% url 'kirim_create' o.pk %}" role="button">Kirim</a>{% endif %}<a href="{% url 'retur_create' o.pk %}" role="button" class="secondary">Retur</a></td></tr>
 {% empty %}<tr><td colspan="2">Belum ada outlet. Tambahkan dulu di Kelola, Outlet.</td></tr>{% endfor %}
 </tbody></table></div>
 <h4>Catatan terakhir</h4>

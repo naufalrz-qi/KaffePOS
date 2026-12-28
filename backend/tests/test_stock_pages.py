@@ -81,7 +81,7 @@ def test_stok_awal_diisi_sekali_dan_bisa_dibatalkan(owner_client, owner, kopi):
     assert owner_client.post(url, {"opening": 1, "qty": "1.000", "value": "180.000"}).url == url
     html = owner_client.get(url).content.decode()
     assert "Simpan stok awal" not in html and "180.000 / kg" in html and "Pak Owner" in html
-    assert html.count('aria-current="page">Stok</a>') == 2
+    assert html.count('aria-current="page">Bahan</a>') == 3  # dua menu dan baris tab di HP
     r = owner_client.post(url, {"opening": 1, "qty": 1000, "value": 180_000}, follow=True)  # tombol tertekan dua kali
     assert "Stok awal sudah diisi." in r.content.decode()
     kopi.refresh_from_db()

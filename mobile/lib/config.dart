@@ -6,4 +6,4 @@ const appName = 'Arunika Kaffe';
 const apiBase = String.fromEnvironment('API_BASE', defaultValue: 'http://127.0.0.1:8010/api/v1');
 
 /// Samakan dengan `version` di pubspec.yaml (bagian sebelum tanda +). Dikirim di header X-App-Version.
-const appVersion = '1.1.0';
+const appVersion = '1.2.0';

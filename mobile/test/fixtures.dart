@@ -16,14 +16,11 @@ Future<Store> memoryStore() async {
   return Store(await openDb(inMemoryDatabasePath, singleInstance: false, factory: databaseFactoryFfi));
 }
 
-/// Font bawaan test selebar kotak, jadi hampir semua baris terlihat meluber. Pakai Roboto dari Flutter SDK, seperti di HP.
-Future<void> muatRoboto() async {
-  final folder = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
-  final roboto = FontLoader('Roboto');
-  for (final berkas in ['roboto-regular.ttf', 'roboto-medium.ttf', 'roboto-bold.ttf']) {
-    roboto.addFont(File('$folder/$berkas').readAsBytes().then(ByteData.sublistView));
-  }
-  await roboto.load();
+/// Font bawaan test selebar kotak, jadi hampir semua baris terlihat meluber. Pakai Plus Jakarta Sans dari assets, seperti di HP.
+Future<void> muatHuruf() async {
+  final huruf = FontLoader('PlusJakartaSans');
+  huruf.addFont(File('assets/huruf/PlusJakartaSans.ttf').readAsBytes().then(ByteData.sublistView));
+  await huruf.load();
 }
 
 /// PNG 10×2 piksel: baris 1 = 9 hitam + 1 putih, baris 2 transparan.

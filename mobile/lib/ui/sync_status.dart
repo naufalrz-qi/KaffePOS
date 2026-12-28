@@ -6,6 +6,26 @@ import '../data/store.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+const tinggiHeader = 60.0;
+
+/// Header ketiga tab, dua baris: [judul] dan status sync. Ketuk untuk sync sekarang (PRD K-26).
+AppBar headerTab(BuildContext context, AppState state, String judul, {List<Widget> actions = const []}) => AppBar(
+      toolbarHeight: tinggiHeader,
+      titleSpacing: 0,
+      title: InkWell(
+        onTap: state.syncNow,
+        child: Container(
+          height: tinggiHeader,
+          padding: const EdgeInsets.only(left: 16),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(judul, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
+            BarisSync(state),
+          ]),
+        ),
+      ),
+      actions: actions,
+    );
+
 /// Status sync satu baris: Online/Offline, jumlah menunggu, dan sync terakhir (PRD K-27).
 class BarisSync extends StatelessWidget {
   const BarisSync(this.state, {super.key});
@@ -43,7 +63,7 @@ class PeringatanSync extends StatelessWidget {
   Widget build(BuildContext context) {
     final gawat = [
       if (state.revoked) 'Device ini dicabut owner. Data baru tidak bisa dikirim.',
-      if (state.rejectedCount > 0) '${state.rejectedCount} data ditolak server. Lihat menu Masalah sync.',
+      if (state.rejectedCount > 0) '${state.rejectedCount} data ditolak server. ${state.shift == null ? 'Buka shift, lalu lihat' : 'Lihat'} Masalah sync di tab Lainnya.',
     ];
     final pesan = [
       ...gawat,

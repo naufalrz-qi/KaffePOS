@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/app_state.dart';
 import '../config.dart';
-import 'pos_page.dart';
+import 'rangka.dart';
 import 'start_pages.dart';
 import 'theme.dart';
 
@@ -31,7 +31,7 @@ class KasirApp extends StatelessWidget {
             if (state.snapshot == null) return DownloadPage(state);
             if (state.staff == null) return LoginPage(state);
             if (state.shift == null) return OpenShiftPage(state);
-            return PosPage(state);
+            return Rangka(state);
           },
         ),
       );
