@@ -53,6 +53,8 @@ KaffePOS/
 │  ├─ catalog/               Category, Product, ModifierGroup, ModifierOption
 │  ├─ sales/                 Shift, CashMovement, Sale, SaleItem, SaleItemModifier, Payment, totals.py, shifts.py (kas & void)
 │  ├─ reports/               beranda, laporan, transaksi, Excel, audit log
+│  ├─ stock/                 buku stok, pembelian, resep, racik, kirim, hitung stok, barang rusak
+│  ├─ finance/               pengeluaran, jenis kas keluar, laba rugi, margin
 │  ├─ loyalty/               Member, CardActivation, StampRule, StampLedger, stamps.py, members.py, daily_jobs
 │  ├─ api/                   Django Ninja: device, sync, members, loyalty
 │  ├─ dashboard/             view & template owner/manager
@@ -171,6 +173,14 @@ KaffePOS/
 - `kind`: OPENING, PURCHASE, USE, COOK, SEND, RETURN, CANCEL, COST_FIX.
 - ID botol = UUIDv5 dari `product_id` dan `outlet_id`, jadi satu menu di satu lokasi hanya bisa punya satu baris tanpa unique pada kolom NULL.
 - `ref`: `"CANCEL:{id entri}"` membuat satu entri hanya bisa dibatalkan sekali; UUID acak untuk yang lain.
+
+**finance** (hanya owner)
+
+| Tabel | Kolom utama | Kunci / index |
+|---|---|---|
+| `finance_expensecategory` | name, in_profit (mati = hanya masuk arus kas), is_active | — |
+
+Kategori awal dibuat saat halaman Keuangan pertama kali dibuka, dengan ID = UUIDv5 dari ID usaha dan namanya.
 
 Ditambah tabel bawaan Django: session, cache (`DatabaseCache`), auth/permission, dan migrasi.
 
@@ -515,6 +525,7 @@ Django templates + satu file CSS ringan tanpa proses build (Pico.css). Tanpa HTM
 | `/kirim/`, `/kirim/baru/<id outlet>/`, `/retur/baru/<id outlet>/` | Kirim botol ke outlet dan retur ke gudang; hanya owner |
 | `/hitung/`, `/hitung/baru/`, `/hitung/baru/<id outlet>/` | Hitung stok di gudang (hanya owner) atau satu outlet. Manager hanya outletnya, tanpa nilai rupiah |
 | `/rusak/baru/`, `/rusak/baru/<id outlet>/` | Barang rusak di gudang (hanya owner) atau satu outlet; daftarnya di `/hitung/`. Manager hanya outletnya |
+| `/biaya/`, `/biaya/baru/`, `/biaya/<id>/` | Kategori pengeluaran, dan mana yang masuk laba rugi; perubahannya masuk audit log; hanya owner |
 | `/outlet`, `/device`, `/menu`, `/staf`, `/stamp`, `/member`, `/audit`, `/usaha` | Kelola data master, member, audit log, profil usaha |
 
 - Laporan dihitung langsung dari tabel penjualan (GROUP BY `business_date`, outlet, staf, produk). Tabel ringkasan baru ditambah kalau laporan mulai lambat.

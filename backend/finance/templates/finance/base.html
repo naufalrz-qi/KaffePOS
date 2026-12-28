@@ -1,0 +1,5 @@
+{% extends "dashboard/base.html" %}
+{% block content %}
+<nav aria-label="Bagian keuangan"><ul>{% for alamat, label in view.tabs %}<li><a href="{% url alamat %}"{% if alamat == view.tab %} aria-current="page"{% endif %}>{{ label }}</a></li>{% endfor %}</ul></nav>
+{% block isi %}{% endblock %}
+{% endblock %}

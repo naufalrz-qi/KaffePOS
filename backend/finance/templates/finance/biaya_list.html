@@ -1,0 +1,8 @@
+{% extends "finance/base.html" %}
+{% block isi %}
+<h2>Kategori pengeluaran</h2>
+<p><a href="{% url 'biaya_create' %}" role="button">Tambah</a></p>
+<div class="overflow-auto"><table><thead><tr><th class="barang">Nama</th><th>Masuk laba rugi</th><th></th></tr></thead><tbody>
+{% for k in object_list %}<tr><td class="barang">{{ k.name }}{% if not k.is_active %} <mark class="info">Nonaktif</mark>{% endif %}</td><td>{{ k.in_profit|yesno:"Ya,Tidak" }}</td><td><a href="{% url 'biaya_update' k.pk %}">Ubah</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

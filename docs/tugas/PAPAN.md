@@ -4,7 +4,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 10. Papan sebelumnya: `do
 
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
-| T84 | Owner mengatur kategori pengeluaran | B | - | Siap |
+| T84 | Owner mengatur kategori pengeluaran | B | - | Selesai |
 | T85 | Owner mencatat dan membatalkan pengeluaran | C | T84 | Siap |
 | T86 | Owner memilih jenis tiap kas keluar | C | T85 | Siap |
 | T87 | Laba rugi per outlet | C | T86 | Siap |
