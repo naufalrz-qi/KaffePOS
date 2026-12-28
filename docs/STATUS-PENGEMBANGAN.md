@@ -30,7 +30,7 @@ Urutan dikerjakan: M0 → M1 → M2 → M4 → persiapan M5 → M3 (M4 didahuluk
 
 Semua kebutuhan P0 di PRD v0.5 sudah dikode.
 
-Angka saat ini (28 Desember 2026): 628 test backend dan 198 test app lulus; `flutter analyze` bersih. Sebelum M3, test backend juga lulus semua di image
+Angka saat ini (28 Desember 2026): 629 test backend dan 198 test app lulus; `flutter analyze` bersih. Sebelum M3, test backend juga lulus semua di image
 Linux yang dipakai server (ODBC Driver 18, SQL Server 2025 Express); sejak M3 belum diulang di sana.
 
 ## 3. Yang sudah bisa dipakai
@@ -96,7 +96,7 @@ Kodenya siap. Yang tersisa butuh akun, alat, atau server milik pemilik:
 | Hal | Dampak | Langkah |
 |---|---|---|
 | Kartu member belum pernah dibuka dari layar utama iPhone/Android asli; baru di Chrome komputer | Kalau iPhone tidak membuka alamat pribadinya, pelanggan harus minta QR baru ke kasir | Uji sebelum kartu dibagikan. Kalau gagal: login no HP + PIN (C-08) |
-| Tampilan baru (dashboard ubin, app 1.2.0) belum dipasang di server beta dan belum dicoba di HP asli; baru lewat test dan gambar | Ketebalan huruf dan kecepatan di HP kasir bisa beda | Pasang di 1 HP kasir, jual tunai, QRIS, dan tukar reward |
+| App 1.2.0 belum dicoba di HP asli, baru lewat test dan gambar (dashboard barunya sudah jalan di server beta) | Ketebalan huruf dan kecepatan di HP kasir bisa beda | Pasang di 1 HP kasir, jual tunai, QRIS, dan tukar reward |
 | Teks S&K dan kebijakan privasi masih draft, belum dicek orang hukum | Risiko UU PDP | Cek sebelum kartu dibagikan |
 | Service `jobs` (stamp hangus, hapus data lama) belum pernah dijalankan di Docker; perintahnya sendiri sudah dites | Stamp tidak hangus otomatis kalau service-nya bermasalah | Lihat lognya sekali setelah server dipasang |
 | Printer Bluetooth belum pernah diuji dengan printer asli; tabel hasil di [printer.md](printer.md) masih kosong | Cetak struk bisa gagal/berantakan di lapangan | Uji 2–3 printer 58/80 mm sebelum pilot |
