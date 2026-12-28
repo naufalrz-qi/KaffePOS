@@ -1,0 +1,13 @@
+{% extends "finance/base.html" %}
+{% block isi %}
+<h2>Margin</h2>
+{% include "reports/_filter.html" %}
+{% if m.menus %}
+{% if m.total.missing %}<div class="peringatan"><p>Menu bertanda "tanpa HPP" terlihat lebih untung dari kenyataan, karena sebagian atau semua HPP-nya belum diketahui.</p></div>{% endif %}
+<h3>Per menu</h3>
+{% include "finance/_margin.html" with rows=m.menus judul="Menu" %}
+<h3>Per kategori</h3>
+{% include "finance/_margin.html" with rows=m.categories judul="Kategori" %}
+<p><small>Diskon, pajak, dan pembulatan transaksi sudah dibagi ke menunya, jadi totalnya sama dengan laba kotor di Laba rugi. Menu gratis ikut dihitung: penjualannya nol, HPP-nya tetap ada.</small></p>
+{% elif m %}<p>Belum ada penjualan di tanggal ini.</p>{% endif %}
+{% endblock %}

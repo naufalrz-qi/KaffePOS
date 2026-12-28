@@ -1,5 +1,7 @@
 """Angka keuangan (docs/DESAIN-TEKNIS.md §7.7), dihitung langsung dari transaksi, buku stok, shift, dan pengeluaran."""
 from collections import Counter, defaultdict
+from itertools import groupby
+from operator import itemgetter
 
 from django.db.models import Count, F, Q, Sum
 
@@ -9,6 +11,7 @@ from stock.models import StockEntry
 
 from .models import Expense
 
+ZERO = {"qty": 0, "net": 0, "cost": 0, "missing": 0}
 Kind = StockEntry.Kind
 
 
@@ -66,3 +69,39 @@ def profit(outlets, dari, sampai, general=True):
             "sold": sold["cells"][0], "gross": gross["cells"][0], "margin": margin["cells"][0], "net": rows[-1]["cells"][0],
             "spent": -sum(amounts.total() for _, amounts in expenses), "missing": extra["missing"] or 0, "gifts": extra["gifts"] or 0,
             "unsorted": taken.filter(purpose="").aggregate(n=Count("pk"), total=Sum("amount"))}
+
+
+def _share(net, weights):
+    """Bagi `net` menurut `weights`. Pecahan Rupiahnya terbawa ke bagian berikutnya, jadi jumlahnya selalu tepat `net`."""
+    if not sum(weights):
+        weights = [1] * len(weights)
+    whole, seen, given = sum(weights), 0, 0
+    for weight in weights:
+        seen += weight
+        part = net * seen // whole - given
+        given += part
+        yield part
+
+
+def _margin_rows(totals):
+    rows = [{"label": label, **t, "gross": t["net"] - t["cost"], "margin": percent(t["net"] - t["cost"], t["net"])} for label, t in totals.items()]
+    return sorted(rows, key=lambda row: (-row["gross"], str(row["label"])))
+
+
+def margins(outlet_ids, dari, sampai):
+    """Laba kotor per menu dan per kategori. Diskon, pajak, dan pembulatan transaksi dibagi ke itemnya, jadi jumlahnya sama dengan laba rugi."""
+    sales = sales_between(outlet_ids, dari, sampai).filter(status=Sale.Status.COMPLETED)
+    items = SaleItem.objects.filter(sale__in=sales).order_by("sale_id", "pk").values_list(
+        "sale_id", F("sale__total") - F("sale__tax_total"), "name", "category_name", "qty", "line_total", "cost")
+    menus, categories, total = defaultdict(ZERO.copy), defaultdict(ZERO.copy), ZERO.copy()
+    # ponytail: setiap item dibaca satu per satu; simpan penjualan bersih per item kalau rentang setahun sudah terasa lambat
+    for _, group in groupby(items.iterator(), key=itemgetter(0)):
+        lines = list(group)
+        shares = _share(lines[0][1], [line[5] for line in lines])
+        for (_, _, name, category, qty, _, cost), net in zip(lines, shares):
+            for row in (menus[name], categories[category], total):
+                row["qty"] += qty
+                row["net"] += net
+                row["cost"] += cost or 0
+                row["missing"] += qty if cost is None else 0
+    return {"menus": _margin_rows(menus), "categories": _margin_rows(categories), "total": _margin_rows({"Total": total})[0]}

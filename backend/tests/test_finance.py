@@ -11,6 +11,7 @@ from catalog.models import Category, Product
 from core.models import AuditLog, Outlet, Tenant
 from core.tenancy import tenant_context
 from finance.models import Expense, ExpenseCategory
+from finance.queries import _share
 from sales.models import CashMovement, Sale, SaleItem
 from stock import ledger, warehouse
 from stock.models import Item, StockDoc, StockEntry
@@ -314,3 +315,41 @@ def test_laba_rugi_kosong_dan_filter_salah(owner_client, tctx, outlet):
     r = owner_client.get(reverse("keuangan"), {"dari": HARI, "sampai": HARI - timedelta(1)})
     assert "harus sebelum" in teks(r) and "Laba bersih" not in teks(r)
     assert owner_client.get(reverse("keuangan"), {"outlet": uuid.uuid4()}).status_code == 404
+
+
+def untung(client, **saring):
+    """Isi halaman Margin: {menu: (terjual, penjualan bersih, HPP, laba kotor, margin, tanpa HPP)}, kategori, dan totalnya."""
+    m = client.get(reverse("margin"), saring).context["m"]
+    angka = lambda r: tuple(r[k] for k in ("qty", "net", "cost", "gross", "margin", "missing"))  # noqa: E731
+    return {r["label"]: angka(r) for r in m["menus"]}, {r["label"]: angka(r) for r in m["categories"]}, angka(m["total"])
+
+
+def test_margin_membagi_diskon_dan_pajak_ke_menunya(owner_client, tctx, outlet):
+    """Angka harapannya dihitung tangan."""
+    shift = make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=HARI)
+    sale = make_sale(shift, 25_001, items=(("Es Kopi", "Kopi", 2), ("Teh", "Non Kopi", 1), ("Roti", "Makanan", 1)))
+    Sale.objects.filter(pk=sale.pk).update(tax_total=2_001)  # bersihnya 23.000 untuk item seharga 46.000 sebelum diskon
+    for nama, baris_total, hpp, gratis in (("Es Kopi", 36_000, 16_000, False), ("Teh", 10_000, None, False), ("Roti", 0, 3_000, True)):
+        sale.items.filter(name=nama).update(line_total=baris_total, cost=hpp, is_reward=gratis)
+    jual(shift, 10_000, 4_000, items=(("Teh", "Non Kopi", 1),))
+    jual(shift, 99_000, 1_000, voided=True)
+    menu, kategori, total = untung(owner_client)
+    assert menu == {"Es Kopi": (2, 18_000, 16_000, 2_000, "11%", 0), "Teh": (2, 15_000, 4_000, 11_000, "73%", 1), "Roti": (1, 0, 3_000, -3_000, "-", 0)}
+    assert list(menu) == ["Teh", "Es Kopi", "Roti"] and kategori["Non Kopi"] == menu["Teh"] and list(kategori) == ["Non Kopi", "Kopi", "Makanan"]
+    assert total == (5, 33_000, 23_000, 10_000, "30%", 1) and laba(owner_client)["Laba kotor"][0] == 10_000
+    r = owner_client.get(reverse("margin"))
+    assert "Teh 1 tanpa HPP 11.000 73% 15.000 4.000 2" in teks(r) and 'class="peringatan"' in r.content.decode()
+
+
+@pytest.mark.parametrize("bersih, bobot, hasil", [
+    (100, [1, 1, 1], [33, 33, 34]), (-100, [1, 1, 1], [-34, -33, -33]), (7, [0, 0], [3, 4]), (0, [5, 5], [0, 0]), (10, [0, 3], [0, 10])])
+def test_pembagian_selalu_tepat(bersih, bobot, hasil):
+    assert list(_share(bersih, bobot)) == hasil
+
+
+def test_margin_disaring_outlet_dan_kosong(owner_client, tctx, outlet):
+    kemang = Outlet.objects.create(code="KMG", name="Kemang")
+    for tempat, menu in ((outlet, "Es Kopi"), (kemang, "Teh")):
+        jual(make_shift(tempat, make_staff(tctx, tempat, menu), day=HARI), 10_000, 4_000, items=((menu, "Kopi", 1),))
+    assert list(untung(owner_client, outlet=kemang.pk)[0]) == ["Teh"] and untung(owner_client)[2][3] == 12_000
+    assert "Belum ada penjualan di tanggal ini." in teks(owner_client.get(reverse("margin"), {"dari": "2020-01-01", "sampai": "2020-01-31"}))
