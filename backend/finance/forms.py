@@ -22,6 +22,12 @@ class FinanceFilter(ReportFilter):
         super().__init__(data, user)
         del self.fields["staf"]
 
+    @property
+    def chosen(self):
+        """Outlet yang dipilih, atau semuanya."""
+        outlet = self.cleaned_data["outlet"]
+        return [outlet] if outlet else list(self.allowed.defer("qris_image"))
+
 
 class ExpenseForm(forms.Form):
     """ID-nya dibuat saat form dibuka, jadi tombol Simpan yang tertekan dua kali tetap menghasilkan satu catatan."""

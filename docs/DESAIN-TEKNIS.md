@@ -54,7 +54,7 @@ KaffePOS/
 │  ├─ sales/                 Shift, CashMovement, Sale, SaleItem, SaleItemModifier, Payment, totals.py, shifts.py (kas & void)
 │  ├─ reports/               beranda, laporan, transaksi, Excel, audit log
 │  ├─ stock/                 buku stok, pembelian, resep, racik, kirim, hitung stok, barang rusak
-│  ├─ finance/               pengeluaran, jenis kas keluar, laba rugi, margin
+│  ├─ finance/               pengeluaran, jenis kas keluar, laba rugi, arus kas, margin
 │  ├─ loyalty/               Member, CardActivation, StampRule, StampLedger, stamps.py, members.py, daily_jobs
 │  ├─ api/                   Django Ninja: device, sync, members, loyalty
 │  ├─ dashboard/             view & template owner/manager
@@ -506,7 +506,7 @@ Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan 
 - **Stok awal** bisa diisi selama bukunya kosong, atau setelah stok awal yang lama dibatalkan, walaupun sebagian barangnya sudah terpakai.
 - `stock_item` bukan data master untuk HP, jadi perubahan stok tidak menaikkan `master_version` (§3.4).
 
-### 7.7 Laba rugi
+### 7.7 Laba rugi dan arus kas
 Kode: `finance/queries.py`. Tidak ada tabel ringkasan: angkanya selalu dihitung dari transaksi, buku stok, shift, dan pengeluaran. Jadi void atau pembatalan yang dilakukan belakangan mengubah laba di tanggal aslinya.
 
 | Baris | Asal | Kolom |
@@ -522,6 +522,9 @@ Kode: `finance/queries.py`. Tidak ada tabel ringkasan: angkanya selalu dihitung 
 - Setoran ke owner dan beli bahan tidak pernah masuk. Biaya bahan baru muncul sebagai HPP saat botolnya terjual, atau sebagai rusak dan selisih.
 - Kas keluar yang jenisnya belum dipilih tidak dihitung, dan disebutkan jumlahnya.
 - **Margin per menu dan kategori**: penjualan bersih satu transaksi dibagi ke itemnya menurut `line_total`, dengan pecahan Rupiah terbawa ke item berikutnya. Jadi jumlah laba kotor semua menu selalu sama dengan laba kotor di laba rugi. Menu dan kategori memakai nama saat transaksi.
+- **Arus kas** menghitung uang yang benar-benar masuk dan keluar. Masuk: pembayaran transaksi selesai per metode, termasuk pajak, dan selisih kas shift. Keluar: pembelian yang tidak dibatalkan menurut `paid_on`, di kolom Umum, dan semua kategori pengeluaran, juga yang di luar laba rugi.
+- Yang hanya berpindah tempat tidak dihitung di arus kas, tetapi disebutkan jumlahnya: kas masuk dan setoran ke owner. Kas keluar berjenis beli bahan dihitung lewat `paid_on` pembeliannya. Kalau jumlahnya melebihi pembelian yang dibayar di rentang itu, halamannya memperingatkan.
+- Hubungan keduanya: `arus bersih − laba bersih = pajak − pengeluaran di luar laba rugi − pembelian dibayar + HPP + rusak + selisih stok + koreksi`, dengan empat biaya terakhir dihitung positif.
 - Pemeriksaan silang: selama tidak ada HPP manual dan tambahan HPP modifier, `HPP + rusak + selisih + koreksi = stok awal + pembelian − nilai stok sekarang`.
 
 ## 8. Web
@@ -545,6 +548,7 @@ Django templates + satu file CSS ringan tanpa proses build (Pico.css 2.1.1). Fil
 | `/hitung/`, `/hitung/baru/`, `/hitung/baru/<id outlet>/` | Hitung stok di gudang (hanya owner) atau satu outlet. Manager hanya outletnya, tanpa nilai rupiah |
 | `/rusak/baru/`, `/rusak/baru/<id outlet>/` | Barang rusak di gudang (hanya owner) atau satu outlet; daftarnya di `/hitung/`. Manager hanya outletnya |
 | `/keuangan/` | Laba rugi per outlet dan Umum (§7.7), dengan peringatan kas keluar yang belum dipilih jenisnya dan item tanpa HPP; hanya owner |
+| `/keuangan/arus-kas/` | Uang masuk per metode bayar, uang keluar, dan pembelian yang belum dibayar sampai sekarang (§7.7); hanya owner |
 | `/keuangan/margin/` | Penjualan bersih, HPP, laba kotor, dan margin per menu dan per kategori; hanya owner |
 | `/pengeluaran/`, `/pengeluaran/baru/`, `/pengeluaran/<id>/batal/` | Pengeluaran per tanggal dan outlet. Salah catat dibatalkan, dan pembatalannya masuk audit log; hanya owner |
 | `/kas-keluar/` | Memilih jenis tiap kas keluar dari HP: satu kategori pengeluaran, setoran ke owner, atau beli bahan; perubahannya masuk audit log; hanya owner |

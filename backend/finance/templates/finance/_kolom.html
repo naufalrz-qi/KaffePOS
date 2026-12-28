@@ -1,0 +1,3 @@
+{% load rupiah %}<div class="overflow-auto"><table><thead><tr><th class="barang"></th>{% for nama in isi.columns %}<th class="angka">{{ nama }}</th>{% endfor %}</tr></thead><tbody>
+{% for r in isi.rows %}<tr><td class="barang">{% if r.strong %}<strong>{{ r.label }}</strong>{% else %}{{ r.label }}{% endif %}</td>{% for n in r.cells %}<td class="angka">{% if r.strong %}<strong>{{ n|rupiah }}</strong>{% elif r.text %}{{ n }}{% else %}{{ n|rupiah }}{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</tbody></table></div>

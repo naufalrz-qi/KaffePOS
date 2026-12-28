@@ -25,7 +25,7 @@ ROWS = 200  # baris terbanyak di satu halaman
 class FinancePage(OwnerRequired):
     """Halaman di menu Keuangan. `tab` adalah tautan yang ditandai di finance/base.html."""
     tab = "keuangan"
-    tabs = [("keuangan", "Laba rugi"), ("margin", "Margin"), ("pengeluaran_list", "Pengeluaran"), ("kas_keluar", "Kas keluar"), ("biaya_list", "Kategori")]
+    tabs = [("keuangan", "Laba rugi"), ("arus_kas", "Arus kas"), ("margin", "Margin"), ("pengeluaran_list", "Pengeluaran"), ("kas_keluar", "Kas keluar"), ("biaya_list", "Kategori")]
 
 
 class FilteredPage(FinancePage, TemplateView):
@@ -51,7 +51,19 @@ class Profit(FilteredPage):
     template_name = "finance/laba_rugi.html"
 
     def figures(self, form, dari, sampai, outlet):
-        return {"p": q.profit([outlet] if outlet else list(form.allowed.defer("qris_image")), dari, sampai, general=not outlet)}
+        return {"p": q.profit(form.chosen, dari, sampai, general=not outlet)}
+
+
+class CashFlow(FilteredPage):
+    template_name = "finance/arus_kas.html"
+    tab = "arus_kas"
+
+    def figures(self, form, dari, sampai, outlet):
+        found = {"k": q.cashflow(form.chosen, dari, sampai, general=not outlet)}
+        if not outlet:  # pembelian milik gudang, bukan satu outlet
+            debts = list(q.unpaid())
+            found |= {"debts": debts[:ROWS], "debt": sum(doc.total for doc in debts), "more": len(debts) > ROWS}
+        return found
 
 
 class Margin(FilteredPage):
