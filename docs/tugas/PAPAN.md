@@ -4,7 +4,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 11 dan bagian 5. Papan se
 
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
-| T90 | Kolom nama tidak lagi patah per huruf, dan petunjuk biaya ganda | A | - | Siap |
+| T90 | Kolom nama tidak lagi patah per huruf, dan petunjuk biaya ganda | A | - | Selesai |
 | T91 | Arus kas per outlet | C | T90 | Siap |
 | T92 | Nilai stok di akhir satu tanggal | C | T91 | Siap |
 | T93 | Kartu stok satu barang per tanggal | C | T92 | Siap |

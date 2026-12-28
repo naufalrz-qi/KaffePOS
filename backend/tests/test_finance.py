@@ -89,6 +89,11 @@ def test_isian_yang_salah_ditolak(owner_client, ubah, pesan):
     assert r.status_code == 200 and pesan in teks(r) and not Expense.objects.exists()
 
 
+def test_form_mengingatkan_biaya_yang_bisa_terhitung_dua_kali(owner_client):
+    isi = teks(owner_client.get(reverse("pengeluaran_create")))
+    assert "Beli bahan dicatat di Pembelian" in isi and "HPP manual dicatat di sini dengan kategori yang tidak masuk laba rugi" in isi
+
+
 def test_kategori_nonaktif_tidak_bisa_dipilih(owner_client):
     data = isian("Gaji")
     ExpenseCategory.objects.filter(name="Gaji").update(is_active=False)
@@ -158,6 +163,7 @@ def test_owner_memilih_jenis_kas_keluar(owner_client, ambil):
     ambil(9_000, "tukar receh", "IN")
     lain = str(ExpenseCategory.ready().get(name="Lain-lain").pk)
     html = owner_client.get(reverse("kas_keluar")).content.decode()
+    assert html.count('class="tempat"') == 4  # judul dan tiga baris: tanpa lebar minimum, nama outlet patah per huruf di HP
     assert "tukar receh" not in html and html.count('<option value="" selected>Belum dipilih</option>') == 3
     assert "3 kas keluar disimpan." in pilih(owner_client, (es, "", lain), (setor, "", "DEPOSIT"), (susu, "", "PURCHASE"))
     assert [(m.purpose, m.category and m.category.name) for m in (es, setor, susu)] == [("EXPENSE", "Lain-lain"), ("DEPOSIT", None), ("PURCHASE", None)]
