@@ -60,7 +60,7 @@ def test_unchanged_version_returns_no_snapshot(client, tctx, device, auth, setti
     settings.MIN_APP_VERSION = "2.0.0"  # harus sampai ke HP walau data master tidak berubah
     v = Tenant.objects.get(pk=tctx.pk).master_version
     body = client.get(f"/api/v1/sync/master?version={v}", **auth).json()
-    assert body == {"changed": False, "version": v, "server_time": body["server_time"], "min_app_version": "2.0.0"}
+    assert body == {"changed": False, "version": v, "server_time": body["server_time"], "min_app_version": "2.0.0", "stock": {}}
     device.refresh_from_db()
     assert device.last_sync_at is not None
 

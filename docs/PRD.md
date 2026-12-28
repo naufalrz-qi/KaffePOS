@@ -153,8 +153,8 @@ Developer merawat sistem lewat perintah admin di server (`manage.py`), tanpa hal
 | ID | P | Kebutuhan | Kriteria penerimaan |
 |---|---|---|---|
 | K-03 | P0 | Buka shift dengan modal awal; satu shift aktif per HP. Shift milik staf yang membukanya, dan selisih kasnya menjadi tanggung jawab staf tersebut. Staf lain boleh berjualan di shift yang sama (K-02) | Tidak bisa transaksi tanpa shift aktif; penjualan tercatat atas nama staf yang login saat itu |
-| K-04 | P0 | Kas masuk/keluar selama shift (mis. beli es batu) + catatan | Muncul di rekap shift |
-| K-05 | P0 | Tutup shift: input kas fisik → tampil kas seharusnya (modal + penjualan tunai + kas masuk − kas keluar) & selisih; cetak/bagikan rekap | Bisa ditutup saat offline. Kas seharusnya & selisih baru tampil setelah kas fisik dikonfirmasi, supaya angkanya tidak bisa disesuaikan. Staf yang menutup shift dicatat dan tampil di laporan. Shift terbuka > 24 jam wajib ditutup sebelum transaksi baru, dan ditandai di dashboard |
+| K-04 | P0 | Kas masuk/keluar selama shift (mis. beli es batu) + catatan; kas keluar dengan jenisnya (S-06) | Muncul di rekap shift. Kasir boleh menjawab tidak tahu, lalu owner yang memilih di dashboard |
+| K-05 | P0 | Tutup shift: input kas fisik, dan jumlah semua botol kalau stoknya dipakai (S-08) → tampil kas seharusnya (modal + penjualan tunai + kas masuk − kas keluar) & selisih; cetak/bagikan rekap | Bisa ditutup saat offline. Kas seharusnya & selisih baru tampil setelah kas fisik dikonfirmasi, supaya angkanya tidak bisa disesuaikan. Staf yang menutup shift dicatat dan tampil di laporan. Shift terbuka > 24 jam wajib ditutup sebelum transaksi baru, dan ditandai di dashboard |
 
 **Transaksi**
 
@@ -260,7 +260,7 @@ Bahan diracik di gudang menjadi botol, lalu botolnya dikirim ke outlet. Alur, at
 | S-05 | P1 | Penjualan dan void menggerakkan stok outlet, dan HPP disalin ke transaksi | Transaksi tidak pernah ditolak karena stok. Perubahan harga bahan tidak mengubah laba transaksi lama |
 | S-06 | P1 | Pengeluaran per kategori dan outlet; jenis kas keluar | Beli bahan dan setoran ke owner tidak dihitung sebagai pengeluaran |
 | S-07 | P1 | Laba rugi, margin per menu, arus kas, nilai stok, dan laporan stok; ekspor Excel | Jumlah laba kotor per menu = laba kotor usaha. Item tanpa HPP disebutkan jumlahnya |
-| S-08 | P1 | App kasir: sisa stok di menu, hitung botol saat tutup shift, catat rusak | Tetap jalan saat offline |
+| S-08 | P1 | App kasir: sisa stok di menu, hitung botol saat tutup shift, catat rusak | Tetap jalan saat offline. Semua menu yang stoknya dihitung wajib diisi sebelum shift ditutup di HP, 0 = habis; selisihnya hanya tampil di dashboard |
 
 Harga modal dan laba hanya terlihat oleh Owner. Manager hanya melihat jumlah stok botol di outletnya.
 

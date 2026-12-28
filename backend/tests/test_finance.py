@@ -227,6 +227,50 @@ def test_kas_dari_hp_belum_punya_jenis(client, auth, kasir):  # noqa: F811
     assert push(client, auth, es)[0] == ["duplicate"] and CashMovement.objects.get().purpose == "DEPOSIT"  # HP mengirim ulang
 
 
+def test_kasir_memilih_jenisnya_di_hp(client, auth, kasir, tctx):  # noqa: F811
+    lain = Tenant.objects.create(name="Usaha lain")
+    with tenant_context(lain.pk):
+        asing = ExpenseCategory.ready().first()
+    es = ExpenseCategory.ready().get(name="Lain-lain")
+    ExpenseCategory.objects.filter(pk=es.pk).update(is_active=False)  # dimatikan owner saat HP-nya offline
+    shift = uuid.uuid4()
+    push(client, auth, shift_opened(shift, kasir))
+
+    def catat(arah="OUT", **jenis):
+        event, data = cash_moved(shift, kasir, direction=arah)
+        assert push(client, auth, (event, data | jenis))[0] == ["ok"]  # apa pun jenisnya, uangnya sudah keluar
+        move = CashMovement.objects.get(pk=data["id"])
+        return move.purpose, move.category
+
+    assert catat(purpose="EXPENSE", category_id=str(es.pk)) == ("EXPENSE", es)
+    assert catat(purpose="DEPOSIT", category_id=str(es.pk)) == ("DEPOSIT", None) and catat(purpose="PURCHASE") == ("PURCHASE", None)
+    for salah in ({"purpose": "EXPENSE"}, {"purpose": "EXPENSE", "category_id": str(asing.pk)}, {"purpose": "NGAWUR"}, {"purpose": None}):
+        assert catat(**salah) == ("", None)
+    assert catat("IN", purpose="EXPENSE", category_id=str(es.pk)) == ("", None)
+
+
+@pytest.mark.parametrize("jenis", [
+    {"purpose": "EXPENSE", "category_id": ""}, {"purpose": "EXPENSE", "category_id": "lain-lain"},
+    {"purpose": "EXPENSE", "category_id": 7}, {"purpose": 7}, {"purpose": ["EXPENSE"]},
+])
+def test_jenis_yang_rusak_tidak_menolak_kasnya(client, auth, kasir, jenis):  # noqa: F811
+    shift = uuid.uuid4()
+    event, data = cash_moved(shift, kasir)
+    assert push(client, auth, shift_opened(shift, kasir), (event, data | jenis))[0] == ["ok", "ok"]
+    move = CashMovement.objects.get()
+    assert (move.purpose, move.category) == ("", None)
+
+
+def test_kategori_dikirim_ke_hp(owner_client, auth, tctx):
+    kirim = lambda versi=0: owner_client.get(f"/api/v1/sync/master?version={versi}", **auth).json()  # noqa: E731
+    nama = [k["name"] for k in kirim()["snapshot"]["expense_categories"]]
+    assert nama == ["Bensin dan parkir", "Gaji", "Lain-lain", "Listrik, air, dan gas", "Perbaikan", "Perlengkapan", "Promosi", "Sewa tempat"]
+    versi = kirim()["version"]
+    assert kirim(versi)["changed"] is False
+    owner_client.post(reverse("biaya_update", args=[ExpenseCategory.objects.get(name="Gaji").pk]), {"name": "Gaji", "in_profit": "on"})  # dinonaktifkan
+    assert "Gaji" not in [k["name"] for k in kirim(versi)["snapshot"]["expense_categories"]]
+
+
 def test_kas_keluar_usaha_lain_tidak_tersentuh(owner_client, ambil):
     punya = ambil(15_000)
     lain = Tenant.objects.create(name="Usaha lain")

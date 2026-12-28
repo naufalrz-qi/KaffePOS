@@ -76,5 +76,12 @@ void main() {
           row('Kas fisik', '120.000'),
           row('Selisih', '-1.000'),
         ]));
+    expect(lines.join(), isNot(contains('Botol')));
+
+    // Yang dihitung nol tetap tercetak; yang tidak dihitung tidak.
+    final botol = shiftRecapLines(r, snap,
+        shift: shift, closedBy: 'Bu Sari', closedAt: DateTime.utc(2026, 11, 19, 10), counted: 120000, bottles: {'p-americano': 0});
+    expect(botol, containsAllInOrder([row('Selisih', '-1.000'), 'Botol dihitung', row('Americano', '0')]));
+    expect(botol.join(), isNot(contains('Es Kopi Susu')));
   });
 }

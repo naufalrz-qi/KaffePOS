@@ -1,4 +1,6 @@
 """Catatan gudang (desain §7.6). Satu catatan menulis beberapa entri buku stok sekaligus, dan dibatalkan sekaligus."""
+from collections import Counter
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -7,7 +9,7 @@ from django.utils import timezone
 from sales.totals import half_up
 
 from . import ledger
-from .models import Item, StockBook, StockDoc, StockEntry
+from .models import Item, Recipe, StockBook, StockDoc, StockEntry
 
 Kind = StockEntry.Kind
 
@@ -49,25 +51,65 @@ def move(doc, lines):
         ledger.receive(target.pk, doc.kind, qty, worth, **_origin(doc))
 
 
+def guess(product):
+    """Perkiraan HPP botol yang belum pernah tercatat masuk di outletnya: HPP di gudang, atau hitungan resepnya. None kalau keduanya belum ada."""
+    stored = Item.objects.filter(product=product, outlet=None).first()
+    recipe = Recipe.objects.filter(product=product).first()
+    return stored.unit_cost if stored and stored.unit_cost is not None else recipe and recipe.unit_cost
+
+
+def _since(doc, items):
+    """Perubahan jumlah tiap barang yang terjadi sesudah hitungan `doc`, tetapi lebih dulu tercatat. Hanya ada kalau hitungannya dari HP yang
+    terlambat mengirim. Catatan dashboard dilihat tanggal dan jamnya: yang tanggalnya sebelum hari menghitung dianggap sudah ikut terhitung,
+    walaupun baru dicatat sesudahnya. Catatan HP dilihat jamnya saja, karena tanggalnya mengikuti shift."""
+    changes, day = Counter(), timezone.localdate(doc.at)
+    found = StockEntry.objects.filter(item__in=items, at__gt=doc.at).values_list(
+        "item", "qty", "kind", "at", "doc__at", "doc__business_date", "doc__device", "sale__created_at", "sale__voided_at")
+    for item, qty, kind, at, noted, date, device, sold, voided in found:
+        if sold:
+            at = voided if kind == Kind.CANCEL else sold
+        elif noted:  # juga untuk pembatalannya: catatan yang batal dianggap tidak pernah ada
+            at = noted if device or date >= day else doc.at
+        if at > doc.at:
+            changes[item] += qty
+    return changes
+
+
 def count(doc, lines):
-    """Samakan stok dengan hasil hitung fisik. `lines`: (barang, hasil hitung, perkiraan HPP kalau HPP-nya belum diketahui)."""
+    """Samakan stok dengan hasil hitung fisik pada `doc.at`. `lines`: (barang, hasil hitung, perkiraan HPP kalau HPP-nya belum diketahui)."""
     doc.save(force_insert=True)
-    for item, counted, guess in lines:
+    since, entries = _since(doc, [item.pk for item, *_ in lines]), []
+    for item, counted, price in lines:
         item, extra = ledger.lock(item.pk), _origin(doc) | {"counted": counted}
-        missing = item.qty - counted
+        missing = item.qty - since[item.pk] - counted
         if missing >= 0:  # yang cocok ikut dicatat, sebagai tanda sudah dihitung
-            ledger.issue(item.pk, Kind.COUNT, missing, **extra)
+            entries.append(ledger.issue(item.pk, Kind.COUNT, missing, **extra))
         else:
             # Barang yang belum pernah tercatat masuk adalah stok awal, bukan selisih yang menguntungkan
-            kind, price = (Kind.OPENING, guess) if item.unit_cost is None else (Kind.COUNT, item.unit_cost)
-            ledger.receive(item.pk, kind, -missing, ledger.worth_of(price, -missing), **extra)
+            kind, price = (Kind.OPENING, price) if item.unit_cost is None else (Kind.COUNT, item.unit_cost)
+            entries.append(ledger.receive(item.pk, kind, -missing, ledger.worth_of(price, -missing), **extra))
+    absorb(doc.outlet_id, doc.at, entries)
+
+
+def absorb(outlet, at, entries):
+    """`entries` terjadi pada `at`, tetapi baru sampai sekarang. Kalau botolnya sudah dihitung sesudah itu, hasil hitungnya sudah
+    memuat kejadian ini. Jadi yang dibetulkan selisih hitungannya, dan stoknya tetap sama dengan hasil hitung."""
+    counts = list(StockDoc.objects.filter(kind=StockDoc.Kind.COUNT, outlet=outlet, cancelled_at=None, at__gt=at))
+    for entry in entries if counts else []:
+        first = StockEntry.objects.filter(doc__in=counts, item=entry.item, counted__isnull=False).order_by("doc__at", "pk").first()
+        if first is None or not entry.qty or entry.item.unit_cost is None:  # HPP belum diketahui: biarkan minus sampai kirimannya dicatat
+            continue
+        extra = {"doc": first.doc, "actor": entry.actor, "business_date": first.business_date}
+        if entry.qty < 0:
+            ledger.receive(entry.item_id, first.kind, -entry.qty, -entry.value, **extra)
+        else:
+            ledger.issue(entry.item_id, first.kind, entry.qty, **extra)
 
 
 def waste(doc, lines):
     """Barang yang rusak, tumpah, atau basi. `lines`: (barang, jumlah). Nilainya 0 kalau HPP-nya belum diketahui; biayanya menyusul lewat COST_FIX."""
     doc.save(force_insert=True)
-    for item, qty in lines:
-        ledger.issue(item.pk, Kind.WASTE, qty, **_origin(doc))
+    absorb(doc.outlet_id, doc.at, [ledger.issue(item.pk, Kind.WASTE, qty, **_origin(doc)) for item, qty in lines])
 
 
 def item_lines(doc):
@@ -89,8 +131,10 @@ def item_lines(doc):
 def recounted(doc):
     """Nama barang di catatan ini yang sudah dihitung fisik sesudahnya. Hasil hitung itu sudah memuat catatan ini, atau justru
     kekurangannya, jadi mengubahnya sekarang membuat stoknya meleset."""
-    later = StockEntry.objects.filter(counted__isnull=False, doc__cancelled_at=None, item__in=doc.entries.values("item")).exclude(doc=doc).filter(
-        Q(business_date__gt=doc.business_date) | Q(doc__at__gt=doc.at))
+    after = Q(doc__at__gt=doc.at)
+    if not doc.device_id:  # tanggal catatan HP mengikuti shift, jadi hanya jamnya yang berarti
+        after |= Q(doc__at__date__gt=doc.business_date)
+    later = StockEntry.objects.filter(counted__isnull=False, doc__cancelled_at=None, item__in=doc.entries.values("item")).exclude(doc=doc).filter(after)
     return sorted({product or name for product, name in later.values_list("item__product__name", "item__name")})
 
 

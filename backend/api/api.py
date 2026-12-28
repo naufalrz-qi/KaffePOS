@@ -16,7 +16,7 @@ from core.ratelimit import client_ip, hit
 from core.tenancy import activate_tenant
 from loyalty import members, stamps
 from loyalty.models import StampRule
-from stock.models import StockBook
+from stock.models import Item, StockBook
 
 from .push import MOVES_STOCK, process_event
 from .snapshot import build_snapshot
@@ -89,13 +89,21 @@ def master_version(device) -> int:
     return Tenant.objects.values_list("master_version", flat=True).get(pk=device.tenant_id)
 
 
+def bottles_left(device) -> dict:
+    """Sisa botol di outlet HP ini per menu yang pakai stok. Yang belum pernah tercatat masuk tidak ikut, karena angkanya belum berarti.
+    Di luar snapshot: kalau ikut, setiap penjualan membuat semua HP mengunduh ulang seluruh menu."""
+    left = Item.objects.filter(outlet=device.outlet_id, product__is_active=True, product__track_stock=True, unit_cost__isnull=False)
+    return {str(product): qty for product, qty in left.values_list("product_id", "qty")}
+
+
 @api.get("/sync/master", auth=device_auth)
 def sync_master(request, version: int = 0):
     device = request.auth
     current = master_version(device)  # dibaca SEBELUM data, jadi tidak ada perubahan yang terlewat (desain §5)
     Device.all_tenants.filter(pk=device.pk).update(last_sync_at=timezone.now())
     body = {"changed": current != version, "version": current, "server_time": timezone.now(),
-            "min_app_version": settings.MIN_APP_VERSION}  # setting server, tidak ikut menaikkan versi master
+            "min_app_version": settings.MIN_APP_VERSION,  # setting server, tidak ikut menaikkan versi master
+            "stock": bottles_left(device)}
     if body["changed"]:
         body["snapshot"] = build_snapshot(device)
     return body
@@ -168,4 +176,4 @@ def sync_push(request, payload: PushIn):
     Device.all_tenants.filter(pk=device.pk).update(
         last_sync_at=timezone.now(), pending_count=payload.pending_after + retries,
         app_version=request.headers.get("X-App-Version", "")[:20])
-    return {"results": results, "server_time": timezone.now(), "master_version": master_version(device)}
+    return {"results": results, "server_time": timezone.now(), "master_version": master_version(device), "stock": bottles_left(device)}

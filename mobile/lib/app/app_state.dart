@@ -76,6 +76,7 @@ class AppState extends ChangeNotifier {
   Staff? staff;
   Shift? shift;
   Map<String, Uint8List> photos = {}; // foto menu: hash → JPEG
+  Map<String, int> stock = {}; // sisa botol per id menu, boleh minus; menu yang tidak ada di sini tidak dihitung
 
   bool online = false;
   bool revoked = false;
@@ -100,6 +101,7 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     if (snapshot?.version != await store.snapshotVersion()) snapshot = await store.loadSnapshot();
     shift = await store.openShift();
+    stock = await store.stock();
     pending = await store.pendingCount();
     rejectedCount = (await store.rejected()).length;
     oldestPending = DateTime.tryParse(await store.oldestPendingAt() ?? '');
@@ -190,15 +192,23 @@ class AppState extends ChangeNotifier {
     await _afterWrite();
   }
 
-  Future<void> moveCash(String direction, int amount, String note) async {
-    await store.moveCash(shiftId: shift!.id, staffId: staff!.id, direction: direction, amount: amount, note: note, now: now());
+  Future<void> moveCash(String direction, int amount, String note, [Map<String, String> jenis = const {}]) async {
+    await store.moveCash(shiftId: shift!.id, staffId: staff!.id, direction: direction, amount: amount, note: note, jenis: jenis, now: now());
+    await _afterWrite();
+  }
+
+  /// Menu yang dihitung stoknya, urut seperti di layar jualan. Kosong = layar barang rusak dan hitung botol tidak ditampilkan.
+  List<Product> get stockedProducts => [for (final p in snapshot!.products) if (stock.containsKey(p.id)) p];
+
+  Future<void> wasteBottles(Map<String, int> bottles, String note) async {
+    await store.addBottles('stock.wasted', bottles, shiftId: shift!.id, staffId: staff!.id, note: note, now: now());
     await _afterWrite();
   }
 
   Future<ShiftRecap> recap() => store.recap(shift!);
 
-  Future<void> closeShift(int countedCash) async {
-    await store.closeShift(shift: shift!, staffId: staff!.id, countedCash: countedCash, now: now());
+  Future<void> closeShift(int countedCash, [Map<String, int> bottles = const {}]) async {
+    await store.closeShift(shift: shift!, staffId: staff!.id, countedCash: countedCash, bottles: bottles, now: now());
     await _afterWrite();
   }
 

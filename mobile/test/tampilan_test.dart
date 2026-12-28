@@ -7,6 +7,7 @@ import 'package:kasir/data/sales_store.dart';
 import 'package:kasir/data/snapshot.dart';
 import 'package:kasir/sync/api.dart';
 import 'package:kasir/ui/app.dart';
+import 'package:kasir/ui/bottles.dart';
 import 'package:kasir/ui/cart_page.dart';
 import 'package:kasir/ui/history_page.dart';
 import 'package:kasir/ui/member_page.dart';
@@ -32,20 +33,10 @@ const _sale = {
   'local': {'member': 'budikopi', 'stamps': 10, 'card_url': 'https://card.uji/a/x'},
 };
 
-/// Font bawaan test selebar kotak, jadi hampir semua baris terlihat meluber. Pakai Roboto dari Flutter SDK, seperti di HP.
-Future<void> _muatRoboto() async {
-  final folder = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
-  final roboto = FontLoader('Roboto');
-  for (final berkas in ['roboto-regular.ttf', 'roboto-medium.ttf', 'roboto-bold.ttf']) {
-    roboto.addFont(File('$folder/$berkas').readAsBytes().then(ByteData.sublistView));
-  }
-  await roboto.load();
-}
-
 void main() {
   late AppState state;
 
-  setUpAll(_muatRoboto);
+  setUpAll(muatRoboto);
 
   /// Nama menu panjang, keranjang terisi, offline, belum pernah sync: keadaan yang paling makan tempat.
   Future<void> siapkan(WidgetTester tester) async {
@@ -55,6 +46,7 @@ void main() {
     final store = (await tester.runAsync(memoryStore))!;
     state = AppState(store: store, api: Api('http://server/api/v1'), autoSync: false)
       ..snapshot = snap
+      ..stock = {'p-eskopi': -128, 'p-americano': 1250}
       ..staff = snap.staff.first;
     state.cart
       ..add(snap.products[0], [snap.groupsOf(snap.products[0]).first.options[1]], qty: 3, note: 'kurang manis')
@@ -73,6 +65,7 @@ void main() {
     'riwayat': () => HistoryPage(state),
     'member': () => MemberPage(state),
     'tutup shift': () => CloseShiftPage(state),
+    'barang rusak': () => WastePage(state),
     'printer': () => PrinterPage(state),
     'QR kartu': () => CardQrPage(state, 'https://card.uji/a/x', 'budikopi'),
     'shift ditutup': () => ShiftClosedPage(state, List.filled(40, 'Kas seharusnya           100.000')),
@@ -119,13 +112,13 @@ void main() {
         tester.view.padding = const FakeViewPadding(top: 48, bottom: 96);
         tester.view.viewInsets = FakeViewPadding.zero;
         await tester.pumpWidget(MaterialApp(key: UniqueKey(), theme: kasirTheme(), builder: keepAboveSystemBars, home: buat()));
-        await tester.tap(find.byType(TextField));
+        await tester.tap(find.byType(TextField).first);
         tester.view.padding = const FakeViewPadding(top: 48); // bar bawah tertutup keyboard
         tester.view.viewInsets = const FakeViewPadding(bottom: 600); // keyboard 300 dp
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: label);
         final tombol = tester.getRect(find.widgetWithText(TombolUtama, label));
-        final kolom = tester.getRect(find.byType(EditableText));
+        final kolom = tester.getRect(find.byType(EditableText).first);
         expect(tombol.bottom, lessThanOrEqualTo(340), reason: '$label di atas keyboard');
         expect(kolom.bottom, lessThanOrEqualTo(tombol.top), reason: '$label tidak menutupi isian');
         expect(kolom.top, greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom), reason: 'isian layar $label');

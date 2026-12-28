@@ -48,9 +48,10 @@ void main() {
 
     (json['business'] as Map).removeWhere((key, _) => ['contact', 'color', 'logo'].contains(key));
     (json['products'] as List).first.remove('photo');
+    json.remove('expense_categories');
     await store.saveSnapshot(2, json);
     final old = (await store.loadSnapshot())!;
-    expect([old.businessContact, old.businessLogo, old.products.first.photo], ['', null, null]);
+    expect([old.businessContact, old.businessLogo, old.products.first.photo, old.expenseCategories], ['', null, null, isEmpty]);
   });
 
   test('database versi 1 naik ke versi 2 tanpa kehilangan data', () async {

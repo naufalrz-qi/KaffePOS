@@ -1,7 +1,7 @@
 {% extends "finance/base.html" %}{% load rupiah %}
 {% block isi %}
 <h2>Kas keluar</h2>
-<p><small>Uang yang diambil kasir dari laci. Yang jenisnya belum dipilih belum dihitung di laba rugi. Beli bahan tetap dicatat di <a href="{% url 'pembelian_create' %}">Pembelian</a>, supaya stoknya bertambah.</small></p>
+<p><small>Uang yang diambil kasir dari laci. Kasir memilih jenisnya di HP, dan di sini bisa dibetulkan. Yang jenisnya belum dipilih belum dihitung di laba rugi. Beli bahan tetap dicatat di <a href="{% url 'pembelian_create' %}">Pembelian</a>, supaya stoknya bertambah.</small></p>
 {% include "reports/_filter.html" %}
 {% if kinds.rows %}
 {% if more %}<p><small>Baru {{ kinds.rows|length }} kas keluar terbaru yang tampil. Persempit tanggalnya untuk melihat yang lain.</small></p>{% endif %}

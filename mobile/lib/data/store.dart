@@ -90,9 +90,13 @@ class Store {
   Future<List<OutboxRow>> rejected() async =>
       [for (final r in await db.query('outbox', where: "status = 'REJECTED'", orderBy: 'seq DESC')) OutboxRow(r)];
 
+  /// Simpan sisa botol dari server (`stock`, desain §5): id menu → jumlah. Server versi lama tidak mengirimnya.
+  Future<void> saveStock(Object? stock, [DatabaseExecutor? tx]) => (tx ?? db)
+      .insert('meta', {'key': 'stock', 'value': jsonEncode(stock ?? {})}, conflictAlgorithm: ConflictAlgorithm.replace);
+
   /// Terapkan hasil POST /sync/push (desain §5): ok/duplicate → SENT, rejected → REJECTED, retry → tetap antre,
-  /// kecuali void yang penjualannya sudah ditolak.
-  Future<void> applyResults(List<dynamic> results) => db.transaction((tx) async {
+  /// kecuali void yang penjualannya sudah ditolak. [stock] sudah memuat yang terkirim, jadi keduanya disimpan sekaligus.
+  Future<void> applyResults(List<dynamic> results, {Object? stock}) => db.transaction((tx) async {
         for (final r in results.cast<Map<String, dynamic>>()) {
           switch (r['status']) {
             case 'ok' || 'duplicate':
@@ -106,6 +110,7 @@ class Store {
           }
         }
         await _rejectOrphanVoids(tx);
+        await saveStock(stock, tx);
       });
 
   /// Penjualan yang ditolak tidak pernah ada di server, jadi void-nya dibalas retry terus. Tanpa ini HP selamanya

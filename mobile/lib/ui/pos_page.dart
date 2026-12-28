@@ -5,6 +5,7 @@ import '../app/app_state.dart';
 import '../core/cart.dart';
 import '../core/format.dart';
 import '../data/snapshot.dart';
+import 'bottles.dart';
 import 'cart_page.dart';
 import 'history_page.dart';
 import 'member_page.dart';
@@ -65,6 +66,7 @@ class _PosPageState extends State<PosPage> {
         (Icons.receipt_long, 'Riwayat transaksi', () => _open(HistoryPage(state))),
         if (state.stampRule != null) (Icons.loyalty_outlined, 'Member', () => _open(MemberPage(state))),
         (Icons.swap_vert, 'Kas masuk / keluar', () => askCashMove(context, state)),
+        if (state.stockedProducts.isNotEmpty) (Icons.delete_outline, 'Barang rusak', () => _open(WastePage(state))),
         (Icons.lock_clock, 'Tutup shift', () => _open(CloseShiftPage(state))),
         (Icons.print_outlined, 'Printer', () => _open(PrinterPage(state))),
         (Icons.sync_problem, 'Masalah sync', () => _open(SyncProblemsPage(state))),
@@ -130,6 +132,7 @@ class _PosPageState extends State<PosPage> {
                       _ProductTile(p,
                           photo: state.photos[p.photo],
                           qty: inCart[p.id] ?? 0,
+                          sisa: state.stock[p.id],
                           opsional: snap.groupsOf(p).isNotEmpty && !snap.groupsOf(p).any((g) => g.required),
                           onTap: () => _add(p),
                           onOpsi: () => _add(p, chooseOptions: true)),
@@ -258,11 +261,12 @@ class _PosPageState extends State<PosPage> {
 /// Tile menu. Lencana jumlah menandai produk yang sudah di keranjang, jadi kasir langsung tahu ketukannya tercatat.
 class _ProductTile extends StatelessWidget {
   const _ProductTile(this.product,
-      {this.photo, required this.qty, required this.opsional, required this.onTap, required this.onOpsi});
+      {this.photo, required this.qty, this.sisa, required this.opsional, required this.onTap, required this.onOpsi});
 
   final Product product;
   final Uint8List? photo;
   final int qty;
+  final int? sisa; // botol di outlet sebelum isi keranjang ini terjual; null = menu ini tidak dihitung stoknya
   final bool opsional; // punya opsi yang tidak wajib: beri tombol, karena ketukan biasa langsung masuk keranjang
   final VoidCallback onTap, onOpsi;
 
@@ -273,6 +277,7 @@ class _ProductTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final picked = qty > 0;
     final huruf = Theme.of(context).textTheme;
+    final tersisa = sisa == null ? null : sisa! - qty; // habis atau minus tetap bisa dijual, hanya ditandai merah
     final teks = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -281,7 +286,22 @@ class _ProductTile extends StatelessWidget {
           child: Text(product.name,
               maxLines: 2, overflow: TextOverflow.ellipsis, style: huruf.titleMedium?.copyWith(height: 1.25)),
         ),
-        Text(rp(product.price), style: huruf.bodyMedium?.copyWith(color: picked ? Warna.diAksenLembut : Warna.teksRedup)),
+        Padding(
+          padding: EdgeInsets.only(right: opsional ? 22 : 0), // tempat ikon opsi
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text.rich(
+              TextSpan(text: rp(product.price), children: [
+                if (tersisa != null)
+                  TextSpan(
+                    text: '   Sisa $tersisa',
+                    style: TextStyle(fontWeight: FontWeight.w600, color: tersisa > 0 ? null : Warna.diBahaya),
+                  ),
+              ]),
+              style: huruf.bodyMedium?.copyWith(color: picked ? Warna.diAksenLembut : Warna.teksRedup),
+            ),
+          ),
+        ),
       ]),
     );
     return Card(

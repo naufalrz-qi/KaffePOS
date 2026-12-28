@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kasir/config.dart';
+import 'package:kasir/data/sales_store.dart';
 import 'package:kasir/data/store.dart';
 import 'package:kasir/sync/api.dart';
 import 'package:kasir/sync/sync_engine.dart';
@@ -35,7 +37,19 @@ void main() {
     expect(await store.meta('last_sync_at'), '2026-11-19T03:00:10.000Z');
     expect(await store.meta('clock_skew_ms'), '-10000');
     expect(server.requests.first.headers['Authorization'], 'Bearer token-uji');
-    expect(server.requests.first.headers['X-App-Version'], '1.0.0');
+    expect(server.requests.first.headers['X-App-Version'], appVersion);
+  });
+
+  test('jaringan putus tepat sesudah kirim: sisa botol dari jawabannya sudah tersimpan', () async {
+    server
+      ..stock = {'p-americano': 4}
+      ..statusFor = (_) {
+        server.offline = true;
+        return 'ok';
+      };
+    await addEvents(1);
+    expect(await engine.sync(), SyncOutcome.offline);
+    expect([await store.pendingCount(), await store.stock()], [0, {'p-americano': 4}]);
   });
 
   test('semua hasil retry: berhenti tanpa mengulang, data tetap antre', () async {

@@ -95,7 +95,7 @@ KaffePOS/
 | PIN staf (diverifikasi offline di HP) | PBKDF2-SHA256 format Django `pbkdf2_sha256$iterasi$salt$hash` dengan iterasi rendah (awal 20.000). Jumlah iterasi adalah kenop kalibrasi: setel di HP termurah supaya verifikasi < 300 ms. PIN terpisah dari password dashboard |
 
 ### 3.4 Versi master data
-- `Tenant.master_version` (bigint) naik +1 setiap kali data master berubah: profil usaha, Outlet, Category, Product, ModifierGroup, ModifierOption, staf (User), StampRule, termasuk relasi M2M-nya.
+- `Tenant.master_version` (bigint) naik +1 setiap kali data master berubah: profil usaha, Outlet, Category, Product, ModifierGroup, ModifierOption, staf (User), StampRule, kategori pengeluaran, termasuk relasi M2M-nya.
 - Satu receiver sinyal (`post_save`, `post_delete`, `m2m_changed`) untuk daftar model tersebut menjalankan `UPDATE … SET master_version = master_version + 1`. Karena `ATOMIC_REQUESTS`, kenaikan versi commit bersama perubahannya.
 - Penyimpanan yang hanya mengubah `last_login` diabaikan.
 - Aturan: jangan memakai `QuerySet.update()`/`bulk_update()` pada model master, karena keduanya tidak memicu sinyal.
@@ -138,7 +138,7 @@ KaffePOS/
 | Tabel | Kolom utama | Kunci / index |
 |---|---|---|
 | `sales_shift` | outlet_id, device_id, staff_id, opened_at, opening_cash, business_date, closed_at, closed_by_id, counted_cash, expected_cash, reported_count & reported_total (jumlah & total penjualan versi HP), received_at | index (tenant, business_date) |
-| `sales_cashmovement` | shift_id, staff_id, at, direction (IN/OUT), amount, note, purpose (kas keluar: EXPENSE/DEPOSIT/PURCHASE, kosong = belum dipilih owner), category_id (hanya EXPENSE) | index shift_id |
+| `sales_cashmovement` | shift_id, staff_id, at, direction (IN/OUT), amount, note, purpose (kas keluar: EXPENSE/DEPOSIT/PURCHASE, kosong = belum dipilih), category_id (hanya EXPENSE) | index shift_id |
 | `sales_sale` | outlet_id, device_id, shift_id, staff_id, receipt_no, created_at, received_at, business_date, local_hour, customer_label, member_id, member_ref, subtotal, discount_total, discount_reason, tax_total, rounding, total, tax_enabled, tax_rate_bp, tax_inclusive, rounding_unit, status (COMPLETED/VOIDED), voided_at, voided_by_id, void_approved_by_id, void_reason, voided_on_dashboard, discount_approved_by_id, stamps_earned, flags, duration_s, online | index (tenant, business_date, outlet_id), shift_id, receipt_no, member_id |
 | `sales_saleitem` | sale_id, product_id (tanpa FK), name, category_name, qty, unit_price, modifiers_total, discount, line_total, cost (HPP seluruh qty saat diterima, NULL = belum diketahui), is_reward, earns_stamp, note | index sale_id |
 | `sales_saleitemmodifier` | sale_item_id, option_id (tanpa FK), group_name, name, price_delta | index sale_item_id |
@@ -165,7 +165,7 @@ KaffePOS/
 |---|---|---|
 | `stock_item` | name, unit (g/ml/pcs), min_qty, is_active, product_id & outlet_id (hanya botol jadi; outlet NULL = gudang), qty, value (Rupiah), unit_cost (HPP per satuan, `decimal(18,6)`, NULL = belum diketahui) | index product_id, outlet_id |
 | `stock_stockentry` | item_id, doc_id (NULL untuk stok awal dan penjualan), sale_id (penjualan), at, business_date, kind, qty (+/−), value (+/−), counted (hanya hitung stok), ref, actor_id | unik (tenant, ref); index item_id, doc_id, sale_id |
-| `stock_stockdoc` | kind (PURCHASE/COOK/SEND/RETURN/COUNT/WASTE), business_date, at, actor_id, note, supplier, paid_on (NULL = belum dibayar), product_id, planned, outlet_id, cancelled_at | index (tenant, kind, business_date) |
+| `stock_stockdoc` | kind (PURCHASE/COOK/SEND/RETURN/COUNT/WASTE), business_date, at, actor_id, note, supplier, paid_on (NULL = belum dibayar), product_id, planned, outlet_id, device_id (HP yang mencatat, NULL = dashboard), cancelled_at | index (tenant, kind, business_date) |
 | `stock_recipe` | product_id, yield_qty | unik product_id |
 | `stock_recipeline` | recipe_id, item_id, qty | unik (recipe_id, item_id) |
 | `stock_stockbook` | tenant_id (PK), version (naik setiap kali stok berubah) | — |
@@ -214,9 +214,9 @@ Response 200:
 ```
 
 ### GET /sync/master?version=41
-Jika tidak berubah: `{"changed": false, "version": 41, "server_time": "…", "min_app_version": "1.0.0"}`. Jika berubah:
+Jika tidak berubah: `{"changed": false, "version": 41, "server_time": "…", "min_app_version": "1.0.0", "stock": {"<product_id>": 12}}`. Jika berubah:
 ```json
-{"changed": true, "version": 42, "server_time": "…", "min_app_version": "1.0.0", "snapshot": {
+{"changed": true, "version": 42, "server_time": "…", "min_app_version": "1.0.0", "stock": {"<product_id>": 12}, "snapshot": {
   "card_base_url": "https://card.contoh.id",
   "resend_requested_at": null,
   "business": {"name": "Kopi Contoh", "receipt_footer": "IG @kopicontoh", "contact": "WA 0812…",
@@ -234,6 +234,7 @@ Jika tidak berubah: `{"changed": false, "version": 41, "server_time": "…", "mi
   "modifier_groups": [{"id": "…", "name": "Ukuran", "required": true, "multi": false, "sort": 1,
                        "options": [{"id": "…", "name": "Regular", "price_delta": 0},
                                    {"id": "…", "name": "Large", "price_delta": 5000}]}],
+  "expense_categories": [{"id": "…", "name": "Bensin dan parkir"}],
   "payment_methods": ["CASH", "QRIS", "TRANSFER", "EWALLET"],
   "stamp_rule": {"version": 3, "stamps_per_reward": 10, "daily_cap": 10,
                  "reward_product_ids": ["…"],
@@ -241,12 +242,14 @@ Jika tidak berubah: `{"changed": false, "version": 41, "server_time": "…", "mi
 }}
 ```
 - Isinya hanya produk aktif yang tersedia di outlet itu, dan staf aktif yang punya akses ke outlet itu (owner selalu ikut).
+- `expense_categories` = kategori pengeluaran aktif yang masuk laba rugi, untuk jenis kas keluar. Yang bukan biaya usaha, mis. ambil pribadi, tidak dikirim.
 - `payment_methods` = metode aktif dari profil usaha (PRD M-06). `outlet.qris_image` dan `business.logo` ikut snapshot sebagai base64 supaya tetap tampil saat offline; jika snapshot membesar, pindahkan seperti foto produk.
 - `products[].photo` hanya hash isi fotonya. Byte-nya diambil lewat `GET /products/{id}/photo`, dan hanya untuk hash yang belum ada di HP.
 - Server membaca `master_version` **sebelum** mengambil data. Jika ada perubahan di antara keduanya, HP mendapat data yang lebih baru dengan label versi lama, lalu mengunduh ulang di siklus berikutnya. Jadi tidak ada perubahan yang terlewat.
 - `resend_requested_at` diisi `manage.py request_resend` setelah restore backup (§10.4).
 - `stamp_rule` = `null` berarti owner belum mengatur stamp; app tidak menampilkan apa pun soal member. `terms_*` = ringkasan S&K yang dibacakan kasir (`loyalty/terms.py`).
 - `min_app_version` ada di setiap balasan, bukan di snapshot, karena ini setting server yang tidak menaikkan versi master.
+- `stock` = sisa botol di outlet HP itu, per ID menu, dan boleh minus. Juga ada di setiap balasan, termasuk balasan `POST /sync/push`, karena perubahan stok tidak menaikkan versi master. Isinya hanya menu aktif yang pakai stok dan pernah tercatat masuk di outlet itu. HPP tidak pernah dikirim ke HP.
 
 ### GET /products/{id}/photo
 Isi foto produk (`image/jpeg`, ≤ 480×480). 404 `not_found` jika produknya tidak punya foto.
@@ -262,7 +265,7 @@ Response:
              {"id": "…", "status": "duplicate"},
              {"id": "…", "status": "retry", "reason": "shift_unknown"},
              {"id": "…", "status": "rejected", "reason": "invalid_payload: items[0].qty"}],
- "server_time": "…", "master_version": 42}
+ "server_time": "…", "master_version": 42, "stock": {"<product_id>": 11}}
 ```
 
 | Status | Arti | Tindakan HP |
@@ -279,13 +282,15 @@ Server memproses event berurutan, masing-masing dalam savepoint sendiri, jadi sa
 | `type` | Isi `data` | Kunci idempotensi | `retry` jika |
 |---|---|---|---|
 | `shift.opened` | shift_id, staff_id, opened_at, opening_cash | shift_id | — |
-| `cash.moved` | id, shift_id, staff_id, at, direction, amount, note | id | shift belum ada |
+| `cash.moved` | id, shift_id, staff_id, at, direction, amount, note, purpose (kas keluar: EXPENSE/DEPOSIT/PURCHASE atau kosong), category_id (hanya EXPENSE). Dua yang terakhir opsional; jenis yang tidak dikenal menjadi "Belum dipilih", tidak ditolak | id | shift belum ada |
 | `sale.completed` | lihat contoh di bawah | sale_id | shift belum ada |
 | `sale.voided` | sale_id, staff_id, approved_by_id, voided_at, reason | status sale sudah VOIDED | sale belum ada |
 | `shift.closed` | shift_id, staff_id (penutup), closed_at, counted_cash, sales_count, sales_total | closed_at sudah terisi | shift belum ada |
 | `member.registered` | phone, username, registered_at, consent_version, activation_token | hash token | — |
 | `card.issued` | member_code, staff_id, issued_at, activation_token | hash token | — |
 | `redeem.cancelled` | sale_id: stamp sudah dipotong tapi transaksinya tidak jadi | sudah ada REVERSE_REDEEM | — |
+| `stock.wasted` | id, shift_id, staff_id, at, note (alasan), lines: [{product_id, qty}] | id | shift belum ada |
+| `stock.counted` | sama dengan `stock.wasted`, tetapi `note` boleh kosong dan `qty` = hasil hitung (0 = habis) | id | shift belum ada |
 
 Contoh `sale.completed`:
 ```json
@@ -367,7 +372,7 @@ State memakai `ChangeNotifier` + `ListenableBuilder` bawaan Flutter, tanpa libra
 
 | Tabel | Isi |
 |---|---|
-| `meta` (key, value) | last_sync_at, clock_skew_ms, min_app_version, revoked, last_error, status kunci PIN (pin_fails, pin_locked_until), setting printer (printer_address, printer_name, paper_width, auto_print), resend_applied (M5). Token device ada di `flutter_secure_storage`; nomor device & outlet dibaca dari snapshot |
+| `meta` (key, value) | stock (sisa botol dari server), last_sync_at, clock_skew_ms, min_app_version, revoked, last_error, status kunci PIN (pin_fails, pin_locked_until), setting printer (printer_address, printer_name, paper_width, auto_print), resend_applied (M5). Token device ada di `flutter_secure_storage`; nomor device & outlet dibaca dari snapshot |
 | `master_snapshot` (version, json) | 1 baris: snapshot master utuh, dimuat ke memori saat app dibuka. `version` adalah versi master yang dikirim ke `GET /sync/master` |
 | `shifts` | id, staff_id, opened_at, opening_cash, closed_at, counted_cash (`business_date` dihitung server) |
 | `cash_movements` | id, shift_id, at, direction, amount, note |
@@ -389,17 +394,18 @@ sync():
       batch = outbox PENDING urut seq, maks 100
       if batch kosong: break
       res = POST /sync/push
-      ok/duplicate → SENT · rejected → REJECTED (+alasan) · retry → attempts += 1
+      ok/duplicate → SENT · rejected → REJECTED (+alasan) · retry → attempts += 1; simpan res.stock (1 transaksi)
       if semua hasil batch = retry: break        # tidak ada kemajuan, tunggu siklus berikutnya
     res = GET /sync/master?version=meta.master_version
     if res.changed: ganti master_snapshot (1 transaksi), muat ulang ke memori
-    simpan last_sync_at, min_app_version & selisih jam (server_time − jam HP)
+    simpan res.stock, last_sync_at, min_app_version & selisih jam (server_time − jam HP)
   catch error jaringan: diam, coba lagi di pemicu berikutnya
   finally: sedang_sync = false
 ```
 - **Pemicu**: setelah transaksi selesai, perubahan jaringan (`connectivity_plus`), timer 5 menit selama app terbuka, `workmanager` ±15 menit di background, dan tombol "Sync sekarang".
 - Sync foreground dan background kadang jalan bersamaan dan mengirim event yang sama. Ini aman karena server idempotent, jadi tidak perlu kunci antar-isolate.
 - **Foto menu** diunduh setelah sync berhasil, di luar `sync()`, supaya internet lambat tidak menahan pengiriman transaksi. Yang diambil hanya hash yang belum ada di `photos`; hash yang tidak dipakai lagi dihapus. Unduhan yang gagal dicoba lagi setelah sync berikutnya, dan selama itu tile menu tampil tanpa foto.
+- **Sisa botol** di layar = angka terakhir dari server, lalu semua event PENDING di HP ini diterapkan berurutan: penjualan dan barang rusak mengurangi, void mengembalikan, hitungan menggantikan. Angka server disimpan dalam transaksi yang sama dengan perubahan status event, jadi tidak ada yang terhitung dua kali. Penjualan HP lain di outlet yang sama baru terlihat setelah sync.
 - Jika `snapshot.resend_requested_at` berbeda dari `meta.resend_applied`, server baru dipulihkan dari backup: **semua** event SENT yang masih disimpan (7 hari) kembali ke PENDING, dan `resend_applied` diperbarui di transaksi yang sama. Bukan hanya event sesudah waktu backup, karena HP yang sempat offline bisa mengirim event lama sesudah backup itu.
 - Error yang bukan gangguan jaringan dilaporkan sekali per gangguan (§9), tidak tiap siklus sync, supaya kuota gratisnya tidak habis.
 - Jika versi app < `min_app_version`: sync & tutup shift tetap boleh, tapi buka shift baru diblokir.
@@ -488,13 +494,14 @@ Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan 
 - **Masuk saat stok minus**: seluruh stok dinilai ulang dengan harga yang baru datang. Bedanya ditulis sebagai entri COST_FIX (`qty` 0) dengan tanggal dan pencatat yang sama.
 - **Batal**: entri kebalikan dengan nilai yang sama. Lalu `qty`, `value`, dan `unit_cost` dihitung ulang dari semua entri yang masih berlaku, menurut urutannya, seolah-olah entri yang dibatalkan tidak pernah ada. Entri lama tidak diubah, jadi bedanya menjadi COST_FIX. Entri CANCEL dan COST_FIX sendiri tidak bisa dibatalkan. Karena itu nilai stok tidak pernah melebihi total harga barang masuk yang masih berlaku.
 - **Botol jadi** memakai tabel dan rumus yang sama dengan bahan, satu baris per menu dan lokasi. Karena itu HPP botol bisa berbeda di tiap lokasi.
-- **Catatan gudang** (`StockDoc`, kode: `stock/warehouse.py`) mengumpulkan beberapa entri dari satu kejadian. Racik, kirim, dan retur hanya memindahkan nilai: jumlah `value` entrinya selalu 0, di luar COST_FIX yang muncul kalau stok tujuannya sedang minus. Membatalkan catatan membatalkan semua entrinya.
+- **Catatan gudang** (`StockDoc`, kode: `stock/warehouse.py`) mengumpulkan beberapa entri dari satu kejadian. Racik, kirim, dan retur hanya memindahkan nilai: jumlah `value` entrinya selalu 0, di luar COST_FIX yang muncul kalau stok tujuannya sedang minus. Membatalkan catatan membatalkan semua entrinya. Urutan catatan HP terhadap hitungan stok ditentukan dari jamnya (at) saja, karena tanggalnya mengikuti shift. Catatan dashboard juga melihat tanggalnya, karena jamnya hanya jam mencatat.
 - **Racik**: bahan keluar = `takaran resep × planned / yield_qty`, setengah dibulatkan ke atas. Seluruh nilainya masuk ke botol yang benar-benar jadi, jadi botol yang gagal menaikkan HPP. Racik ditolak kalau ada bahan yang `unit_cost`-nya belum diketahui, karena HPP botolnya akan terlalu kecil tanpa terlihat. Stok bahan boleh minus.
 - **Kirim dan retur**: nilai yang keluar dari asal masuk utuh ke tujuan. Ditolak kalau `unit_cost` di asal belum diketahui; melebihi stok boleh, dan asalnya menjadi minus.
 - **Hitung stok** (COUNT) menyamakan stok dengan hasil hitung fisik di satu lokasi. Bedanya ditulis dengan HPP saat itu, dan yang cocok ditulis dengan `qty` 0 sebagai tanda sudah dihitung. Barang yang `unit_cost`-nya belum diketahui dicatat sebagai stok awal (OPENING), bukan selisih, dengan HPP gudang atau perkiraan dari resepnya. Dengan begitu yang terlanjur terjual tetap menjadi biaya lewat COST_FIX.
-- **Data yang terlambat sampai.** Penjualan atau void yang terjadi sebelum hitung stok, tetapi baru diterima sesudahnya, sudah ikut terhitung di hasil hitungnya. Server menulis entri biasa untuk kejadian itu, lalu entri kebalikannya di catatan hitung stok pertama sesudah kejadian. Stoknya tetap sama dengan hasil hitung, dan yang berubah hanya selisihnya. Waktunya memakai jam HP (`created_at`, `voided_at`) dan jam server saat hitungannya disimpan.
+- **Data yang terlambat sampai.** Penjualan atau void yang terjadi sebelum hitung stok, tetapi baru diterima sesudahnya, sudah ikut terhitung di hasil hitungnya. Server menulis entri biasa untuk kejadian itu, lalu entri kebalikannya di catatan hitung stok pertama sesudah kejadian. Stoknya tetap sama dengan hasil hitung, dan yang berubah hanya selisihnya. Waktunya memakai jam HP (`created_at`, `voided_at`, `at`), atau jam server untuk yang dicatat di dashboard.
+- **Hitungan yang terlambat sampai** (`stock.counted`, dihitung kasir saat tutup shift) disamakan dengan stok pada jam hitungannya, bukan stok sekarang. Yang terjadi sesudahnya tetapi lebih dulu diterima, misalnya kiriman pagi berikutnya, tetap berlaku di atas hasil hitung itu. Catatan dashboard yang tanggalnya sebelum hitungan dianggap sudah ikut terhitung. Kalau sudah ada hitungan lain sesudahnya, hitungan yang terakhir tetap berlaku dan hanya pembagian selisihnya yang berubah.
 - Hitung stok yang barangnya sudah dihitung lagi sesudahnya tidak bisa dibatalkan. Catatan lain yang tanggalnya sebelum hitung stok tetap bisa disimpan atau dibatalkan, dengan peringatan untuk menghitung ulang.
-- **Barang rusak** (WASTE) mengurangi stok di satu lokasi dan wajib berisi alasan. Melebihi stok boleh, seperti penjualan.
+- **Barang rusak** (WASTE) mengurangi stok di satu lokasi dan wajib berisi alasan. Melebihi stok boleh, seperti penjualan. Kasir mencatatnya di HP (`stock.wasted`): tanggalnya mengikuti shift, waktunya memakai jam HP tetapi tidak pernah melewati jam server, dan yang terlambat sampai diperlakukan sama seperti penjualan. Menu yang stoknya sudah dimatikan dilewati. Layarnya hanya muncul kalau server mengirim sisa botol untuk menu di outlet itu, jadi server versi lama tidak pernah menerima event ini.
 - Isian untuk barang yang sudah tidak ada di form (dinonaktifkan, diberi resep, atau habis sejak form dibuka) membuat seluruh form ditolak, supaya tidak ada baris yang hilang tanpa pesan.
 - Form resep membawa isi resep saat dibuka (`seen`). Kalau resepnya sudah berubah sejak itu, simpanannya ditolak dan isi terbarunya ditampilkan, supaya dua tab tidak saling membuang bahan. Isian yang sama persis dengan yang tersimpan tetap dianggap berhasil.
 - ID catatan dibuat saat form dibuka, dan kuncinya diambil sebelum isian diperiksa. ID yang sudah tersimpan langsung menuju catatannya, juga sebelum isian diperiksa. Jadi tombol Simpan yang tertekan dua kali tetap menghasilkan satu catatan.
@@ -502,7 +509,7 @@ Kode: `stock/ledger.py`. Semua perubahan stok lewat `receive()`, `issue()`, dan 
 - **Penjualan** (kode: `stock/selling.py`): setiap item transaksi yang diterima server mengurangi stok botol di outletnya, walaupun menjadi minus, lalu HPP-nya disalin ke `sales_saleitem.cost`. Tambahan HPP dari modifier ikut dihitung di sana, tetapi tidak di buku stok. Menu tanpa stok memakai HPP manual. HPP yang belum diketahui disimpan NULL, dan biayanya masuk COST_FIX saat kiriman pertamanya dicatat.
 - **Void**, dari HP maupun dashboard, membatalkan entri penjualannya, jadi botolnya kembali dengan nilai semula. Entri batalnya memakai tanggal bisnis penjualannya, karena laporan hari itu juga tidak menghitungnya lagi. Botol yang terbuka atau tumpah dicatat sebagai barang rusak.
 - Transaksi dan void tidak pernah ditolak karena stok. Kalau hitungan stoknya gagal, transaksinya tetap diterima, diberi tanda `stock_failed`, dan stoknya tidak berubah sama sekali.
-- Push yang berisi penjualan atau void mengambil kunci usaha sebelum event pertama diproses, dan void dari dashboard mengambilnya sebelum mengubah transaksinya. Jadi semuanya bergantian, bukan saling menunggu.
+- Push yang berisi penjualan, void, barang rusak, atau hitungan mengambil kunci usaha sebelum event pertama diproses, dan void dari dashboard mengambilnya sebelum mengubah transaksinya. Jadi semuanya bergantian, bukan saling menunggu.
 - **Stok awal** bisa diisi selama bukunya kosong, atau setelah stok awal yang lama dibatalkan, walaupun sebagian barangnya sudah terpakai.
 - `stock_item` bukan data master untuk HP, jadi perubahan stok tidak menaikkan `master_version` (§3.4).
 

@@ -77,6 +77,39 @@ void main() {
     });
   });
 
+  test('sisa botol: angka server dikurangi yang belum terkirim, menurut urutan kejadiannya', () async {
+    Map<String, dynamic> jual(int kopi, int teh) => {
+          ...sale(shift.id),
+          'items': [
+            {'product_id': 'kopi', 'qty': kopi},
+            {'product_id': 'kopi', 'qty': 1}, // dua baris dengan opsi berbeda
+            {'product_id': 'teh', 'qty': teh},
+            {'product_id': 'air', 'qty': 9}, // tidak pakai stok
+          ],
+        };
+    Future<void> catat(String type, int qty) => store.addEvent(store.db, type, {
+          'lines': [
+            {'product_id': 'kopi', 'qty': qty},
+            {'product_id': 'air', 'qty': 7},
+          ],
+        }, t0);
+
+    final batal = await save(store, jual(2, 1));
+    expect(await store.stock(), isEmpty); // server belum pernah mengirim angkanya
+    await store.saveStock({'kopi': 10, 'teh': 0});
+    expect(await store.stock(), {'kopi': 7, 'teh': -1});
+    await store.voidSale(saleId: batal['sale_id'] as String, staffId: 'u-kasir', reason: 'salah', now: t0);
+    await catat('stock.wasted', 4);
+    expect(await store.stock(), {'kopi': 6, 'teh': 0});
+    await catat('stock.counted', 5);
+    await save(store, jual(1, 1));
+    expect(await store.stock(), {'kopi': 3, 'teh': -1});
+
+    // Terkirim: angka server yang datang bersama jawabannya sudah memuat semuanya.
+    await store.applyResults([for (final e in await store.pendingBatch(100)) {'id': e.eventId, 'status': 'ok'}], stock: {'kopi': 3, 'teh': -1});
+    expect(await store.stock(), {'kopi': 3, 'teh': -1});
+  });
+
   test('riwayat tidak dipotong, terbaru di atas (PRD K-15)', () async {
     final batch = store.db.batch();
     for (var i = 0; i < 600; i++) {

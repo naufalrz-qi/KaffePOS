@@ -7,7 +7,7 @@ from django.db.models.signals import m2m_changed, post_delete, post_save
 MASTER_MODELS = [
     "core.Tenant", "core.Outlet", "core.User",
     "catalog.Category", "catalog.ModifierGroup", "catalog.ModifierOption", "catalog.Product",
-    "loyalty.StampRule",
+    "loyalty.StampRule", "finance.ExpenseCategory",
 ]
 MASTER_M2M = [("core.User", "outlets"), ("catalog.Product", "modifier_groups"), ("catalog.Product", "available_outlets"),
               ("loyalty.StampRule", "reward_products")]

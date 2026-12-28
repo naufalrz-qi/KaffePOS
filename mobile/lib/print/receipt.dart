@@ -91,7 +91,12 @@ List<String> receiptLines(Map<String, dynamic> sale, Snapshot snap, {int width =
 
 /// Rekap tutup shift (PRD K-05). Kasir = pembuka shift, yang bertanggung jawab atas selisihnya (PRD K-03).
 List<String> shiftRecapLines(ShiftRecap r, Snapshot snap,
-    {required Shift shift, required String closedBy, required DateTime closedAt, required int counted, int width = 32}) {
+    {required Shift shift,
+    required String closedBy,
+    required DateTime closedAt,
+    required int counted,
+    Map<String, int> bottles = const {}, // hasil hitung botol per id menu; selisihnya dihitung server
+    int width = 32}) {
   final tz = snap.outlet.timezone;
   final rule = '-' * width;
   return [
@@ -111,5 +116,11 @@ List<String> shiftRecapLines(ShiftRecap r, Snapshot snap,
     _fit('Kas seharusnya', ribuan(r.expected), width),
     _fit('Kas fisik', ribuan(counted), width),
     _fit('Selisih', ribuan(counted - r.expected), width),
+    if (bottles.isNotEmpty) ...[
+      rule,
+      'Botol dihitung',
+      for (final p in snap.products)
+        if (bottles[p.id] case final qty?) _fit(p.name, ribuan(qty), width),
+    ],
   ];
 }

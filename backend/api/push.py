@@ -10,19 +10,24 @@ from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from django.core.exceptions import ValidationError as Refused
 from django.db import transaction
 from django.utils import timezone
 from pydantic import AfterValidator, AwareDatetime, BaseModel, BeforeValidator, Field, StringConstraints, ValidationError
 
+from catalog.models import Product
 from core.audit import record, rupiah
 from core.models import AuditLog, User, token_hash
 from core.text import clip
+from finance.models import ExpenseCategory
 from loyalty import members, stamps
 from loyalty.models import CardActivation
 from sales.models import CashMovement, Payment, Sale, SaleItem, SaleItemModifier, Shift
 from sales.shifts import expected_cash, recount, void_sale
 from sales.totals import compute_totals
-from stock import selling
+from stock import selling, warehouse
+from stock.forms import MAX_BOTTLES
+from stock.models import Item, StockDoc
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +48,13 @@ def text(limit: int):
 # Data ukur (PRD K-30). Nilai yang tidak masuk akal, mis. durasi minus karena jam HP berubah, dibuang;
 # event-nya tetap diterima. Versi app lama tidak mengirimnya.
 Metric = Annotated[int | None, BeforeValidator(lambda v: v if type(v) is int and 0 <= v < 2**31 else None)]
+
+
+def uuid_or_none(value):
+    try:
+        return UUID(str(value))
+    except ValueError:
+        return None
 
 
 def local_time(dt: datetime, tz: str) -> datetime:
@@ -98,6 +110,9 @@ class CashMoved(BaseModel):
     direction: Literal["IN", "OUT"]
     amount: int = Field(gt=0)
     note: text(120) = ""
+    # Yang rusak dianggap kosong, tidak ditolak: uangnya sudah keluar.
+    purpose: Annotated[str, BeforeValidator(lambda v: v if isinstance(v, str) else "")] = ""
+    category_id: Annotated[UUID | None, BeforeValidator(uuid_or_none)] = None
 
 
 def cash_moved(device, data):
@@ -105,8 +120,13 @@ def cash_moved(device, data):
     if CashMovement.objects.filter(pk=d.id).exists():
         return "duplicate"
     shift = shift_for(device, d.shift_id)
-    CashMovement.objects.create(id=d.id, shift=shift, staff=staff_for(device, d.staff_id), at=d.at,
-                                direction=d.direction, amount=d.amount, note=d.note)
+    purpose, category = d.purpose if d.direction == "OUT" else "", None
+    if purpose == "EXPENSE":
+        category = ExpenseCategory.objects.filter(pk=d.category_id).first()  # yang baru dinonaktifkan owner tetap berlaku
+    if not category and purpose not in ("DEPOSIT", "PURCHASE"):
+        purpose = ""  # tidak dikenal: uangnya sudah keluar, jadi tetap dicatat dan owner yang memilih jenisnya
+    CashMovement.objects.create(id=d.id, shift=shift, staff=staff_for(device, d.staff_id), at=d.at, direction=d.direction,
+                                amount=d.amount, note=d.note, purpose=purpose, category=category)
     recount(shift)
     return "ok"
 
@@ -277,6 +297,61 @@ def sale_voided(device, data):
     return "ok"
 
 
+class BottlesIn(BaseModel):
+    product_id: UUID
+    qty: int = Field(gt=0, le=MAX_BOTTLES)
+
+
+class StockWasted(BaseModel):
+    id: UUID
+    shift_id: UUID
+    staff_id: UUID
+    at: AwareDatetime
+    note: text(200) = Field(pattern=r"\S")  # spasi saja bukan alasan
+    lines: list[BottlesIn] = Field(min_length=1)
+
+
+class CountedIn(BottlesIn):
+    qty: int = Field(ge=0, le=MAX_BOTTLES)
+
+
+class StockCounted(StockWasted):
+    note: text(200) = ""
+    lines: list[CountedIn] = Field(min_length=1)
+
+
+def _stock_doc(device, d, kind, save):
+    """Catatan stok dari kasir di outlet HP-nya. Menu yang stoknya sudah dimatikan owner dilewati."""
+    if StockDoc.objects.filter(pk=d.id).exists():
+        return "duplicate"
+    shift = shift_for(device, d.shift_id)
+    menus = Product.objects.filter(track_stock=True).defer("photo").in_bulk([line.product_id for line in d.lines])
+    lines = [(Item.bottle(menus[line.product_id], shift.outlet), line.qty) for line in d.lines if line.product_id in menus]
+    if lines:
+        # Jam HP yang terlalu cepat tidak boleh menaruh kejadian ini sesudah hitungan yang belum dilakukan
+        doc = StockDoc(id=d.id, kind=kind, outlet=shift.outlet, business_date=shift.business_date, at=min(d.at, timezone.now()),
+                       actor=staff_for(device, d.staff_id), device=device, note=d.note)
+        try:
+            save(doc, lines)
+        except Refused as e:  # angkanya melewati batas buku stok, jadi mengirim ulang tidak akan pernah berhasil
+            raise Reject(f"stock_refused: {e.messages[0]}")
+    return "ok"
+
+
+def stock_wasted(device, data):
+    return _stock_doc(device, StockWasted.model_validate(data), StockDoc.Kind.WASTE, warehouse.waste)
+
+
+def _count(doc, lines):
+    """Botol yang HPP-nya sama sekali belum diketahui dilewati, karena mencatatnya akan membuat HPP-nya nol."""
+    priced = [(item, qty, None if item.unit_cost is not None else warehouse.guess(item.product)) for item, qty in lines]
+    warehouse.count(doc, [line for line in priced if line[0].unit_cost is not None or line[2] is not None])
+
+
+def stock_counted(device, data):
+    return _stock_doc(device, StockCounted.model_validate(data), StockDoc.Kind.COUNT, _count)
+
+
 class MemberRegistered(BaseModel):
     phone: str
     username: Annotated[text(30), StringConstraints(strip_whitespace=True, min_length=1)]
@@ -328,7 +403,7 @@ def redeem_cancelled(device, data):
     return "ok"
 
 
-MOVES_STOCK = {"sale.completed", "sale.voided"}
+MOVES_STOCK = {"sale.completed", "sale.voided", "stock.wasted", "stock.counted"}
 HANDLERS = {
     "shift.opened": shift_opened,
     "cash.moved": cash_moved,
@@ -338,6 +413,8 @@ HANDLERS = {
     "member.registered": member_registered,
     "card.issued": card_issued,
     "redeem.cancelled": redeem_cancelled,
+    "stock.wasted": stock_wasted,
+    "stock.counted": stock_counted,
 }
 
 

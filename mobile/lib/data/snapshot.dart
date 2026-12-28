@@ -122,6 +122,9 @@ class Snapshot {
           for (final g in (j['modifier_groups'] as List).cast<Map<String, dynamic>>()) g['id'] as String: ModGroup(g),
         },
         paymentMethods = (j['payment_methods'] as List).cast<String>(),
+        expenseCategories = [
+          for (final c in ((j['expense_categories'] ?? const []) as List).cast<Map<String, dynamic>>()) (c['id'] as String, c['name'] as String),
+        ],
         cardBaseUrl = j['card_base_url'] as String? ?? '',
         stampRule = switch (j['stamp_rule']) { final Map<String, dynamic> r => StampRule(r), _ => null };
 
@@ -137,6 +140,7 @@ class Snapshot {
   final List<Product> products;
   final Map<String, ModGroup> groups;
   final List<String> paymentMethods;
+  final List<(String id, String nama)> expenseCategories; // jenis kas keluar; kosong = server versi lama, tidak ditanyakan
   final String cardBaseUrl;
   final StampRule? stampRule; // null = program stamp belum dimulai: app tidak menampilkan apa pun soal member
 

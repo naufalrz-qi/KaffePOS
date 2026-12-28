@@ -126,6 +126,7 @@ class StockDoc(TenantScoped):
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, null=True, related_name="+")  # racik
     planned = models.PositiveIntegerField(null=True)  # racik: takaran resepnya untuk berapa botol
     outlet = models.ForeignKey("core.Outlet", on_delete=models.PROTECT, null=True, related_name="+")  # kirim, retur, hitung stok, dan barang rusak (dua terakhir: kosong = gudang)
+    device = models.ForeignKey("core.Device", on_delete=models.PROTECT, null=True, related_name="+")  # HP yang mencatat; kosong = dashboard
     cancelled_at = models.DateTimeField(null=True)
 
     class Meta:

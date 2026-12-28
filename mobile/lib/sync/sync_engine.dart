@@ -30,13 +30,14 @@ class SyncEngine {
         final pending = await store.pendingCount();
         final res = await api.push([for (final e in batch) e.toEvent()], math.max(0, pending - batch.length));
         final results = res['results'] as List;
-        await store.applyResults(results);
+        await store.applyResults(results, stock: res['stock']);
         if (results.every((r) => r['status'] == 'retry')) break; // tidak ada kemajuan; coba lagi siklus berikutnya
       }
       final master = await api.master(await store.snapshotVersion());
       if (master['changed'] == true) {
         await store.saveSnapshot(master['version'] as int, master['snapshot'] as Map<String, dynamic>);
       }
+      await store.saveStock(master['stock']);
       await store.setMeta('min_app_version', master['min_app_version'] as String?);
       final now = _clock().toUtc();
       await store.setMeta('last_sync_at', isoUtc(now));

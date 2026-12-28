@@ -85,6 +85,29 @@ void main() {
     expect(server.pushed.last['data'], allOf(containsPair('sales_count', 0), containsPair('sales_total', 0)));
   });
 
+  test('sisa botol: ikut turun saat offline, lalu mengikuti server', () async {
+    server.stock = {'p-americano': 5};
+    await activateAndLogin();
+    await state.openShift(0);
+    expect(state.stock, {'p-americano': 5});
+
+    server.offline = true;
+    state.cart.add(state.snapshot!.products[1], const [], qty: 6);
+    await state.checkout({'method': 'CASH', 'amount': 90000});
+    await state.syncNow();
+    expect(state.stock, {'p-americano': -1});
+
+    server
+      ..offline = false
+      ..stock = {'p-americano': 2}; // HP lain juga menjual, lalu ada kiriman
+    await state.syncNow();
+    expect([state.pending, state.stock], [0, {'p-americano': 2}]);
+
+    server.stock = null; // server versi lama
+    await state.syncNow();
+    expect(state.stock, isEmpty);
+  });
+
   test('shift > 24 jam: transaksi baru ditahan, keranjang yang sudah terisi boleh diselesaikan', () async {
     await activateAndLogin();
     expect(state.mustCloseShift, isFalse); // belum ada shift

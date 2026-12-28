@@ -16,6 +16,7 @@ class FakeServer {
   String minAppVersion = '1.0.0';
   Map<String, dynamic> snapshot = snapshotJson();
   Map<String, List<int>> photos = {}; // id produk → isi foto
+  Map<String, int>? stock = {}; // id produk → sisa botol; null = server versi lama
   String Function(Map<String, dynamic> event) statusFor = (_) => 'ok';
   int? failStatus;
   bool offline = false;
@@ -61,6 +62,7 @@ class FakeServer {
         ],
         'server_time': serverTime,
         'master_version': masterVersion,
+        'stock': ?stock,
       }, 200);
     }
     if (path.endsWith('/members/lookup')) {
@@ -79,7 +81,7 @@ class FakeServer {
           : http.Response.bytes(bytes, 200, headers: {'content-type': 'image/jpeg'});
     }
     final version = int.parse(request.url.queryParameters['version']!);
-    final body = {'version': masterVersion, 'server_time': serverTime, 'min_app_version': minAppVersion};
+    final body = {'version': masterVersion, 'server_time': serverTime, 'min_app_version': minAppVersion, 'stock': ?stock};
     if (version == masterVersion) return _json({...body, 'changed': false}, 200);
     snapshotsSent++;
     return _json({...body, 'changed': true, 'snapshot': snapshot}, 200);

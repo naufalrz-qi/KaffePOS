@@ -46,7 +46,7 @@ class CashMovement(TenantScoped):
     direction = models.CharField(max_length=3, choices=Direction.choices)
     amount = models.BigIntegerField()
     note = models.CharField(max_length=120, blank=True)
-    purpose = models.CharField(max_length=8, choices=Purpose.choices, blank=True)  # jenis kas keluar, dipilih owner. Kosong = belum dipilih
+    purpose = models.CharField(max_length=8, choices=Purpose.choices, blank=True)  # jenis kas keluar, dipilih kasir di HP atau owner di dashboard. Kosong = belum dipilih
     category = models.ForeignKey("finance.ExpenseCategory", on_delete=models.PROTECT, null=True, related_name="+")  # hanya untuk EXPENSE
 
     @property

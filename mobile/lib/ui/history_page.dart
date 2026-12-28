@@ -148,6 +148,8 @@ class SaleDetailPage extends StatelessWidget {
     final reason = await askText(context, 'Alasan void (wajib)');
     if (reason == null || reason.isEmpty) return;
     await state.voidSale(sale, reason, approvedBy: approver);
-    if (context.mounted) Navigator.pop(context);
+    if (!context.mounted) return;
+    if (state.stock.isNotEmpty) snack(context, 'Botolnya kembali ke stok. Kalau sudah dibuka atau tumpah, catat di Barang rusak.');
+    Navigator.pop(context);
   }
 }

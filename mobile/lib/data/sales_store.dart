@@ -71,18 +71,20 @@ extension SalesStore on Store {
     return Shift(row);
   }
 
+  /// [jenis] kas keluar (`purpose` dan `category_id`, desain §5) hanya dikirim ke server; rekap di HP tidak memakainya.
   Future<void> moveCash({
     required String shiftId,
     required String staffId,
     required String direction,
     required int amount,
     required String note,
+    Map<String, String> jenis = const {},
     required DateTime now,
   }) =>
       db.transaction((tx) async {
         final row = {'id': newId(), 'shift_id': shiftId, 'at': isoUtc(now), 'direction': direction, 'amount': amount, 'note': note};
         await tx.insert('cash_movements', row);
-        await addEvent(tx, 'cash.moved', {...row, 'staff_id': staffId}, now);
+        await addEvent(tx, 'cash.moved', {...row, 'staff_id': staffId, ...jenis}, now);
       });
 
   /// Simpan penjualan (desain §6.2, §7.2): nomor struk dari `receipt_seq[tanggal lokal]`, baris `sales`,
@@ -134,6 +136,50 @@ extension SalesStore on Store {
             {'sale_id': saleId, 'staff_id': staffId, 'approved_by_id': approvedById, 'voided_at': isoUtc(now), 'reason': reason}, now);
       });
 
+  /// Botol rusak (`stock.wasted`) dan hasil hitung (`stock.counted`): hanya lewat outbox, dan [stock] membacanya dari sana.
+  /// [bottles]: id menu → jumlah.
+  Future<void> addBottles(String type, Map<String, int> bottles,
+          {required String shiftId, required String staffId, required String note, required DateTime now, DatabaseExecutor? tx}) =>
+      addEvent(tx ?? db, type, {
+        'id': newId(), 'shift_id': shiftId, 'staff_id': staffId, 'at': isoUtc(now), 'note': note,
+        'lines': [for (final MapEntry(key: id, value: qty) in bottles.entries) {'product_id': id, 'qty': qty}],
+      }, now);
+
+  /// Sisa botol per id menu: angka terakhir dari server, lalu semua kejadian di HP ini yang belum sampai ke sana (desain §6.3).
+  /// Hanya menu yang dikirim server; kosong = stok belum dipakai di outlet ini.
+  Future<Map<String, int>> stock() async {
+    final left = <String, int>{};
+    void change(Object? lines, int Function(int left, int qty) result) {
+      for (final l in (lines as List).cast<Map<String, dynamic>>()) {
+        final id = l['product_id'] as String;
+        if (left.containsKey(id)) left[id] = result(left[id]!, l['qty'] as int);
+      }
+    }
+
+    // Satu query, supaya angka server dan antreannya selalu dari saat yang sama walaupun sync background sedang menulis.
+    final rows = await db.rawQuery("SELECT 0 AS seq, 'stock' AS type, value AS payload FROM meta WHERE key = 'stock' "
+        "UNION ALL SELECT seq, type, payload FROM outbox WHERE status = 'PENDING' ORDER BY seq");
+    for (final row in rows) {
+      final data = jsonDecode(row['payload'] as String) as Map<String, dynamic>;
+      switch (row['type']) {
+        case 'stock':
+          left.addAll(data.cast<String, int>());
+        case 'sale.completed':
+          change(data['items'], (left, qty) => left - qty);
+        case 'sale.voided':
+          for (final sale in await db.query('sales', columns: ['payload'], where: 'id = ?', whereArgs: [data['sale_id']])) {
+            change((jsonDecode(sale['payload'] as String) as Map)['items'], (left, qty) => left + qty);
+          }
+        case 'stock.wasted':
+          change(data['lines'], (left, qty) => left - qty);
+        case 'stock.counted':
+          change(data['lines'], (_, qty) => qty);
+      }
+      if (left.isEmpty) break;
+    }
+    return left;
+  }
+
   Future<ShiftRecap> recap(Shift shift) async {
     var cashSales = 0, salesTotal = 0, cashIn = 0, cashOut = 0;
     final sales = await db.query('sales', where: "shift_id = ? AND status = 'COMPLETED'", whereArgs: [shift.id]);
@@ -157,8 +203,13 @@ extension SalesStore on Store {
   }
 
   /// Jumlah & total penjualan versi HP ikut dikirim supaya server bisa mencocokkannya (PRD K-30).
-  Future<void> closeShift({required Shift shift, required String staffId, required int countedCash, required DateTime now}) =>
+  /// [bottles]: hasil hitung botol per id menu; kosong = tidak dihitung.
+  Future<void> closeShift(
+          {required Shift shift, required String staffId, required int countedCash, Map<String, int> bottles = const {}, required DateTime now}) =>
       db.transaction((tx) async {
+        if (bottles.isNotEmpty) {
+          await addBottles('stock.counted', bottles, shiftId: shift.id, staffId: staffId, note: 'Tutup shift', now: now, tx: tx);
+        }
         final sold = (await tx.rawQuery(
                 "SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS total FROM sales WHERE shift_id = ? AND status = 'COMPLETED'",
                 [shift.id]))

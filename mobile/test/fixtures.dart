@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:kasir/data/db.dart';
 import 'package:kasir/data/store.dart';
 import 'package:sqflite/sqflite.dart';
@@ -11,6 +14,16 @@ const managerPinHash = r'pbkdf2_sha256$1$garammanager$oge8k4MRCPqF6kE4YqD34F9+HA
 Future<Store> memoryStore() async {
   sqfliteFfiInit();
   return Store(await openDb(inMemoryDatabasePath, singleInstance: false, factory: databaseFactoryFfi));
+}
+
+/// Font bawaan test selebar kotak, jadi hampir semua baris terlihat meluber. Pakai Roboto dari Flutter SDK, seperti di HP.
+Future<void> muatRoboto() async {
+  final folder = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
+  final roboto = FontLoader('Roboto');
+  for (final berkas in ['roboto-regular.ttf', 'roboto-medium.ttf', 'roboto-bold.ttf']) {
+    roboto.addFont(File('$folder/$berkas').readAsBytes().then(ByteData.sublistView));
+  }
+  await roboto.load();
 }
 
 /// PNG 10×2 piksel: baris 1 = 9 hitam + 1 putih, baris 2 transparan.
@@ -49,6 +62,10 @@ Map<String, dynamic> snapshotJson({bool taxEnabled = false, bool voidNeedsManage
         ]},
       ],
       'payment_methods': ['CASH', 'QRIS', 'TRANSFER', 'EWALLET'],
+      'expense_categories': [
+        {'id': 'k-gas', 'name': 'Listrik, air, dan gas untuk gerobak dan tempat racik'},
+        {'id': 'k-lain', 'name': 'Lain-lain'},
+      ],
       'card_base_url': 'https://card.uji',
       'stamp_rule': null,
     };

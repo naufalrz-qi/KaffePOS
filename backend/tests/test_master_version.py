@@ -1,3 +1,7 @@
+from importlib import import_module
+
+from django.apps import apps
+
 from catalog.models import Category, Product
 from core.models import Tenant, User
 
@@ -24,6 +28,12 @@ def test_login_timestamp_does_not_bump_version(tctx):
     v = version(tctx)
     kasir.save(update_fields=["last_login"])
     assert version(tctx) == v
+
+
+def test_naik_versi_server_membuat_hp_mengunduh_kategori(tctx):
+    v = version(tctx)
+    import_module("finance.migrations.0003_unduh_ulang_menu").naikkan_versi(apps, None)
+    assert version(tctx) == v + 1
 
 
 def test_saving_stale_tenant_keeps_counters(tctx):

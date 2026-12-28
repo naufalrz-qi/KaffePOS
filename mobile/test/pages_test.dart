@@ -85,7 +85,82 @@ void main() {
         body: Builder(builder: (context) => TextButton(onPressed: () => askCashMove(context, state), child: const Text('buka'))))));
     await tester.tap(find.text('buka'));
     await tester.pumpAndSettle();
+    await tester.showKeyboard(find.byType(TextField).first);
     expect(tester.testTextInput.setClientArgs!['inputAction'], 'TextInputAction.next');
+  });
+
+  testWidgets('kas keluar menanyakan untuk apa; kas masuk dan server versi lama tidak', (tester) async {
+    final state = await _state(tester);
+    await tester.runAsync(() async {
+      await state.store.saveSnapshot(1, snapshotJson());
+      state.snapshot = await state.store.loadSnapshot();
+      await state.openShift(0);
+    });
+
+    /// Isi dialognya, pilih [jenis] (null = tidak ditanya), lalu kembalikan data event-nya.
+    Future<Map<String, dynamic>> catat(String? jenis, {bool lamaLaluMasuk = false}) async {
+      await tester.pumpWidget(_app(Scaffold(
+          key: UniqueKey(),
+          body: Builder(builder: (context) => TextButton(onPressed: () => askCashMove(context, state), child: const Text('buka'))))));
+      await tester.tap(find.text('buka'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '15000');
+      await tester.enterText(find.byType(TextField).last, 'es batu');
+      await tester.pump();
+      bool bisa() => tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Simpan')).onPressed != null;
+      if (jenis == null) {
+        expect(find.text('Untuk apa'), findsNothing);
+      } else {
+        expect(bisa(), isFalse); // belum dijawab
+        await tester.tap(find.text('Untuk apa'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(jenis).last);
+        await tester.pumpAndSettle();
+      }
+      if (lamaLaluMasuk) {
+        await tester.tap(find.text('Masuk'));
+        await tester.pumpAndSettle();
+        expect(find.text('Untuk apa'), findsNothing);
+      }
+      expect(bisa(), isTrue);
+      final sebelum = state.pending;
+      await tester.tap(find.text('Simpan'));
+      for (var i = 0; i < 100 && state.pending == sebelum; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      return (await tester.runAsync(() => state.store.pendingBatch(100)))!.last.toEvent()['data'] as Map<String, dynamic>;
+    }
+
+    List<Object?> isi(Map<String, dynamic> d) => [d['direction'], d['amount'], d['purpose'], d['category_id']];
+    expect(isi(await catat('Lain-lain')), ['OUT', 15000, 'EXPENSE', 'k-lain']);
+    expect(isi(await catat('Beli bahan')), ['OUT', 15000, 'PURCHASE', null]);
+    expect(isi(await catat('Setoran ke owner')), ['OUT', 15000, 'DEPOSIT', null]);
+    expect(isi(await catat('Tidak tahu')), ['OUT', 15000, null, null]);
+    expect(isi(await catat('Lain-lain', lamaLaluMasuk: true)), ['IN', 15000, null, null]);
+    state.snapshot = Snapshot(2, snapshotJson()..remove('expense_categories'));
+    expect(isi(await catat(null)), ['OUT', 15000, null, null]);
+  });
+
+  testWidgets('kas masuk/keluar gagal disimpan: pesannya tampil', (tester) async {
+    final state = await _state(tester);
+    await tester.runAsync(() async {
+      await state.store.saveSnapshot(1, snapshotJson());
+      await state.openShift(0);
+      await state.store.db.execute('ALTER TABLE outbox RENAME TO rusak');
+    });
+    await tester.pumpWidget(_app(Scaffold(
+        body: Builder(builder: (context) => TextButton(onPressed: () => askCashMove(context, state), child: const Text('buka'))))));
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '15000');
+    await tester.enterText(find.byType(TextField).last, 'tambah modal');
+    await tester.pump();
+    await tester.tap(find.text('Simpan'));
+    await _waitFor(tester, find.textContaining('Kas gagal disimpan: '));
+    expect(find.textContaining('tercatat'), findsNothing);
   });
 
   testWidgets('aktivasi gagal: keyboard ditutup supaya pesan error di bawah kolom terlihat', (tester) async {
@@ -111,6 +186,29 @@ void main() {
     expect(find.widgetWithText(Badge, '2'), findsOneWidget);
   });
 
+  testWidgets('tile menunjukkan sisa botol, merah saat habis atau minus, dan tetap bisa dijual', (tester) async {
+    final state = await _state(tester);
+    state.stock = {'p-americano': 2};
+    await tester.pumpWidget(_app(PosPage(state)));
+    Color? warna(String teks) {
+      Color? hasil;
+      tester.widget<Text>(find.text(teks)).textSpan!.visitChildren((s) {
+        if ((s as TextSpan).text!.contains('Sisa')) hasil = s.style!.color;
+        return true;
+      });
+      return hasil;
+    }
+
+    expect(find.text('Rp18.000'), findsOneWidget); // Es Kopi Susu tidak dihitung stoknya
+    expect(warna('Rp15.000   Sisa 2'), isNull);
+    for (final sisa in [1, 0, -1]) {
+      await tester.tap(find.text('Americano'));
+      await tester.pump();
+      expect(warna('Rp15.000   Sisa $sisa'), sisa > 0 ? isNull : Warna.diBahaya); // isi keranjang langsung dihitung
+    }
+    expect(state.cart.itemCount, 3);
+  });
+
   testWidgets('10 produk terlihat utuh di 360×760 saat bar keranjang tampil', (tester) async {
     tester.view.physicalSize = const Size(720, 1520);
     tester.view.devicePixelRatio = 2;
@@ -121,6 +219,7 @@ void main() {
     json['products'] = [for (var i = 0; i < 20; i++) {...contoh, 'id': 'p$i', 'name': 'Menu $i'}];
     state
       ..snapshot = Snapshot(2, json)
+      ..stock = {for (var i = 0; i < 20; i++) 'p$i': 12}
       ..online = true;
     state.cart.add(state.snapshot!.products.first, const []);
     await tester.pumpWidget(_app(PosPage(state)));

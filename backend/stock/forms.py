@@ -12,7 +12,7 @@ from core.audit import rupiah
 from dashboard.forms import NumberField
 
 from . import warehouse
-from .models import Item, Recipe, StockDoc, stocked_menus
+from .models import Item, StockDoc, stocked_menus
 
 MAX_BOTTLES = 10**5
 MAX_BACKDATE = 90  # hari
@@ -258,21 +258,13 @@ class CountForm(PlaceForm):
     label, least = "Hasil hitung", 0
     business_date = None  # selalu hari ini, karena dibandingkan dengan stok sekarang
 
-    def _guess(self, thing):
-        """Perkiraan HPP botol yang belum pernah tercatat masuk di sini: HPP di gudang, atau hitungan resepnya."""
-        if isinstance(thing, Item):
-            return None
-        stored = Item.objects.filter(product=thing, outlet=None).first()
-        recipe = Recipe.objects.filter(product=thing).first()
-        return stored.unit_cost if stored and stored.unit_cost is not None else recipe and recipe.unit_cost
-
     def clean(self):
         super().clean()
         self.lines = []
         for thing, row in self.filled:
             item, guess = thing if isinstance(thing, Item) else self.bottles.get(thing.pk), None
             if row["qty"] is not None and (item is None or item.unit_cost is None) and row["qty"] > (item.qty if item else 0):
-                guess = self._guess(thing)
+                guess = None if isinstance(thing, Item) else warehouse.guess(thing)
                 if guess is None:
                     self.add_error(f"qty_{thing.pk.hex}", "Belum bisa dihitung, karena pembelian, racik, atau stok awalnya di gudang belum dicatat.")
             self.lines.append((thing, row["qty"], guess))
