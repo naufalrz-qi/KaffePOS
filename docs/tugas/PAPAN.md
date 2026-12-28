@@ -12,7 +12,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 9. Papan sebelumnya: `doc
 | T80 | Hitung stok di gudang dan outlet | C | T79 | Selesai |
 | T81 | Barang rusak di gudang dan outlet | C | T80 | Selesai |
 | T82 | Hasil hitung stok tetap benar kalau ada data yang terlambat | C | T81 | Selesai |
-| T83 | Gerbang stok outlet | C | T75, T76, T77, T78, T79, T80, T81, T82 | Siap |
+| T83 | Gerbang stok outlet | C | T75, T76, T77, T78, T79, T80, T81, T82 | Selesai |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -61,3 +61,7 @@ Akses:
 - Kecepatan: 100 penjualan dalam satu kiriman selesai dalam 2,3 detik, sebelumnya 0,9 detik. Void dengan buku stok 36.000 baris 0,4 detik.
 - Sebelum server beta diperbarui: jalankan `backend/tests/test_database.py` dengan ODBC Driver 18 dan SQL Server 2025, pakai database sementara. Perbaikan pencarian lewat ID baru dicoba dengan Driver 17 dan SQL Server 2022.
 - Server beta masih memakai versi sebelum Paket 7. Pembaruannya menunggu Gerbang lolos, backup, percobaan migration di salinan, dan izin pemilik.
+- **Gerbang T83 (28 Desember 2026): lolos, tanpa temuan.** Semua perintah di kartu sesuai harapan: 470 test, 69 perusakan, 17.504 langkah acak, dan 31 halaman di tujuh ukuran layar. 100 penjualan dalam satu kiriman selesai dalam 2,3 sampai 2,6 detik.
+  - Ditambah 14.827 langkah acak dengan benih lain, dan 22 percobaan di luar contoh kartu: empat kejadian di langkah 2 yang angkanya dihitung tangan lebih dulu, lalu semua masukan di langkah 4. Semuanya cocok.
+  - Migration dicoba dari versi sebelum T75 yang sudah berisi 20 transaksi dan stok, di database sementara: hanya kolom baru yang bertambah, isi lama tidak berubah. Salinan data server beta belum dicoba.
+  - Belum dicoba di HP asli, ODBC Driver 18, dan SQL Server 2025.
