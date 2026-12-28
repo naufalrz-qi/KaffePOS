@@ -1,67 +1,63 @@
-# Papan Tugas: Stok outlet (Paket 9)
+# Papan Tugas: Keuangan (Paket 10)
 
-Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 9. Papan sebelumnya: `docs/tugas/PAPAN-PAKET-1.md` sampai `docs/tugas/PAPAN-PAKET-8.md` (T01–T74).
+Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 10. Papan sebelumnya: `docs/tugas/PAPAN-PAKET-1.md` sampai `docs/tugas/PAPAN-PAKET-9.md` (T01–T83).
 
 | Kartu | Judul | Kotak | Bergantung pada | Status |
 |---|---|---|---|---|
-| T75 | Owner mematikan stok satu menu dan mengisi HPP manual | B | - | Selesai |
-| T76 | Penjualan dari HP mengurangi stok botol dan menyimpan HPP | C | T75 | Selesai |
-| T77 | Void mengembalikan botol ke stok outlet | C | T76 | Selesai |
-| T78 | Owner melihat stok sekarang dan mengatur stok minimum botol | B | T77 | Selesai |
-| T79 | Manager melihat stok outletnya tanpa harga modal | C | T78 | Selesai |
-| T80 | Hitung stok di gudang dan outlet | C | T79 | Selesai |
-| T81 | Barang rusak di gudang dan outlet | C | T80 | Selesai |
-| T82 | Hasil hitung stok tetap benar kalau ada data yang terlambat | C | T81 | Selesai |
-| T83 | Gerbang stok outlet | C | T75, T76, T77, T78, T79, T80, T81, T82 | Selesai |
+| T84 | Owner mengatur kategori pengeluaran | B | - | Siap |
+| T85 | Owner mencatat dan membatalkan pengeluaran | C | T84 | Siap |
+| T86 | Owner memilih jenis tiap kas keluar | C | T85 | Siap |
+| T87 | Laba rugi per outlet | C | T86 | Siap |
+| T88 | Margin per menu dan kategori | C | T87 | Siap |
+| T89 | Gerbang keuangan | C | T84, T85, T86, T87, T88 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
 ## Asumsi
 
-Penjualan:
+Pengeluaran:
 
-- Stok mulai bergerak sejak paket ini dipasang di server, tanpa tombol untuk menyalakannya. Outlet yang kirimannya belum dicatat akan minus. Cara memulainya: isi stok awal gudang, lalu hitung stok di tiap outlet.
-- Stok botol boleh minus dan penjualan tetap jalan, sesuai rencana.
-- Modifier tidak punya stok sendiri. Yang ada hanya tambahan HPP per opsi.
-- HPP disimpan saat penjualannya diterima dan tidak berubah lagi. Kalau HPP-nya belum diketahui, item itu tanpa HPP, dan biayanya masuk Koreksi HPP saat kiriman pertamanya dicatat.
-- HPP di transaksi belum tampil di halaman mana pun. Laporannya masuk Paket 10.
-- Penjualan yang stoknya gagal dihitung tetap diterima dan bertanda `Stok tidak ikut berubah`. Stoknya dibetulkan lewat hitung stok.
+- Kategori awal yang masuk laba rugi: `Gaji`, `Sewa tempat`, `Listrik, air, dan gas`, `Bensin dan parkir`, `Perlengkapan`, `Perbaikan`, `Promosi`, `Lain-lain`. Yang tidak masuk: `Ambil pribadi`, `Cicilan pokok`, `Beli alat`. Semuanya bisa diubah owner.
+- Memindahkan kategori ke dalam atau ke luar laba rugi berlaku juga untuk catatan lama.
+- Pengeluaran bisa dicatat sampai 366 hari ke belakang, dan tidak bisa untuk hari yang belum datang.
+- Pengeluaran tidak bisa diubah. Salah catat dibatalkan, lalu dicatat ulang.
+- Mencatat pengeluaran tidak masuk audit log, karena catatannya sendiri menyimpan pencatat dan waktunya. Membatalkannya masuk.
+- Belum ada pengeluaran berulang otomatis. Gaji dan sewa dicatat tiap bulan.
 
-Void:
+Kas keluar:
 
-- Void mengembalikan botolnya ke stok outlet. Kalau botolnya sudah terbuka atau tumpah, catat juga sebagai barang rusak.
-- Botol yang kembali bertanggal hari penjualannya, bukan hari void, sama seperti laporan penjualan.
+- Kasir tetap hanya mengisi catatan. Jenisnya dipilih owner di dashboard. Kasir memilih sendiri mulai Paket 12.
+- Kas keluar yang belum dipilih tidak mengurangi laba, tetapi disebutkan jumlahnya di Laba rugi.
+- `Beli bahan` di Kas keluar hanya tanda supaya uangnya tidak dihitung sebagai pengeluaran. Barangnya tetap dicatat di Pembelian.
+- Kas masuk bukan pendapatan, jadi tidak tampil di Keuangan.
 
-Menu tanpa stok:
+Laba rugi:
 
-- Semua menu lama tetap pakai stok. Yang tidak perlu dihitung dimatikan satu per satu di form Produk.
-- Botol yang tersisa saat stoknya dimatikan tetap terlihat sampai dikirim, diretur, atau habis.
+- Penjualan bersih = total transaksi selesai dikurangi pajak. Pembulatan ikut di dalamnya, sama dengan `Sebelum pajak` di Laporan.
+- Void dan pembatalan catatan mengubah laba di tanggal aslinya, bukan di hari pembatalannya. Jadi laba bulan lalu bisa berubah kalau ada data yang terlambat atau dibatalkan.
+- Penjualan sebelum Paket 9 dipasang tidak punya HPP, jadi laba kotornya terlihat terlalu besar. Halamannya menyebutkan jumlah item itu.
+- Barang rusak dan selisih di gudang masuk kolom Umum.
+- Pilih satu outlet untuk melihat labanya sendiri, tanpa pengeluaran Umum.
+- Tidak ada tutup buku dan pajak penghasilan.
 
-Hitung stok dan barang rusak:
+Margin:
 
-- Hitung stok selalu bertanggal hari ini. Barang rusak bisa dicatat sampai 90 hari ke belakang.
-- Hitunglah saat tidak ada yang jualan. Botol yang terjual di antara menghitung dan menekan Simpan ikut menjadi selisih.
-- Hitungan pertama untuk barang yang belum pernah tercatat masuk menjadi stok awal, bukan selisih yang menguntungkan. HPP-nya dari gudang, atau perkiraan dari resep.
-- Penjualan yang terlambat dikenali dari jam HP. Kalau jam HP salah, selisihnya ikut salah dan stoknya perlu dihitung ulang.
-- Selisih satu hitungan bisa berubah sesudah HP yang tadinya offline mengirim datanya. Itu disengaja: yang berubah selisihnya, bukan stoknya.
-- Hitungan yang barangnya sudah dihitung lagi tidak bisa dibatalkan.
+- Menu dan kategori memakai nama saat transaksi, jadi menu yang ganti nama tampil dua baris.
+- Pembagian diskon ke menu bisa berbeda satu Rupiah antar item karena pembulatan. Jumlahnya tetap tepat.
 
 Akses:
 
-- Manager melihat jumlah botol di outletnya, menghitung, mencatat barang rusak, dan membatalkan kedua catatan itu di outletnya. Tidak ada HPP, nilai rupiah, stok gudang, atau riwayat per barang, karena riwayat berisi nilai.
-- Stok minimum botol diatur owner per lokasi, dan masuk audit log. Hitung stok dan barang rusak tidak masuk audit log, karena catatannya sendiri menyimpan pencatat dan waktunya.
-- Kasir belum melihat stok di HP. Itu Paket 12.
+- Semua halaman Keuangan hanya untuk owner. Manager tidak melihat laba, HPP, atau pengeluaran, termasuk pengeluaran outletnya sendiri.
+- Unduh Excel dan arus kas masuk Paket 11.
 
 ## Catatan
 
 - Kartu diterapkan dengan `git apply` dari blok diff di dalamnya, jadi harus berurutan.
-- App di HP tidak berubah, jadi tidak perlu APK baru untuk paket ini.
-- Semua kartu sudah dicoba berurutan di salinan bersih, termasuk semua perintah T83: sekitar 18.000 langkah acak cocok dengan jumlah botol yang benar-benar ada, dua HP dan dashboard yang bekerja bersamaan tidak saling mengunci, 31 halaman tanpa salah di 7 ukuran layar, 69 perusakan tertangkap, dan 470 test lulus.
-- Percobaan itu menemukan dua kekurangan yang sudah diperbaiki di dalam kartu: daftar hitung stok melebar jauh di HP kalau nama menu atau alasannya panjang, dan 14 perusakan yang semula lolos. 13 di antaranya sekarang dijaga test, satu lagi dihapus karena tidak mengubah hasil apa pun.
-- Kecepatan: 100 penjualan dalam satu kiriman selesai dalam 2,3 detik, sebelumnya 0,9 detik. Void dengan buku stok 36.000 baris 0,4 detik.
-- Sebelum server beta diperbarui: jalankan `backend/tests/test_database.py` dengan ODBC Driver 18 dan SQL Server 2025, pakai database sementara. Perbaikan pencarian lewat ID baru dicoba dengan Driver 17 dan SQL Server 2022.
+- App di HP dan API-nya tidak berubah, jadi tidak perlu APK baru untuk paket ini.
+- Semua kartu sudah dicoba berurutan di salinan bersih, termasuk semua perintah T89: 21.637 langkah acak cocok dengan pembanding yang dihitung terpisah, 20 halaman tanpa salah di 7 ukuran layar, 58 perusakan tertangkap, dan 529 test lulus.
+- Percobaan itu menemukan kekurangan yang sudah diperbaiki di dalam kartu: laba minus tertulis `Rp-92.000` dan patah baris, kolom outlet melebar jauh di HP kalau namanya panjang, dan empat perusakan yang semula lolos.
+- Kecepatan dengan data setahun (73.000 transaksi): Laba rugi paling lama 1,7 detik, Margin 1,0 detik.
+- Migration dicoba di database sementara yang sudah berisi kas keluar: isi lamanya tidak berubah dan jenisnya kosong.
+- **Temuan di luar paket ini:** pada 28 Desember 2026, `cdn.jsdelivr.net` menolak komputer ini dengan status 403 (halaman pemeriksaan bot). Dashboard mengambil CSS-nya dari sana, jadi kalau browser owner ikut ditolak, dashboard tampil tanpa gaya, walaupun tetap berfungsi. Perbaikannya menyajikan CSS itu dari server sendiri. Belum ada kartunya.
+- Sebelum server beta diperbarui: jalankan `backend/tests/test_database.py` dengan ODBC Driver 18 dan SQL Server 2025, pakai database sementara.
 - Server beta masih memakai versi sebelum Paket 7. Pembaruannya menunggu Gerbang lolos, backup, percobaan migration di salinan, dan izin pemilik.
-- **Gerbang T83 (28 Desember 2026): lolos, tanpa temuan.** Semua perintah di kartu sesuai harapan: 470 test, 69 perusakan, 17.504 langkah acak, dan 31 halaman di tujuh ukuran layar. 100 penjualan dalam satu kiriman selesai dalam 2,3 sampai 2,6 detik.
-  - Ditambah 14.827 langkah acak dengan benih lain, dan 22 percobaan di luar contoh kartu: empat kejadian di langkah 2 yang angkanya dihitung tangan lebih dulu, lalu semua masukan di langkah 4. Semuanya cocok.
-  - Migration dicoba dari versi sebelum T75 yang sudah berisi 20 transaksi dan stok, di database sementara: hanya kolom baru yang bertambah, isi lama tidak berubah. Salinan data server beta belum dicoba.
-  - Belum dicoba di HP asli, ODBC Driver 18, dan SQL Server 2025.
