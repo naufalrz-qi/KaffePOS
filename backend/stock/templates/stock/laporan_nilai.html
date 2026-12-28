@@ -22,6 +22,7 @@
 <div class="overflow-auto"><table><thead><tr><th class="barang">Nama</th><th class="angka">Nilai</th><th class="angka">Stok</th><th class="angka">Harga rata-rata</th></tr></thead><tbody>
 {% for c in n.goods %}<tr><td class="barang"><a href="{% url 'bahan_kartu' c.item.pk %}?{{ query }}">{{ c.name }}</a></td><td class="angka">{{ c.value|rupiah }}</td><td class="angka">{{ c.qty|rupiah }} {{ c.item.unit }}</td><td class="angka">{{ c.price }}</td></tr>
 {% endfor %}</tbody></table></div>{% endif %}
-<p><small>Yang dibatalkan dianggap tidak pernah ada. Catatan atau data HP yang terlambat masuk mengikuti tanggal kejadiannya, jadi nilai di tanggal lalu masih bisa berubah.</small></p>
+<p><small>Yang dibatalkan tidak dihitung. Kalau isinya terlanjur terpakai dengan harga yang salah, batalkan juga semua catatan racik, kirim, dan rusak yang memakainya, lalu catat ulang. Yang tidak ikut dibatalkan, termasuk yang sudah terjual, tetap memakai harga yang salah, dan nilai sebelum tanggal pembatalannya meleset, bahkan bisa minus.</small></p>
+<p><small>Catatan atau data HP yang terlambat masuk mengikuti tanggal kejadiannya, jadi nilai di tanggal lalu masih bisa berubah.</small></p>
 {% endif %}
 {% endblock %}

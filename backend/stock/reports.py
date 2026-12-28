@@ -40,9 +40,16 @@ def balances(outlets, day, general):
     return [(items[pk], qty, value) for pk, qty, value in sums if qty or value]
 
 
+def average(qty, value):
+    """Harga rata-rata per satuan dasar. None kalau stoknya nol, atau kalau hasilnya minus: yang terpakai dengan harga salah
+    baru dikoreksi di tanggal pembatalannya, jadi nilai di tanggal sebelumnya bisa minus."""
+    found = Decimal(value) / qty if qty else None
+    return None if found is None or found < 0 else found
+
+
 def price(item, qty, value):
-    """Harga rata-rata per satuan yang biasa dipakai saat belanja, atau '-' kalau stoknya nol."""
-    return item.price_label(Decimal(value) / qty) if qty else "-"
+    """Harga rata-rata per satuan yang biasa dipakai saat belanja, atau '-' kalau tidak ada."""
+    return item.price_label(average(qty, value))
 
 
 def worth(outlets, dari, sampai, general):

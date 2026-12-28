@@ -1,4 +1,5 @@
 """Laporan stok (docs/DESAIN-TEKNIS.md §7.8). Angka harapannya dihitung tangan."""
+import io
 import uuid
 from datetime import timedelta
 
@@ -6,6 +7,7 @@ import pytest
 from django.db.models import Sum
 from django.urls import reverse
 from django.utils import timezone
+from openpyxl import load_workbook
 
 from catalog.models import Category, Product
 from core.models import Outlet, Tenant
@@ -86,6 +88,45 @@ def test_pembelian_dibatalkan_sesudah_isinya_terpakai(owner_client, catat):
     kopi.refresh_from_db()
     n = nilai(owner_client)
     assert [(c["qty"], c["value"]) for c in n["goods"]] == [(-400, 0)] == [(kopi.qty, kopi.value)] and n["total"] == 0
+
+
+def test_harga_salah_yang_terlanjur_terpakai(owner_client, catat):
+    """1.000 g Rp10.000, lalu 1.000 g yang salah ketik Rp1.000.000. 900 g tumpah senilai 454.500, baru yang salah dibatalkan hari ini."""
+    kopi, salah = Item.objects.create(name="Kopi"), catat("PURCHASE", 4)
+    warehouse.purchase(catat("PURCHASE", 5), [(kopi, 1000, 10_000)])
+    warehouse.purchase(salah, [(kopi, 1000, 1_000_000)])
+    warehouse.waste(catat("WASTE", 3), [(kopi, 900)])
+    warehouse.cancel(salah, salah.actor)
+    for hari, harap in ((4, (10_000, "10.000 / kg", 10_000, "kg")), (1, (-444_500, "-", "-", "-")), (0, (1_000, "10.000 / kg", 10_000, "kg"))):
+        saring = {"dari": lalu(30), "sampai": lalu(hari)}
+        lembar = load_workbook(io.BytesIO(owner_client.get(reverse("stok_excel"), saring).content))["Nilai bahan"]
+        cell, = nilai(owner_client, hari)["goods"]
+        assert (cell["value"], cell["price"], lembar["D2"].value, lembar["E2"].value) == harap, hari
+    assert "batalkan juga semua catatan racik, kirim, dan rusak yang memakainya" in teks(owner_client.get(reverse("stok_nilai")))
+    assert "baru benar lagi di baris Koreksi HPP" in teks(owner_client.get(reverse("bahan_kartu", args=[kopi.pk])))
+
+
+@pytest.mark.parametrize("beli_dulu", [True, False])
+def test_saran_di_halaman_membetulkan_semua_tanggal(owner_client, es, outlet, catat, beli_dulu):
+    """Pembelian salah harga sudah diracik, dikirim, dan tumpah. Semuanya dibatalkan lalu dicatat ulang: nilainya benar di tanggal mana pun."""
+    kopi = Item.objects.create(name="Kopi")
+    resep = Recipe.objects.create(product=es, yield_qty=10)
+    RecipeLine.objects.create(recipe=resep, item=kopi, qty=100)
+
+    def tulis(harga):
+        beli, racik, kirim, rusak = catat("PURCHASE", 5), catat("COOK", 4, product=es, planned=50), catat("SEND", 3, outlet), catat("WASTE", 3)
+        warehouse.purchase(beli, [(kopi, 1000, harga)])
+        warehouse.cook(racik, resep, 50)
+        warehouse.move(kirim, [(es, 20)])
+        warehouse.waste(rusak, [(kopi, 100)])
+        return [beli, racik, kirim, rusak]
+
+    salah = tulis(1_000_000)
+    for doc in salah if beli_dulu else reversed(salah):
+        warehouse.cancel(doc, doc.actor)
+    tulis(10_000)
+    per_tanggal = [nilai(owner_client, hari) for hari in (5, 4, 3, 0)]
+    assert [(n["all_goods"], n["in_store"], n["in_outlets"]) for n in per_tanggal] == [(10_000, 0, 0), (5_000, 5_000, 0), (4_000, 3_000, 2_000), (4_000, 3_000, 2_000)]
 
 
 def test_stok_usaha_lain_tidak_ikut(owner_client, usaha):

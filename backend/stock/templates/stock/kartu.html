@@ -9,6 +9,6 @@
 <td class="angka">{% if r.qty > 0 %}+{% endif %}{{ r.qty|rupiah }}</td><td class="angka">{{ r.left|rupiah }}</td><td class="angka">{% if r.value > 0 %}+{% endif %}{{ r.value|rupiah }}</td><td class="angka">{{ r.worth|rupiah }}</td><td class="barang">{{ r.by|default:"-" }}</td></tr>
 {% endfor %}<tr><td>{{ form.cleaned_data.sampai|date:"d/m/Y" }}</td><td class="barang"><strong>Sisa akhir</strong></td><td class="angka"></td><td class="angka"><strong>{{ card.last.0|rupiah }}</strong></td><td class="angka"></td><td class="angka">{{ card.last.1|rupiah }}</td><td class="barang"></td></tr>
 </tbody></table></div>
-<p><small>Penjualan diringkas per hari. Yang dibatalkan tetap tampil, tetapi tidak mengubah sisanya.</small></p>
+<p><small>Penjualan diringkas per hari. Yang dibatalkan tetap tampil, tetapi tidak mengubah jumlah sisanya. Kalau isinya terlanjur terpakai dengan harga yang salah, nilai sisanya baru benar lagi di baris Koreksi HPP.</small></p>
 {% endif %}
 {% endblock %}

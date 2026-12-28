@@ -4,7 +4,9 @@ from .models import StockEntry
 
 
 def _per_unit(item, price):
-    """Harga per kg, liter, atau pcs, dan nama satuannya."""
+    """Harga per kg, liter, atau pcs, dan nama satuannya. Tanda '-' kalau harganya tidak ada."""
+    if price is None:
+        return "-", "-"
     size, name = item.BIG_UNIT[item.unit]
     return round(price * size), name
 
@@ -23,7 +25,7 @@ def content(form, dari, sampai, outlet):
         notes += [("Total belanja", buy["total"]), ("Belanja yang belum dibayar", buy["unpaid"])]
         sheets += [
             ("Nilai bahan", ["Bahan", "Stok", "Satuan", "Harga rata-rata", "Per", "Nilai"],
-             [(c["name"], c["qty"], c["item"].unit, *(_per_unit(c["item"], c["value"] / c["qty"]) if c["qty"] else ("-", "-")), c["value"]) for c in worth["goods"]]),
+             [(c["name"], c["qty"], c["item"].unit, *_per_unit(c["item"], reports.average(c["qty"], c["value"])), c["value"]) for c in worth["goods"]]),
             ("Beli per barang", ["Barang", "Jumlah", "Satuan", "Total", "Berapa kali", "Harga rata-rata", "Termurah", "Termahal", "Terakhir", "Per"],
              [(r["name"], r["qty"], r["item"].unit, r["value"], r["times"],
                *(_per_unit(r["item"], price)[0] for price in (r["value"] / r["qty"], min(r["prices"]), max(r["prices"]), r["prices"][-1])),
