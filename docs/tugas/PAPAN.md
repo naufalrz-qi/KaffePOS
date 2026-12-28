@@ -11,7 +11,8 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 11 dan bagian 5. Papan se
 | T94 | Laporan pembelian dan racik | C | T93 | Selesai |
 | T95 | Laporan rusak dan selisih stok | C | T94 | Selesai |
 | T96 | Unduh Excel untuk Keuangan dan Stok | C | T95 | Selesai |
-| T97 | Gerbang arus kas dan laporan | C | T90, T91, T92, T93, T94, T95, T96 | Siap |
+| T98 | Penjelasan untuk harga salah yang terlanjur terpakai | B | T96 | Siap |
+| T97 | Gerbang arus kas dan laporan | C | T90, T91, T92, T93, T94, T95, T96, T98 | Siap |
 
 Status: Siap / Dikerjakan / Selesai / Macet
 
@@ -22,7 +23,7 @@ Umum:
 - Semua laporan baru hanya untuk owner, sama dengan Laba rugi, karena memuat harga modal.
 - Semua angka dihitung langsung dari data yang sudah ada, tanpa tabel ringkasan dan tanpa migration.
 - Tanggal yang dipakai selalu tanggal bisnis. Data HP yang terlambat masuk mengubah angka di tanggal kejadiannya.
-- Yang dibatalkan dianggap tidak pernah ada, di tanggal mana pun, sama dengan Laba rugi. Jadi angka bulan lalu bisa berubah kalau ada yang dibatalkan hari ini.
+- Yang dibatalkan tidak dihitung, di tanggal mana pun, sama dengan Laba rugi. Jadi angka bulan lalu bisa berubah kalau ada yang dibatalkan hari ini. Batasnya: barang yang terlanjur terpakai dengan harga yang salah baru dikoreksi di tanggal pembatalannya (T98).
 - T90 bukan bagian rencana Paket 11. Isinya dua saran dari Gerbang T89.
 
 Arus kas:

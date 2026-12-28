@@ -2,7 +2,7 @@
 
 - Kotak: C
 - Fitur: Arus kas dan laporan (Paket 11)
-- Bergantung pada: T90, T91, T92, T93, T94, T95, T96
+- Bergantung pada: T90, T91, T92, T93, T94, T95, T96, T98
 
 ## Tujuan
 
@@ -13,7 +13,7 @@ Memastikan semua laporan saling cocok: arus kas dengan laba rugi, nilai stok den
 - `docs/RENCANA-STOK-KEUANGAN.md`: bagian 4 sampai 7
 - `docs/DESAIN-TEKNIS.md`: §7.6, §7.7, §7.8, dan §8.1
 - `docs/tugas/PAPAN.md`: bagian Asumsi, supaya keputusan yang disengaja tidak dilaporkan sebagai temuan
-- Seluruh perubahan T90–T96: `git show` untuk setiap commit yang tampil di blok 1
+- Seluruh perubahan T90–T96 dan T98: `git show` untuk setiap commit yang tampil di blok 1
 
 ## Boleh diubah
 
@@ -24,7 +24,7 @@ Tidak ada. Temuan ditulis di laporan. Semua percobaan dilakukan di folder sement
 - `backend/.env` berisi sandi database. Isinya tidak boleh ditampilkan, disalin, atau ditulis di laporan. `jalankan.py` membacanya langsung ke memori.
 - Server beta yang sedang berjalan di Docker (`deploy/`) tidak boleh disentuh. Isinya data asli.
 - Percobaan memakai database sementara berawalan `test_kaffepos_gerbang`, yang dihapus sendiri oleh skripnya.
-- T90–T96 tidak boleh mengubah `mobile/`, `shared/`, `deploy/`, `backend/api/`, `backend/card/`, `backend/catalog/`, `backend/core/`, `backend/loyalty/`, dan `backend/sales/`, dan tidak menambah migration.
+- T90–T96 dan T98 tidak boleh mengubah `mobile/`, `shared/`, `deploy/`, `backend/api/`, `backend/card/`, `backend/catalog/`, `backend/core/`, `backend/loyalty/`, dan `backend/sales/`, dan tidak menambah migration.
 
 ## Langkah
 
@@ -49,11 +49,12 @@ Tidak ada. Temuan ditulis di laporan. Semua percobaan dilakukan di folder sement
 
 ## Kriteria selesai
 
-- [ ] Hanya file yang disebut di T90–T96 yang berubah, tanpa migration.
+- [ ] Hanya file yang disebut di T90–T96 dan T98 yang berubah, tanpa migration.
 - [ ] Arus kas cocok dengan transaksi, shift, pembelian, dan pengeluaran di semua langkah acak.
 - [ ] Setoran ke owner, kas masuk, dan beli bahan dari laci tidak pernah dihitung dua kali, dan jumlahnya selalu disebutkan.
 - [ ] Nilai stok hari ini sama dengan jumlah nilai semua barang sekarang.
-- [ ] Yang dibatalkan tidak mengubah angka mana pun, di tanggal mana pun.
+- [ ] Yang dibatalkan tidak dihitung di tanggal mana pun. Pengecualiannya barang yang terlanjur terpakai dengan harga yang salah: koreksinya bertanggal pembatalan (batas yang diterima pengguna, lihat T98), halamannya menjelaskan itu, dan mengikuti saran di halaman membetulkan semua tanggal.
+- [ ] Harga rata-rata tidak pernah tampil minus, di halaman maupun di Excel.
 - [ ] Laba rugi dan Margin tidak berubah dari sebelum paket ini.
 - [ ] Isi Excel sama dengan halamannya, dan tidak ada teks yang berubah menjadi rumus.
 - [ ] Hanya owner yang bisa membuka laporan dan unduhannya, dan hanya data usahanya sendiri.
@@ -69,8 +70,8 @@ Jalankan dari folder utama proyek, satu blok demi satu blok. Butuh Node 22 ke at
 Blok 1, lingkup perubahan:
 
 ```bash
-git log --oneline -E --grep='^T9[0-6]:'
-C=$(git log --format=%h -E --grep='^T9[0-6]:'); git show --format= --name-only $C -- . ':!docs/tugas' | sort -u | wc -l
+git log --oneline -E --grep='^T9[0-68]:'
+C=$(git log --format=%h -E --grep='^T9[0-68]:'); git show --format= --name-only $C -- . ':!docs/tugas' | sort -u | wc -l
 git show --format= --name-only $C -- mobile shared deploy backend/api backend/card backend/catalog backend/core backend/loyalty backend/sales '*/migrations/*' | wc -l
 ```
 
@@ -117,12 +118,12 @@ git status --porcelain
 
 Hasil yang diharapkan:
 
-- Blok 1: tujuh commit (T90–T96), lalu `35`, lalu `0`.
+- Blok 1: delapan commit (T90–T96 dan T98), lalu `35`, lalu `0`.
 - Blok 2: `acak_lapor.py`, `jalankan.py`, `rusak_lapor.py`, `test_cepat_lapor.py`, `test_halaman_lapor.py`, `ukur.mjs`.
 - Blok 3: empat baris yang berakhir `SEMUA LULUS`.
 - Blok 4: `1 passed`, lalu dua puluh baris waktu dan `1 passed`. Saat kartu ini dibuat, halaman setahun paling lama terbuka dalam 1,2 detik dan unduhan setahun 2,6 detik. Sesudahnya tujuh baris `38 halaman, 0 salah`, lalu semua baris `keyboard` berakhir `semua isi menu terjangkau true`.
-- Blok 5: `68 dari 68 perusakan tertangkap`.
-- Blok 6: `569 passed`, `No changes detected`, dan tidak ada file yang berubah selain di `docs/tugas/`. Jumlah test boleh lebih besar kalau ada pekerjaan lain yang masuk, asal tidak ada yang gagal.
+- Blok 5: `70 dari 70 perusakan tertangkap`.
+- Blok 6: `573 passed`, `No changes detected`, dan tidak ada file yang berubah selain di `docs/tugas/`. Jumlah test boleh lebih besar kalau ada pekerjaan lain yang masuk, asal tidak ada yang gagal.
 
 ## Berhenti jika
 
@@ -663,6 +664,8 @@ RUSAK = [
     ("outlet nonaktif tanpa stok ikut tampil", R, "if o.is_active or o.pk in held", "if True"),
     ("botol gudang dihitung sebagai botol outlet", R, '"in_outlets": all_bottles - in_store', '"in_outlets": all_bottles'),
     ("sisa awal kartu memuat hari pertama", R, "book.filter(business_date__lt=dari)", "book.filter(business_date__lte=dari)"),
+    ("harga minus tetap tampil", R, "return None if found is None or found < 0 else found", "return found"),
+    ("harga minus tetap tampil di Excel", SX, 'reports.average(c["qty"], c["value"])', 'c["value"] / c["qty"] if c["qty"] else None'),
     ("yang batal mengubah sisa kartu", R, '        if not row["gone"]:', "        if True:"),
     ("tanda batal hilang", R, "gone = entry.pk in void or bool(", "gone = bool("),
     ("tanda batal catatan hilang", R, "gone = entry.pk in void or bool(entry.doc and entry.doc.cancelled_at and entry.kind != Kind.COST_FIX)", "gone = entry.pk in void"),
