@@ -59,6 +59,20 @@ class ReportFilter(forms.Form):
         return [chosen.pk] if chosen else list(self.allowed.values_list("pk", flat=True))
 
 
+class PeriodFilter(ReportFilter):
+    """Filter tanpa pilihan staf, untuk angka yang bukan milik satu staf."""
+
+    def __init__(self, data, user):
+        super().__init__(data, user)
+        del self.fields["staf"]
+
+    @property
+    def chosen(self):
+        """Outlet yang dipilih, atau semuanya."""
+        outlet = self.cleaned_data["outlet"]
+        return [outlet] if outlet else list(self.allowed.defer("qris_image"))
+
+
 class TransactionFilter(ReportFilter):
     struk = forms.CharField(label="No struk", required=False, widget=forms.SearchInput)
     tinjau = forms.BooleanField(label="Hanya yang perlu ditinjau", required=False)

@@ -17,7 +17,7 @@ from sales.shifts import void_sale
 
 from . import queries as q
 from .excel import build_workbook
-from .filters import ReportFilter, TransactionFilter, allowed_outlets, default_dates, presets
+from .filters import PeriodFilter, ReportFilter, TransactionFilter, allowed_outlets, default_dates, presets
 
 TABS = [("laporan", "Penjualan"), ("laporan_produk", "Produk"), ("laporan_shift", "Shift"),
         ("laporan_void", "Void & diskon")]
@@ -34,6 +34,25 @@ def _filter(request, form_cls=ReportFilter):
     for k, v in default_dates().items():
         data.setdefault(k, v)
     return data, form_cls(data, user=request.user)
+
+
+class PeriodPage(TemplateView):
+    """Halaman dengan filter tanggal dan outlet. Tanpa pilihan, yang tampil bulan ini."""
+    filter_class = PeriodFilter
+
+    def get_context_data(self, **kwargs):
+        today, data = timezone.localdate(), self.request.GET.copy()
+        data.setdefault("dari", today.replace(day=1).isoformat())
+        data.setdefault("sampai", today.isoformat())
+        last = today.replace(day=1) - timedelta(1)
+        form = self.filter_class(data, self.request.user)
+        context = super().get_context_data(form=form, query=data.urlencode(), **kwargs,
+                                           presets=[*presets(today), ("Bulan lalu", last.replace(day=1), last)])
+        return context | (self.figures(form, **form.cleaned_data) if form.is_valid() else {})
+
+    def figures(self, form, **choices):
+        """Isi halaman untuk filter yang sah."""
+        raise NotImplementedError
 
 
 class Beranda(ReportAccess, TemplateView):

@@ -1,0 +1,105 @@
+"""Laporan stok (docs/DESAIN-TEKNIS.md §7.8). Angka harapannya dihitung tangan."""
+import uuid
+from datetime import timedelta
+
+import pytest
+from django.db.models import Sum
+from django.urls import reverse
+from django.utils import timezone
+
+from catalog.models import Category, Product
+from core.models import Outlet, Tenant
+from core.tenancy import tenant_context
+from stock import ledger, warehouse
+from stock.models import Item, StockDoc, StockEntry
+from tests.test_finance import HARI, baris, teks
+
+Kind = StockEntry.Kind
+
+
+def lalu(hari):
+    return HARI - timedelta(hari)
+
+
+@pytest.fixture
+def catat(owner):
+    """Catatan gudang yang siap ditulis: catat(jenis, berapa hari lalu)."""
+    return lambda jenis, hari=0, outlet=None, **lain: StockDoc(kind=jenis, business_date=lalu(hari), outlet=outlet, actor=owner, **lain)
+
+
+@pytest.fixture
+def es(tctx):
+    return Product.objects.create(category=Category.objects.create(name="Kopi"), name="Es Kopi", price=18_000)
+
+
+@pytest.fixture
+def usaha(owner, outlet, es, catat):
+    """Kopi: stok awal 1.000 g Rp100.000, lalu beli 1.000 g Rp140.000. Es Kopi: 10 botol Rp80.000 di gudang, 4 dikirim, 1 pecah di outlet.
+    Satu pembelian dan satu stok awal yang salah dibatalkan hari ini."""
+    kopi, gudang = Item.objects.create(name="Kopi", min_qty=1), Item.bottle(es)
+    salah = ledger.receive(kopi.pk, Kind.OPENING, 5, 700_000, business_date=lalu(12))
+    ledger.cancel(salah, actor=owner)
+    ledger.receive(kopi.pk, Kind.OPENING, 1000, 100_000, business_date=lalu(10), actor=owner)
+    ledger.receive(gudang.pk, Kind.OPENING, 10, 80_000, business_date=lalu(10), actor=owner)
+    warehouse.purchase(catat("PURCHASE", 5, supplier="Toko Jaya", paid_on=lalu(5)), [(kopi, 1000, 140_000)])
+    batal = catat("PURCHASE", 5, supplier="Salah ketik")
+    warehouse.purchase(batal, [(kopi, 500, 900_000)])
+    warehouse.cancel(batal, owner)
+    warehouse.move(catat("SEND", 3, outlet), [(es, 4)])
+    warehouse.waste(catat("WASTE", 2, outlet, note="pecah"), [(Item.bottle(es, outlet), 1)])
+    return {"kopi": kopi, "gudang": gudang, "outlet": Item.bottle(es, outlet)}
+
+
+def nilai(client, hari=0, **saring):
+    r = client.get(reverse("stok_nilai"), {"dari": lalu(30), "sampai": lalu(hari)} | saring)
+    assert r.status_code == 200
+    return r.context["n"]
+
+
+def test_nilai_stok_di_akhir_tanggal(owner_client, usaha, outlet):
+    Outlet.objects.create(code="LMA", name="Outlet lama", is_active=False)
+    for hari, bahan, di_gudang, di_outlet in ((11, 0, 0, 0), (6, 100_000, 80_000, 0), (5, 240_000, 80_000, 0), (3, 240_000, 48_000, 32_000), (0, 240_000, 48_000, 24_000)):
+        n = nilai(owner_client, hari)
+        assert (n["all_goods"], n["in_store"], n["in_outlets"], n["total"]) == (bahan, di_gudang, di_outlet, bahan + di_gudang + di_outlet), hari
+    assert n["total"] == Item.objects.aggregate(n=Sum("value"))["n"] and n["columns"] == ["Gudang", "Gerobak Sudirman"]
+    r = owner_client.get(reverse("stok_nilai"), {"dari": lalu(5), "sampai": HARI})
+    assert f"Nilai stok di akhir {HARI:%d/%m/%Y} Rp312.000 Di awal rentang Rp180.000 Bahan Rp240.000" in teks(r)
+    assert baris(r.content.decode()) == ["Kopi 240.000 2.000 g 120.000 / kg"]
+    assert "Es Kopi 72.000 9 botol 48.000 6 botol 24.000 3 botol" in teks(r)
+
+
+def test_nilai_stok_satu_outlet_dan_kosong(owner_client, usaha, outlet):
+    n = nilai(owner_client, outlet=outlet.pk)
+    assert (n["total"], n["in_outlets"], n["goods"], n["columns"]) == (24_000, 24_000, [], ["Gerobak Sudirman"])
+    assert "Botol di gudang" not in teks(owner_client.get(reverse("stok_nilai"), {"outlet": outlet.pk}))
+    assert "Belum ada stok yang tercatat" in teks(owner_client.get(reverse("stok_nilai"), {"dari": lalu(40), "sampai": lalu(30)}))
+    assert owner_client.get(reverse("stok_nilai"), {"outlet": uuid.uuid4()}).status_code == 404
+
+
+def test_pembelian_dibatalkan_sesudah_isinya_terpakai(owner_client, catat):
+    """1.000 g dibeli Rp100.000, 400 g tumpah, lalu pembeliannya dibatalkan: stoknya −400 g dan nilainya 0, bukan −40.000."""
+    kopi, doc = Item.objects.create(name="Kopi"), catat("PURCHASE", 3)
+    warehouse.purchase(doc, [(kopi, 1000, 100_000)])
+    warehouse.waste(catat("WASTE", 2), [(kopi, 400)])
+    warehouse.cancel(doc, doc.actor)
+    kopi.refresh_from_db()
+    n = nilai(owner_client)
+    assert [(c["qty"], c["value"]) for c in n["goods"]] == [(-400, 0)] == [(kopi.qty, kopi.value)] and n["total"] == 0
+
+
+def test_stok_usaha_lain_tidak_ikut(owner_client, usaha):
+    with tenant_context(Tenant.objects.create(name="Lain").pk):
+        ledger.receive(Item.objects.create(name="RAHASIA").pk, Kind.OPENING, 1, 5_000, business_date=lalu(1))
+    r = owner_client.get(reverse("stok_nilai"))
+    assert r.context["n"]["total"] == 312_000 and "RAHASIA" not in r.content.decode()
+
+
+def test_stok_minus_dan_koreksinya(owner_client, es, outlet, catat):
+    """3 botol pecah sebelum HPP-nya diketahui, lalu 10 botol datang seharga Rp80.000: 24.000 menjadi koreksi HPP."""
+    warehouse.waste(catat("WASTE", 4, outlet), [(Item.bottle(es, outlet), 3)])
+    gudang = Item.bottle(es)
+    ledger.receive(gudang.pk, Kind.OPENING, 10, 80_000, business_date=lalu(2))
+    warehouse.move(catat("SEND", 1, outlet), [(es, 10)])
+    sebelum, sesudah = nilai(owner_client, 3), nilai(owner_client)
+    assert [(c["qty"], c["value"]) for c in sebelum["bottles"][0]["cells"] if c] == [(-3, 0)]
+    assert [(c["qty"], c["value"]) for c in sesudah["bottles"][0]["cells"] if c] == [(7, 56_000)] and sesudah["total"] == 56_000

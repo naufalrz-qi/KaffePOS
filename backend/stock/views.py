@@ -16,9 +16,9 @@ from core.models import AuditLog, User
 from dashboard.forms import NumberField
 from dashboard.views import OwnerRequired
 from reports.filters import allowed_outlets
-from reports.views import ReportAccess
+from reports.views import PeriodPage, ReportAccess
 
-from . import ledger, warehouse
+from . import ledger, reports, warehouse
 from .forms import CookForm, CountForm, MinimumForm, MoveForm, PaidForm, RecipeForm, WasteForm
 from .models import Item, Recipe, RecipeLine, StockBook, StockDoc, StockEntry, stocked_menus
 
@@ -33,7 +33,7 @@ class StockPage(OwnerRequired):
     """Halaman di menu Stok. `tab` adalah tautan yang ditandai di stock/base.html."""
     tab = "bahan_list"
     tabs = [("botol_list", "Stok sekarang"), ("bahan_list", "Bahan"), ("pembelian_list", "Pembelian"), ("resep_list", "Resep"),
-            ("racik_list", "Racik"), ("kirim_list", "Kirim"), ("hitung_list", "Hitung dan rusak")]
+            ("racik_list", "Racik"), ("kirim_list", "Kirim"), ("hitung_list", "Hitung dan rusak"), ("stok_nilai", "Laporan")]
     manager_tabs = ["botol_list", "hitung_list"]
 
     @property
@@ -423,3 +423,11 @@ class WasteCreate(ReportAccess, AtPlace, DocCreate):
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(title=f"Barang rusak {self.place}", kosong="Belum ada barang di sini.", **kwargs)
+
+
+class ValueReport(StockPage, PeriodPage):
+    template_name = "stock/laporan_nilai.html"
+    tab = "stok_nilai"
+
+    def figures(self, form, dari, sampai, outlet):
+        return {"n": reports.worth(form.chosen, dari, sampai, general=not outlet), "sampai": sampai}

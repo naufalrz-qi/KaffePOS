@@ -6,7 +6,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 11 dan bagian 5. Papan se
 |---|---|---|---|---|
 | T90 | Kolom nama tidak lagi patah per huruf, dan petunjuk biaya ganda | A | - | Selesai |
 | T91 | Arus kas per outlet | C | T90 | Selesai |
-| T92 | Nilai stok di akhir satu tanggal | C | T91 | Siap |
+| T92 | Nilai stok di akhir satu tanggal | C | T91 | Selesai |
 | T93 | Kartu stok satu barang per tanggal | C | T92 | Siap |
 | T94 | Laporan pembelian dan racik | C | T93 | Siap |
 | T95 | Laporan rusak dan selisih stok | C | T94 | Siap |

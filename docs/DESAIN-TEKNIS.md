@@ -53,7 +53,7 @@ KaffePOS/
 │  ├─ catalog/               Category, Product, ModifierGroup, ModifierOption
 │  ├─ sales/                 Shift, CashMovement, Sale, SaleItem, SaleItemModifier, Payment, totals.py, shifts.py (kas & void)
 │  ├─ reports/               beranda, laporan, transaksi, Excel, audit log
-│  ├─ stock/                 buku stok, pembelian, resep, racik, kirim, hitung stok, barang rusak
+│  ├─ stock/                 buku stok, pembelian, resep, racik, kirim, hitung stok, barang rusak, laporan stok
 │  ├─ finance/               pengeluaran, jenis kas keluar, laba rugi, arus kas, margin
 │  ├─ loyalty/               Member, CardActivation, StampRule, StampLedger, stamps.py, members.py, daily_jobs
 │  ├─ api/                   Django Ninja: device, sync, members, loyalty
@@ -527,6 +527,12 @@ Kode: `finance/queries.py`. Tidak ada tabel ringkasan: angkanya selalu dihitung 
 - Hubungan keduanya: `arus bersih − laba bersih = pajak − pengeluaran di luar laba rugi − pembelian dibayar + HPP + rusak + selisih stok + koreksi`, dengan empat biaya terakhir dihitung positif.
 - Pemeriksaan silang: selama tidak ada HPP manual dan tambahan HPP modifier, `HPP + rusak + selisih + koreksi = stok awal + pembelian − nilai stok sekarang`.
 
+### 7.8 Laporan stok
+Kode: `stock/reports.py`. Semuanya dihitung langsung dari buku stok, tanpa tabel ringkasan, dan tanggalnya selalu tanggal bisnis.
+
+- **Yang dibatalkan dianggap tidak pernah ada**, sama dengan laba rugi. `live()` membuang isi catatan yang dibatalkan beserta entri pembatalnya, tetapi tetap memakai COST_FIX-nya. Dua entri yang dibuang itu saling meniadakan, jadi jumlah semua entri di `live()` tetap sama dengan stok sekarang.
+- **Nilai stok** di akhir satu tanggal = jumlah `value` entri `live()` sampai tanggal itu. Karena itu, di rentang mana pun, `nilai awal + stok awal yang diisi + pembelian − HPP − rusak − selisih − koreksi = nilai akhir`, selama tidak ada HPP manual dan tambahan HPP modifier.
+
 ## 8. Web
 
 ### 8.1 Dashboard (`app.<domain>`)
@@ -547,6 +553,7 @@ Django templates + satu file CSS ringan tanpa proses build (Pico.css 2.1.1). Fil
 | `/kirim/`, `/kirim/baru/<id outlet>/`, `/retur/baru/<id outlet>/` | Kirim botol ke outlet dan retur ke gudang; hanya owner |
 | `/hitung/`, `/hitung/baru/`, `/hitung/baru/<id outlet>/` | Hitung stok di gudang (hanya owner) atau satu outlet. Manager hanya outletnya, tanpa nilai rupiah |
 | `/rusak/baru/`, `/rusak/baru/<id outlet>/` | Barang rusak di gudang (hanya owner) atau satu outlet; daftarnya di `/hitung/`. Manager hanya outletnya |
+| `/stok/laporan/` | Nilai stok di akhir satu tanggal, per bahan dan per menu di setiap lokasi (§7.8); hanya owner |
 | `/keuangan/` | Laba rugi per outlet dan Umum (§7.7), dengan peringatan kas keluar yang belum dipilih jenisnya dan item tanpa HPP; hanya owner |
 | `/keuangan/arus-kas/` | Uang masuk per metode bayar, uang keluar, dan pembelian yang belum dibayar sampai sekarang (§7.7); hanya owner |
 | `/keuangan/margin/` | Penjualan bersih, HPP, laba kotor, dan margin per menu dan per kategori; hanya owner |

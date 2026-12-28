@@ -32,5 +32,6 @@ urlpatterns = [
     path("hitung/baru/<uuid:pk>/", views.CountCreate.as_view(), name="hitung_create"),
     path("rusak/baru/", views.WasteCreate.as_view(), name="rusak_create"),
     path("rusak/baru/<uuid:pk>/", views.WasteCreate.as_view(), name="rusak_create"),
+    path("stok/laporan/", views.ValueReport.as_view(), name="stok_nilai"),
     *crud(Item, ["name", "unit", "min_qty", "is_active"], [], "bahan", "Bahan", manager="ingredients")[1:],  # daftarnya punya halaman sendiri
 ]

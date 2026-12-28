@@ -1,22 +1,21 @@
 """Halaman keuangan di dashboard. Hanya owner, karena menampilkan harga modal dan laba."""
 import re
-from datetime import timedelta
 
 from django.contrib import messages
 from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
-from django.views.generic import FormView, ListView, TemplateView, View
+from django.views.generic import FormView, ListView, View
 
 from core.audit import record
 from core.models import AuditLog
 from dashboard.views import OwnerRequired
-from reports.filters import presets
+from reports.views import PeriodPage
 from sales.models import CashMovement
 
 from . import queries as q
-from .forms import CashOutFilter, CashOutForm, ExpenseForm, FinanceFilter
+from .forms import CashOutFilter, CashOutForm, ExpenseForm
 from .models import Expense, ExpenseCategory
 
 ROWS = 200  # baris terbanyak di satu halaman
@@ -28,23 +27,8 @@ class FinancePage(OwnerRequired):
     tabs = [("keuangan", "Laba rugi"), ("arus_kas", "Arus kas"), ("margin", "Margin"), ("pengeluaran_list", "Pengeluaran"), ("kas_keluar", "Kas keluar"), ("biaya_list", "Kategori")]
 
 
-class FilteredPage(FinancePage, TemplateView):
-    """Halaman dengan filter tanggal dan outlet. Tanpa pilihan, yang tampil bulan ini."""
-    filter_class = FinanceFilter
-
-    def get_context_data(self, **kwargs):
-        today, data = timezone.localdate(), self.request.GET.copy()
-        data.setdefault("dari", today.replace(day=1).isoformat())
-        data.setdefault("sampai", today.isoformat())
-        last = today.replace(day=1) - timedelta(1)
-        form = self.filter_class(data, self.request.user)
-        context = super().get_context_data(form=form, query=data.urlencode(), **kwargs,
-                                           presets=[*presets(today), ("Bulan lalu", last.replace(day=1), last)])
-        return context | (self.figures(form, **form.cleaned_data) if form.is_valid() else {})
-
-    def figures(self, form, **choices):
-        """Isi halaman untuk filter yang sah."""
-        raise NotImplementedError
+class FilteredPage(FinancePage, PeriodPage):
+    pass
 
 
 class Profit(FilteredPage):

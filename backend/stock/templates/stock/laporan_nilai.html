@@ -1,0 +1,26 @@
+{% extends "stock/base.html" %}{% load rupiah %}
+{% block isi %}
+<h2>Nilai stok</h2>
+{% include "reports/_filter.html" %}
+{% if n %}
+<article>
+  <dl class="ringkas">
+    <div><dt>Nilai stok di akhir {{ sampai|date:"d/m/Y" }}</dt><dd>{{ n.total|uang }}</dd><dd><small>Di awal rentang {{ n.before|uang }}</small></dd></div>
+    {% if not form.outlet.value %}<div><dt>Bahan</dt><dd>{{ n.all_goods|uang }}</dd></div>
+    <div><dt>Botol di gudang</dt><dd>{{ n.in_store|uang }}</dd></div>{% endif %}
+    <div><dt>Botol di outlet</dt><dd>{{ n.in_outlets|uang }}</dd></div>
+  </dl>
+</article>
+{% if not n.goods and not n.bottles %}<p>Belum ada stok yang tercatat sampai tanggal ini.</p>{% endif %}
+{% if n.bottles %}<h3>Botol</h3>
+<div class="overflow-auto"><table><thead><tr><th class="barang">Menu</th><th class="angka">Total</th>{% for nama in n.columns %}<th class="angka">{{ nama }}</th>{% endfor %}</tr></thead><tbody>
+{% for r in n.bottles %}<tr><td class="barang">{{ r.menu.name }}</td><td class="angka">{{ r.value|rupiah }}<br><small>{{ r.qty|rupiah }} botol</small></td>
+{% for c in r.cells %}<td class="angka">{% if c %}<a href="{% url 'bahan_stok' c.item.pk %}">{{ c.value|rupiah }}</a><br><small>{{ c.qty|rupiah }} botol</small>{% else %}-{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</tbody></table></div>{% endif %}
+{% if n.goods %}<h3>Bahan</h3>
+<div class="overflow-auto"><table><thead><tr><th class="barang">Nama</th><th class="angka">Nilai</th><th class="angka">Stok</th><th class="angka">Harga rata-rata</th></tr></thead><tbody>
+{% for c in n.goods %}<tr><td class="barang"><a href="{% url 'bahan_stok' c.item.pk %}">{{ c.name }}</a></td><td class="angka">{{ c.value|rupiah }}</td><td class="angka">{{ c.qty|rupiah }} {{ c.item.unit }}</td><td class="angka">{{ c.price }}</td></tr>
+{% endfor %}</tbody></table></div>{% endif %}
+<p><small>Yang dibatalkan dianggap tidak pernah ada. Catatan atau data HP yang terlambat masuk mengikuti tanggal kejadiannya, jadi nilai di tanggal lalu masih bisa berubah.</small></p>
+{% endif %}
+{% endblock %}

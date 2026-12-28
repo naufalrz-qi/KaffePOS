@@ -9,24 +9,10 @@ from core.audit import record, rupiah
 from core.models import AuditLog, Outlet
 from core.tenancy import current_tenant_id
 from dashboard.forms import NumberField
-from reports.filters import MAX_DAYS, ReportFilter
+from reports.filters import MAX_DAYS, PeriodFilter
 from sales.models import CashMovement
 
 from .models import Expense, ExpenseCategory
-
-
-class FinanceFilter(ReportFilter):
-    """Filter laporan tanpa pilihan staf, karena pengeluaran dan laba bukan milik satu staf."""
-
-    def __init__(self, data, user):
-        super().__init__(data, user)
-        del self.fields["staf"]
-
-    @property
-    def chosen(self):
-        """Outlet yang dipilih, atau semuanya."""
-        outlet = self.cleaned_data["outlet"]
-        return [outlet] if outlet else list(self.allowed.defer("qris_image"))
 
 
 class ExpenseForm(forms.Form):
@@ -61,7 +47,7 @@ class ExpenseForm(forms.Form):
         return Expense.objects.get_or_create(pk=data.pop("id"), defaults=data | {"actor": actor})[1]
 
 
-class CashOutFilter(FinanceFilter):
+class CashOutFilter(PeriodFilter):
     belum = forms.BooleanField(label="Hanya yang belum dipilih", required=False)
 
 
