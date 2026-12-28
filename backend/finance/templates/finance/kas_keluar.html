@@ -1,0 +1,15 @@
+{% extends "finance/base.html" %}{% load rupiah %}
+{% block isi %}
+<h2>Kas keluar</h2>
+<p><small>Uang yang diambil kasir dari laci. Yang jenisnya belum dipilih belum dihitung di laba rugi. Beli bahan tetap dicatat di <a href="{% url 'pembelian_create' %}">Pembelian</a>, supaya stoknya bertambah.</small></p>
+{% include "reports/_filter.html" %}
+{% if kinds.rows %}
+{% if more %}<p><small>Baru {{ kinds.rows|length }} kas keluar terbaru yang tampil. Persempit tanggalnya untuk melihat yang lain.</small></p>{% endif %}
+<form method="post">{% csrf_token %}
+<div class="overflow-auto"><table><thead><tr><th class="barang">Catatan</th><th class="angka">Jumlah</th><th>Jenis</th><th>Dari</th></tr></thead><tbody>
+{% for m, jenis in kinds.rows %}<tr><td class="barang">{{ m.note|default:"-" }}</td><td class="angka">{{ m.amount|rupiah }}</td><td>{{ jenis }}{{ jenis.errors }}</td>
+<td>{{ m.shift.outlet.name }}<br><small>{{ m.staff.display_name }}, {{ m.at|date:"d/m/Y H:i" }}</small></td></tr>{% endfor %}
+</tbody></table></div>
+<button type="submit">Simpan</button></form>
+{% elif kinds %}<p>{% if form.belum.value %}Semua kas keluar di tanggal ini sudah dipilih jenisnya.{% else %}Belum ada kas keluar di tanggal ini.{% endif %}</p>{% endif %}
+{% endblock %}

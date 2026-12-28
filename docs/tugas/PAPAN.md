@@ -6,7 +6,7 @@ Sumber rencana: `docs/RENCANA-STOK-KEUANGAN.md`, Paket 10. Papan sebelumnya: `do
 |---|---|---|---|---|
 | T84 | Owner mengatur kategori pengeluaran | B | - | Selesai |
 | T85 | Owner mencatat dan membatalkan pengeluaran | C | T84 | Selesai |
-| T86 | Owner memilih jenis tiap kas keluar | C | T85 | Siap |
+| T86 | Owner memilih jenis tiap kas keluar | C | T85 | Selesai |
 | T87 | Laba rugi per outlet | C | T86 | Siap |
 | T88 | Margin per menu dan kategori | C | T87 | Siap |
 | T89 | Gerbang keuangan | C | T84, T85, T86, T87, T88 | Siap |

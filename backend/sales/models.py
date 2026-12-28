@@ -34,6 +34,11 @@ class CashMovement(TenantScoped):
         IN = "IN", "Kas masuk"
         OUT = "OUT", "Kas keluar"
 
+    class Purpose(models.TextChoices):
+        EXPENSE = "EXPENSE", "Pengeluaran"
+        DEPOSIT = "DEPOSIT", "Setoran ke owner"
+        PURCHASE = "PURCHASE", "Beli bahan"
+
     id = models.UUIDField(primary_key=True)
     shift = models.ForeignKey(Shift, on_delete=models.PROTECT, related_name="cash_movements")
     staff = models.ForeignKey(USER, on_delete=models.PROTECT, related_name="+")
@@ -41,6 +46,12 @@ class CashMovement(TenantScoped):
     direction = models.CharField(max_length=3, choices=Direction.choices)
     amount = models.BigIntegerField()
     note = models.CharField(max_length=120, blank=True)
+    purpose = models.CharField(max_length=8, choices=Purpose.choices, blank=True)  # jenis kas keluar, dipilih owner. Kosong = belum dipilih
+    category = models.ForeignKey("finance.ExpenseCategory", on_delete=models.PROTECT, null=True, related_name="+")  # hanya untuk EXPENSE
+
+    @property
+    def purpose_label(self):
+        return self.category.name if self.category else self.get_purpose_display() or "Belum dipilih"
 
 
 class Sale(TenantScoped):

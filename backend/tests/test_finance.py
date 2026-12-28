@@ -10,6 +10,9 @@ from django.utils import timezone
 from core.models import AuditLog, Outlet, Tenant
 from core.tenancy import tenant_context
 from finance.models import Expense, ExpenseCategory
+from sales.models import CashMovement
+from tests.factories import make_shift, make_staff
+from tests.test_api_push import cash_moved, kasir, push, shift_opened  # noqa: F401
 
 HARI = timezone.localdate()
 
@@ -128,3 +131,95 @@ def test_pengeluaran_usaha_lain_tidak_tersentuh(owner_client, owner):
     assert r.status_code == 200 and not Expense.objects.exists() and Expense.all_tenants.get().cancelled_at is None
     owner_client.post(reverse("biaya_create"), {"name": "RAHASIA", "in_profit": "on", "is_active": "on"})
     assert ExpenseCategory.objects.filter(name="RAHASIA").exists()  # nama di usaha lain tidak dianggap kembar
+
+
+@pytest.fixture
+def ambil(tctx, outlet):
+    """Pembuat kas keluar di Gerobak Sudirman, hari ini."""
+    shift = make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=HARI)
+    return lambda jumlah, catatan="es batu", arah="OUT", dari=shift, **lain: CashMovement.objects.create(
+        id=uuid.uuid4(), shift=dari, staff=dari.staff, at=timezone.now(), direction=arah, amount=jumlah, note=catatan, **lain)
+
+
+def pilih(client, *isi, **saring):
+    """Kirim halaman Kas keluar. `isi`: (kas keluar, jenis saat halaman dibuka, jenis yang dipilih)."""
+    data = {k: v for move, dulu, baru in isi for k, v in ((f"jenis_{move.pk.hex}", baru), (f"initial-jenis_{move.pk.hex}", dulu))}
+    r = client.post(reverse("kas_keluar") + ("?" + "&".join(f"{k}={v}" for k, v in saring.items()) if saring else ""), data, follow=True)
+    [move.refresh_from_db() for move, *_ in isi]
+    return teks(r)
+
+
+def test_owner_memilih_jenis_kas_keluar(owner_client, ambil):
+    es, setor, susu = ambil(15_000), ambil(500_000, "titip bos"), ambil(20_000, "")
+    ambil(9_000, "tukar receh", "IN")
+    lain = str(ExpenseCategory.ready().get(name="Lain-lain").pk)
+    html = owner_client.get(reverse("kas_keluar")).content.decode()
+    assert "tukar receh" not in html and html.count('<option value="" selected>Belum dipilih</option>') == 3
+    assert "3 kas keluar disimpan." in pilih(owner_client, (es, "", lain), (setor, "", "DEPOSIT"), (susu, "", "PURCHASE"))
+    assert [(m.purpose, m.category and m.category.name) for m in (es, setor, susu)] == [("EXPENSE", "Lain-lain"), ("DEPOSIT", None), ("PURCHASE", None)]
+    tempat = f"Kas keluar {HARI:%d/%m/%Y} Gerobak Sudirman"
+    assert sorted(a.detail for a in AuditLog.objects.all()) == [
+        f"{tempat} Rp15.000 (es batu): Belum dipilih → Lain-lain", f"{tempat} Rp20.000 (-): Belum dipilih → Beli bahan",
+        f"{tempat} Rp500.000 (titip bos): Belum dipilih → Setoran ke owner"]
+    pilih(owner_client, (es, lain, "DEPOSIT"), (setor, "DEPOSIT", ""))
+    assert (es.purpose, es.category, setor.purpose) == ("DEPOSIT", None, "")
+    assert "Tidak ada yang berubah." in pilih(owner_client, (es, "DEPOSIT", "DEPOSIT")) and AuditLog.objects.count() == 5
+
+
+def test_perubahan_dari_tab_lain_tidak_tertimpa(owner_client, ambil):
+    satu, dua = ambil(15_000), ambil(20_000)
+    pilih(owner_client, (satu, "", "DEPOSIT"))
+    pilih(owner_client, (satu, "", ""), (dua, "", "PURCHASE"))  # tab lama masih menampilkan `satu` belum dipilih
+    assert (satu.purpose, dua.purpose) == ("DEPOSIT", "PURCHASE")
+
+
+@pytest.mark.parametrize("jenis", ["NGAWUR", "EXPENSE", str(uuid.uuid4())])
+def test_jenis_yang_salah_ditolak(owner_client, ambil, jenis):
+    satu, dua = ambil(15_000), ambil(20_000)
+    assert "Masukkan pilihan yang valid" in pilih(owner_client, (satu, "", jenis), (dua, "", "DEPOSIT"))
+    assert (satu.purpose, dua.purpose) == ("", "") and not AuditLog.objects.exists()
+
+
+def test_kategori_nonaktif_hanya_untuk_yang_sudah_memakainya(owner_client, ambil):
+    promosi = ExpenseCategory.ready().get(name="Promosi")
+    lama, baru = ambil(15_000, purpose="EXPENSE", category=promosi), ambil(20_000)
+    ExpenseCategory.objects.filter(pk=promosi.pk).update(is_active=False)
+    html = owner_client.get(reverse("kas_keluar")).content.decode()
+    assert html.count(">Promosi</option>") == 1
+    assert "Masukkan pilihan yang valid" in pilih(owner_client, (baru, "", str(promosi.pk)))
+    pilih(owner_client, (lama, str(promosi.pk), str(promosi.pk)), (baru, "", "DEPOSIT"))
+    assert (lama.category, baru.purpose) == (promosi, "DEPOSIT")
+
+
+def test_kas_keluar_disaring(owner_client, tctx, ambil, monkeypatch):
+    kemang = Outlet.objects.create(code="KMG", name="Kemang")
+    lalu = make_shift(kemang, make_staff(tctx, kemang, "Budi"), day=HARI.replace(day=1) - timedelta(1))
+    ambil(15_000), ambil(20_000, "sudah", purpose="DEPOSIT"), ambil(30_000, "bulan lalu", dari=lalu)
+    url, isi = reverse("kas_keluar"), lambda r: r.content.decode().split("<tbody>")[-1]  # noqa: E731
+    r = owner_client.get(url)
+    assert "es batu" in isi(r) and "sudah" in isi(r) and "bulan lalu" not in isi(r)
+    assert "sudah" not in isi(owner_client.get(url, {"belum": "on"}))
+    r = owner_client.get(url, {"outlet": kemang.pk, "dari": lalu.business_date, "sampai": HARI})
+    assert "bulan lalu" in isi(r) and "es batu" not in isi(r)
+    assert "Belum ada kas keluar di tanggal ini." in teks(owner_client.get(url, {"outlet": kemang.pk}))
+    CashMovement.objects.update(purpose="DEPOSIT")
+    assert "sudah dipilih jenisnya" in teks(owner_client.get(url, {"belum": "on"}))
+    monkeypatch.setattr("finance.views.ROWS", 1)
+    assert "Baru 1 kas keluar terbaru yang tampil." in teks(owner_client.get(url))
+
+
+def test_kas_dari_hp_belum_punya_jenis(client, auth, kasir):  # noqa: F811
+    shift = uuid.uuid4()
+    es = cash_moved(shift, kasir)
+    assert push(client, auth, shift_opened(shift, kasir), es)[0] == ["ok", "ok"]
+    assert (CashMovement.objects.get().purpose, CashMovement.objects.get().category) == ("", None)
+    CashMovement.objects.update(purpose="DEPOSIT")
+    assert push(client, auth, es)[0] == ["duplicate"] and CashMovement.objects.get().purpose == "DEPOSIT"  # HP mengirim ulang
+
+
+def test_kas_keluar_usaha_lain_tidak_tersentuh(owner_client, ambil):
+    punya = ambil(15_000)
+    lain = Tenant.objects.create(name="Usaha lain")
+    CashMovement.objects.filter(pk=punya.pk).update(tenant=lain)
+    owner_client.post(reverse("kas_keluar"), {f"jenis_{punya.pk.hex}": "DEPOSIT", f"initial-jenis_{punya.pk.hex}": ""})
+    assert CashMovement.all_tenants.get(pk=punya.pk).purpose == "" and "es batu" not in teks(owner_client.get(reverse("kas_keluar")))

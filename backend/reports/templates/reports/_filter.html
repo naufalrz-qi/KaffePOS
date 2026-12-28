@@ -8,6 +8,7 @@
     {% if form.staf %}<label>Staf {{ form.staf }}{{ form.staf.errors }}</label>{% endif %}
     {% if form.struk %}<label>No struk <small>(semua tanggal)</small> {{ form.struk }}</label>
     <label>{{ form.tinjau }} {{ form.tinjau.label }}</label>{% endif %}
+    {% if form.belum %}<label>{{ form.belum }} {{ form.belum.label }}</label>{% endif %}
     <div class="aksi"><button type="submit">Tampilkan</button>{% if form.staf and not form.struk %} <a role="button" class="secondary" href="{% url 'laporan_excel' %}?{{ query }}">Unduh Excel</a>{% endif %}</div>
   </div>
 </form>
