@@ -186,6 +186,31 @@ def test_laporan_racik(owner_client, usaha, es, catat):
 def test_pindah_laporan_membawa_tanggalnya(owner_client, usaha, outlet):
     html = owner_client.get(reverse("stok_beli"), {"dari": lalu(9), "sampai": lalu(2), "outlet": outlet.pk}).content.decode()
     assert f'href="/stok/laporan/?dari={lalu(9)}&amp;sampai={lalu(2)}&amp;outlet={outlet.pk}"' in html and 'name="outlet"' not in html
-    for name in ("stok_beli", "stok_racik"):
+    for name in ("stok_beli", "stok_racik", "stok_rusak"):
         r = owner_client.get(reverse(name), {"dari": HARI, "sampai": lalu(2)})
-        assert "harus sebelum" in teks(r) and "Belum ada" not in teks(r)
+        assert "harus sebelum" in teks(r) and "ada" not in teks(r).split("Tampilkan")[1].split()
+
+
+def test_rusak_dan_selisih_sama_dengan_laba_rugi(owner_client, usaha, outlet, catat):
+    """Di outlet: 1 botol pecah (dari fixture) dan dihitung lebih 2. Di gudang: 100 g kopi tumpah, 50 g hilang, 6 botol cocok."""
+    kopi = usaha["kopi"]
+    warehouse.waste(catat("WASTE", 1), [(kopi, 100)])
+    batal = catat("WASTE", 1)
+    warehouse.waste(batal, [(kopi, 700)])
+    warehouse.cancel(batal, batal.actor)
+    warehouse.count(catat("COUNT"), [(kopi, 1850, None), (usaha["gudang"], 6, None)])
+    warehouse.count(catat("COUNT", 0, outlet), [(usaha["outlet"], 5, None)])
+    saring = {"dari": lalu(30), "sampai": HARI}
+    r = owner_client.get(reverse("stok_rusak"), saring)
+    per_lokasi, per_barang = (baris(tabel) for tabel in r.content.decode().split("<h3>")[1:])
+    assert per_lokasi == ["Gudang -18.000 -12.000 -6.000", "Gerobak Sudirman 8.000 -8.000 16.000"]
+    assert per_barang == ["Kopi -18.000 -12.000 -100 g -6.000 -50 g", "Es Kopi (Gerobak Sudirman) 8.000 -8.000 -1 pcs 16.000 2 pcs"]
+    assert "Pengaruh ke laba -Rp10.000 Barang rusak -Rp20.000 Selisih hitung stok Rp10.000" in teks(r)
+
+    def laba(**lain):
+        rows = owner_client.get(reverse("keuangan"), saring | lain).context["p"]["rows"]
+        return next(row["cells"][0] for row in rows if row["label"] == "Rusak dan selisih stok")
+    satu = owner_client.get(reverse("stok_rusak"), saring | {"outlet": outlet.pk}).context["d"]
+    assert (laba(), laba(outlet=outlet.pk)) == (-10_000, 8_000) == (r.context["d"]["total"]["value"], satu["total"]["value"])
+    kosong = teks(owner_client.get(reverse("stok_rusak"), {"dari": lalu(30), "sampai": lalu(20)}))
+    assert "Tidak ada barang rusak atau selisih di rentang ini." in kosong

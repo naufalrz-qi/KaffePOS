@@ -27,6 +27,12 @@ def at(outlets, general):
     return found | Q(item__outlet=None) if general else found
 
 
+def losses(entries):
+    """Barang rusak dan selisih hitung stok di antara `entries`. Yang dibatalkan dianggap tidak pernah ada, dan stok awal dari hitungan pertama
+    bukan selisih. Laba rugi memakai saringan yang sama."""
+    return entries.filter(kind__in=[Kind.WASTE, Kind.COUNT], doc__cancelled_at=None)
+
+
 def balances(outlets, day, general):
     """[(barang, stok, nilai)] di akhir `day`. Yang stok dan nilainya nol tidak ikut."""
     sums = live().filter(at(outlets, general), business_date__lte=day).order_by().values_list("item").annotate(qty=Sum("qty"), value=Sum("value"))
@@ -126,3 +132,21 @@ def cooking(dari, sampai):
         row |= {"yield": f"{round(100 * row['made'] / row['planned'])}%", "average": round(row["cost"] / row["made"]),
                 "low": round(min(row["prices"])), "high": round(max(row["prices"])), "last": round(row["prices"][-1])}
     return sorted(menus.values(), key=lambda row: row["name"].lower())
+
+
+def damage(outlets, dari, sampai, general):
+    """Barang rusak dan selisih hitung stok, per lokasi dan per barang. Minus = mengurangi laba."""
+    found = losses(StockEntry.objects.filter(at(outlets, general), business_date__range=(dari, sampai)))
+    empty = {f"{kind}_{unit}": 0 for kind in (Kind.WASTE, Kind.COUNT) for unit in ("qty", "value")} | {"value": 0}
+    goods, places, total = {}, {}, dict(empty)
+    items = {item.pk: item for item in Item.objects.select_related("product", "outlet").defer("product__photo", "outlet__qris_image")}
+    for pk, kind, qty, value in found.order_by().values_list("item", "kind").annotate(qty=Sum("qty"), value=Sum("value")):
+        item = items[pk]
+        place = item.outlet.name if item.outlet else "Gudang"
+        for row in (goods.setdefault(pk, {"item": item, "name": str(item), **empty}), places.setdefault(item.outlet_id, {"name": place, **empty}), total):
+            row[f"{kind}_qty"] += qty
+            row[f"{kind}_value"] += value
+            row["value"] += value
+    by_value = {"key": lambda row: (row["value"], row["name"].lower())}  # yang paling merugikan dulu
+    return {"goods": sorted((row for row in goods.values() if any(row[key] for key in empty)), **by_value),
+            "places": sorted((row for row in places.values() if any(row[key] for key in empty)), **by_value), "total": total}

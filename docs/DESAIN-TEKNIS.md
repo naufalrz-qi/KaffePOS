@@ -534,6 +534,7 @@ Kode: `stock/reports.py`. Semuanya dihitung langsung dari buku stok, tanpa tabel
 - **Nilai stok** di akhir satu tanggal = jumlah `value` entri `live()` sampai tanggal itu. Karena itu, di rentang mana pun, `nilai awal + stok awal yang diisi + pembelian − HPP − rusak − selisih − koreksi = nilai akhir`, selama tidak ada HPP manual dan tambahan HPP modifier.
 - **Kartu stok** satu barang memakai aturan yang sama, jadi sisa akhirnya sama dengan nilai stok di tanggal itu. Catatan yang dibatalkan tetap tampil dengan tanda, tanpa mengubah sisa. Urutannya tanggal bisnis lalu urutan masuk, sedangkan riwayat di `/bahan/<id>/stok/` memakai urutan masuk saja.
 - **Pembelian dan racik** milik gudang, jadi laporannya tidak punya filter outlet. Pembelian dihitung di tanggal belinya, sedangkan arus kas memakai tanggal bayarnya. Nama pemasok yang hanya beda huruf besar-kecil dianggap sama. HPP racik diambil dari nilai entri COOK, jadi koreksi HPP yang datang belakangan tidak mengubahnya.
+- **Rusak dan selisih** dan baris Rusak dan selisih stok di laba rugi memakai saringan yang sama, `losses()`, jadi totalnya selalu sama. Koreksi HPP tidak termasuk; barisnya sendiri di laba rugi.
 
 ## 8. Web
 
@@ -558,6 +559,7 @@ Django templates + satu file CSS ringan tanpa proses build (Pico.css 2.1.1). Fil
 | `/bahan/<id>/kartu/` | Kartu stok satu barang di satu rentang tanggal: sisa awal, setiap kejadian beserta sisanya dan pencatatnya, dan sisa akhir (§7.8); hanya owner |
 | `/stok/laporan/` | Nilai stok di akhir satu tanggal, per bahan dan per menu di setiap lokasi (§7.8); hanya owner |
 | `/stok/laporan/pembelian/`, `/stok/laporan/racik/` | Belanja per barang (dengan harga termurah, termahal, dan terakhir) dan per pemasok; hasil racik per menu dibanding takarannya, beserta HPP per botolnya; hanya owner |
+| `/stok/laporan/rusak/` | Barang rusak dan selisih hitung stok, per lokasi dan per barang; hanya owner |
 | `/keuangan/` | Laba rugi per outlet dan Umum (§7.7), dengan peringatan kas keluar yang belum dipilih jenisnya dan item tanpa HPP; hanya owner |
 | `/keuangan/arus-kas/` | Uang masuk per metode bayar, uang keluar, dan pembelian yang belum dibayar sampai sekarang (§7.7); hanya owner |
 | `/keuangan/margin/` | Penjualan bersih, HPP, laba kotor, dan margin per menu dan per kategori; hanya owner |

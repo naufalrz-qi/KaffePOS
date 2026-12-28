@@ -9,6 +9,7 @@ from django.db.models import Count, F, Q, Sum
 from reports.queries import sales_between
 from sales.models import CashMovement, Payment, Sale, SaleItem, Shift
 from stock.models import StockDoc, StockEntry
+from stock.reports import losses
 
 from .models import Expense
 
@@ -77,12 +78,10 @@ def profit(outlets, dari, sampai, general=True):
     sales = sales_between(ids, dari, sampai).filter(status=Sale.Status.COMPLETED)
     items = SaleItem.objects.filter(sale__in=sales)
     entries = StockEntry.objects.filter(_at(ids, general, "item__outlet"), business_date__range=days)
-    # Catatan yang dibatalkan dianggap tidak pernah ada, dan stok awal dari hitungan pertama bukan selisih
-    losses = entries.filter(kind__in=[Kind.WASTE, Kind.COUNT], doc__cancelled_at=None)
 
     net = _sums(sales, "outlet", F("total") - F("tax_total"))
     cost = _sums(items, "sale__outlet", -F("cost"))
-    others = [("Rusak dan selisih stok", _sums(losses, "item__outlet", "value")),
+    others = [("Rusak dan selisih stok", _sums(losses(entries), "item__outlet", "value")),
               ("Koreksi HPP", _sums(entries.filter(kind=Kind.COST_FIX), "item__outlet", "value")),
               ("Selisih kas shift", _short(ids, days))]
     expenses = _spent(ids, days, general, category__in_profit=True)

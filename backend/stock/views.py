@@ -428,7 +428,7 @@ class WasteCreate(ReportAccess, AtPlace, DocCreate):
 class StockReport(StockPage, PeriodPage):
     """Halaman di tab Laporan. `page` adalah tautan yang ditandai di stock/_laporan.html."""
     tab = "stok_nilai"
-    pages = [("stok_nilai", "Nilai stok"), ("stok_beli", "Pembelian"), ("stok_racik", "Racik")]
+    pages = [("stok_nilai", "Nilai stok"), ("stok_beli", "Pembelian"), ("stok_racik", "Racik"), ("stok_rusak", "Rusak dan selisih")]
 
 
 class ValueReport(StockReport):
@@ -471,3 +471,11 @@ class CookReport(StockReport):
 
     def figures(self, form, dari, sampai):
         return {"menus": reports.cooking(dari, sampai)}
+
+
+class DamageReport(StockReport):
+    template_name = "stock/laporan_rusak.html"
+    page = "stok_rusak"
+
+    def figures(self, form, dari, sampai, outlet):
+        return {"d": reports.damage(form.chosen, dari, sampai, general=not outlet)}
