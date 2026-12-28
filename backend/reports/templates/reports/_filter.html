@@ -4,7 +4,7 @@
   <div class="isian">
     <label>Dari {{ form.dari }}{{ form.dari.errors }}</label>
     <label>Sampai {{ form.sampai }}{{ form.sampai.errors }}</label>
-    <label>Outlet {{ form.outlet }}{{ form.outlet.errors }}</label>
+    {% if form.outlet %}<label>Outlet {{ form.outlet }}{{ form.outlet.errors }}</label>{% endif %}
     {% if form.staf %}<label>Staf {{ form.staf }}{{ form.staf.errors }}</label>{% endif %}
     {% if form.struk %}<label>No struk <small>(semua tanggal)</small> {{ form.struk }}</label>
     <label>{{ form.tinjau }} {{ form.tinjau.label }}</label>{% endif %}

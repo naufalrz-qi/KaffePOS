@@ -15,7 +15,7 @@ from core.audit import form_changes, record
 from core.models import AuditLog, User
 from dashboard.forms import NumberField
 from dashboard.views import OwnerRequired
-from reports.filters import allowed_outlets
+from reports.filters import DateFilter, allowed_outlets
 from reports.views import PeriodPage, ReportAccess
 
 from . import ledger, reports, warehouse
@@ -431,3 +431,19 @@ class ValueReport(StockPage, PeriodPage):
 
     def figures(self, form, dari, sampai, outlet):
         return {"n": reports.worth(form.chosen, dari, sampai, general=not outlet), "sampai": sampai}
+
+
+class ItemCard(StockPage, PeriodPage):
+    template_name = "stock/kartu.html"
+    filter_class = DateFilter
+
+    @cached_property
+    def item(self):
+        return get_object_or_404(Item.objects.select_related("product", "outlet").defer("product__photo", "outlet__qris_image"), pk=self.kwargs["pk"])
+
+    @property
+    def tab(self):
+        return "botol_list" if self.item.product else "bahan_list"
+
+    def figures(self, form, dari, sampai):
+        return {"card": reports.card(self.item, dari, sampai)}

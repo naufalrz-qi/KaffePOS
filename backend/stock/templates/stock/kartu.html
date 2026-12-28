@@ -1,0 +1,14 @@
+{% extends "stock/base.html" %}{% load rupiah %}
+{% block isi %}
+<h2>Kartu stok {{ view.item }}</h2>
+{% include "reports/_filter.html" %}
+{% if card %}
+<div class="overflow-auto"><table><thead><tr><th>Tanggal</th><th class="barang">Kejadian</th><th class="angka">Jumlah ({{ view.item.unit }})</th><th class="angka">Sisa</th><th class="angka">Nilai</th><th class="angka">Nilai sisa</th><th class="barang">Oleh</th></tr></thead><tbody>
+<tr><td>{{ form.cleaned_data.dari|date:"d/m/Y" }}</td><td class="barang"><strong>Sisa awal</strong></td><td class="angka"></td><td class="angka"><strong>{{ card.first.0|rupiah }}</strong></td><td class="angka"></td><td class="angka">{{ card.first.1|rupiah }}</td><td class="barang"></td></tr>
+{% for r in card.rows %}<tr><td>{{ r.date|date:"d/m/Y" }}</td><td class="barang">{% if r.doc %}<a href="{% url 'catatan' r.doc.pk %}">{{ r.what }}</a>{% else %}{{ r.what }}{% endif %}{% if r.gone %} <mark class="info">Dibatalkan</mark>{% endif %}{% if r.counted is not None %}<br><small>Dihitung {{ r.counted|rupiah }}</small>{% endif %}</td>
+<td class="angka">{% if r.qty > 0 %}+{% endif %}{{ r.qty|rupiah }}</td><td class="angka">{{ r.left|rupiah }}</td><td class="angka">{% if r.value > 0 %}+{% endif %}{{ r.value|rupiah }}</td><td class="angka">{{ r.worth|rupiah }}</td><td class="barang">{{ r.by|default:"-" }}</td></tr>
+{% endfor %}<tr><td>{{ form.cleaned_data.sampai|date:"d/m/Y" }}</td><td class="barang"><strong>Sisa akhir</strong></td><td class="angka"></td><td class="angka"><strong>{{ card.last.0|rupiah }}</strong></td><td class="angka"></td><td class="angka">{{ card.last.1|rupiah }}</td><td class="barang"></td></tr>
+</tbody></table></div>
+<p><small>Penjualan diringkas per hari. Yang dibatalkan tetap tampil, tetapi tidak mengubah sisanya.</small></p>
+{% endif %}
+{% endblock %}

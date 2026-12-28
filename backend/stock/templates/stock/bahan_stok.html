@@ -6,6 +6,7 @@
 {% if can_open %}<h4>Stok awal</h4>
 <form method="post">{% csrf_token %}{{ form.as_div }}<button type="submit" name="opening" value="1">Simpan stok awal</button></form>{% endif %}
 <h4>Riwayat stok</h4>
+<p><a href="{% url 'bahan_kartu' item.pk %}">Kartu stok per tanggal</a></p>
 <div class="overflow-auto"><table><thead><tr><th>Waktu (WIB)</th><th>Kejadian</th><th class="angka">Jumlah ({{ item.unit }})</th><th class="angka">Nilai</th><th>Oleh</th></tr></thead><tbody>
 {% for e in entries %}<tr><td>{% if e.kind %}{{ e.at|date:"d/m/y H:i" }}{% else %}{{ e.business_date|date:"d/m/y" }}{% endif %}</td><td>{% if not e.kind %}Penjualan sehari{% elif e.doc_id %}<a href="{% url 'catatan' e.doc_id %}">{{ e.get_kind_display }}</a>{% else %}{{ e.get_kind_display }}{% endif %}</td>
 <td class="angka">{% if e.qty > 0 %}+{% endif %}{{ e.qty|rupiah }}</td><td class="angka">{% if e.value > 0 %}+{% endif %}{{ e.value|rupiah }}</td><td>{{ e.actor.display_name|default:"-" }}</td></tr>

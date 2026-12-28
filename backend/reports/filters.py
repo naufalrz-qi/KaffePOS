@@ -73,6 +73,14 @@ class PeriodFilter(ReportFilter):
         return [outlet] if outlet else list(self.allowed.defer("qris_image"))
 
 
+class DateFilter(PeriodFilter):
+    """Tanggal saja, untuk halaman satu barang atau catatan gudang."""
+
+    def __init__(self, data, user):
+        super().__init__(data, user)
+        del self.fields["outlet"]
+
+
 class TransactionFilter(ReportFilter):
     struk = forms.CharField(label="No struk", required=False, widget=forms.SearchInput)
     tinjau = forms.BooleanField(label="Hanya yang perlu ditinjau", required=False)

@@ -61,6 +61,7 @@ def test_dashboard_never_shows_other_tenant(client, two_tenants):
     assert client.get(detail).status_code == client.post(detail, {"card": 1}).status_code == 404
     stok = reverse("bahan_stok", args=[two_tenants["b"]["objects"]["bahan"].pk])
     assert client.get(stok).status_code == client.post(stok, {"opening": 1, "qty": 1, "value": 1}).status_code == 404
+    assert client.get(reverse("bahan_kartu", args=[two_tenants["b"]["objects"]["bahan"].pk])).status_code == 404
     for name in ("botol", "resep", "racik_create"):
         assert client.get(reverse(name, args=[two_tenants["b"]["objects"]["produk"].pk])).status_code == 404, name
     for name in ("kirim_create", "retur_create", "minimum", "hitung_create", "rusak_create"):

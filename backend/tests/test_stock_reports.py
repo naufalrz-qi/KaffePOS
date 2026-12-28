@@ -12,6 +12,7 @@ from core.models import Outlet, Tenant
 from core.tenancy import tenant_context
 from stock import ledger, warehouse
 from stock.models import Item, StockDoc, StockEntry
+from tests.factories import make_sale, make_shift, make_staff
 from tests.test_finance import HARI, baris, teks
 
 Kind = StockEntry.Kind
@@ -103,3 +104,51 @@ def test_stok_minus_dan_koreksinya(owner_client, es, outlet, catat):
     sebelum, sesudah = nilai(owner_client, 3), nilai(owner_client)
     assert [(c["qty"], c["value"]) for c in sebelum["bottles"][0]["cells"] if c] == [(-3, 0)]
     assert [(c["qty"], c["value"]) for c in sesudah["bottles"][0]["cells"] if c] == [(7, 56_000)] and sesudah["total"] == 56_000
+
+
+def kartu(client, item, dari=30, sampai=0):
+    """[(tanggal mundur berapa hari, kejadian, jumlah, sisa, nilai, nilai sisa, dibatalkan)], lalu sisa awal dan akhir."""
+    r = client.get(reverse("bahan_kartu", args=[item.pk]), {"dari": lalu(dari), "sampai": lalu(sampai)})
+    c = r.context["card"]
+    return [((HARI - x["date"]).days, x["what"], x["qty"], x["left"], x["value"], x["worth"], x["gone"]) for x in c["rows"]], c["first"], c["last"]
+
+
+def test_kartu_stok_dengan_sisa_berjalan(owner_client, usaha):
+    kopi, outlet = usaha["kopi"], usaha["outlet"]
+    assert kartu(owner_client, kopi) == ([
+        (12, "Stok awal", 5, 0, 700_000, 0, True), (10, "Stok awal", 1000, 1000, 100_000, 100_000, False),
+        (5, "Pembelian", 1000, 2000, 140_000, 240_000, False), (5, "Pembelian", 500, 2000, 900_000, 240_000, True)], (0, 0), (2000, 240_000))
+    assert kartu(owner_client, kopi, 5, 1)[1:] == ((1000, 100_000), (2000, 240_000)) and kartu(owner_client, kopi, 1) == ([], (2000, 240_000), (2000, 240_000))
+    assert kartu(owner_client, outlet) == ([(3, "Kirim ke outlet", 4, 4, 32_000, 32_000, False), (2, "Barang rusak", -1, 3, -8_000, 24_000, False)], (0, 0), (3, 24_000))
+    r = owner_client.get(reverse("bahan_kartu", args=[kopi.pk]))
+    isi = teks(r)
+    assert "Kartu stok Kopi" in isi and "Pembelian Dibatalkan +500 2.000 +900.000 240.000 Pak Owner" in isi
+    assert 'name="outlet"' not in r.content.decode()
+
+
+def test_kartu_stok_urut_tanggal_kejadiannya(owner_client, usaha, catat):
+    """Pembelian tujuh hari lalu yang baru dicatat sekarang tampil di tanggalnya, dan sisa sesudahnya ikut bergeser."""
+    warehouse.purchase(catat("PURCHASE", 7), [(usaha["kopi"], 100, 12_000)])
+    rows = kartu(owner_client, usaha["kopi"], 11)[0]
+    assert [(hari, sisa) for hari, _, _, sisa, *_ in rows] == [(10, 1000), (7, 1100), (5, 2100), (5, 2100)]
+
+
+def test_kartu_stok_meringkas_penjualan_dan_hitungan(owner_client, owner, tctx, usaha, outlet, catat):
+    """Dua penjualan dan satu yang di-void di hari yang sama, lalu dihitung: sisa 2 dihitung 3."""
+    botol, hari = usaha["outlet"], lalu(1)
+    shift = make_shift(outlet, make_staff(tctx, outlet, "Andi"), day=hari)
+    for qty, void in ((1, False), (2, False), (1, True)):
+        sale = make_sale(shift, 18_000 * qty)
+        entri = ledger.issue(botol.pk, Kind.SALE, qty, sale=sale, actor=owner, business_date=hari)
+        if void:
+            ledger.cancel(entri, sale=sale, actor=owner, business_date=hari)
+        if qty == 2:
+            warehouse.count(catat("COUNT", 0, outlet), [(botol, 1, None)])
+    assert kartu(owner_client, botol, 1) == ([(1, "Penjualan sehari", -3, 0, -24_000, 0, False), (0, "Hitung stok", 1, 1, 8_000, 8_000, False)], (3, 24_000), (1, 8_000))
+    assert "Hitung stok Dihitung 1 +1 1 +8.000 8.000" in teks(owner_client.get(reverse("bahan_kartu", args=[botol.pk])))
+
+
+def test_kartu_stok_barang_yang_tidak_ada_atau_filter_salah(owner_client, usaha):
+    assert owner_client.get(reverse("bahan_kartu", args=[uuid.uuid4()])).status_code == 404
+    r = owner_client.get(reverse("bahan_kartu", args=[usaha["kopi"].pk]), {"dari": HARI, "sampai": lalu(3)})
+    assert "harus sebelum" in teks(r) and "card" not in r.context

@@ -15,6 +15,7 @@ from core.models import AuditLog, Device
 from loyalty.models import Member
 from loyalty.stamps import post
 from sales.models import Sale, Shift
+from stock.models import Item
 from tests.factories import make_sale, make_shift, make_staff
 
 
@@ -56,6 +57,12 @@ def test_menu_menandai_halaman_yang_dibuka(owner_client, halaman, label):
     assert re.findall(r'aria-current="page">([^<]+)</a>', html) == [label, label]
     kelola = label not in ("Beranda", "Transaksi", "Laporan", "Stok", "Keuangan")
     assert html.count('<summary aria-current="true">Kelola</summary>') == (2 if kelola else 0)
+
+
+def test_kartu_stok_menandai_menu_dan_angkanya_rata_kanan(owner_client):
+    url = reverse("bahan_kartu", args=[Item.objects.create(name="Kopi").pk])
+    assert re.findall(r'aria-current="page">([^<]+)</a>', menu(owner_client, url)) == ["Stok", "Stok"]
+    assert kolom_angka(owner_client.get(url).content.decode()) == {"Jumlah (g)", "Sisa", "Nilai", "Nilai sisa"}
 
 
 def test_menu_tetap_milik_owner_saat_mengubah_kasir(owner_client, tctx, outlet):

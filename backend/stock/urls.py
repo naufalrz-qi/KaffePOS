@@ -11,6 +11,7 @@ Kind = StockDoc.Kind
 urlpatterns = [
     path("bahan/", views.ItemList.as_view(), name="bahan_list"),
     path("bahan/<uuid:pk>/stok/", views.ItemStock.as_view(), name="bahan_stok"),
+    path("bahan/<uuid:pk>/kartu/", views.ItemCard.as_view(), name="bahan_kartu"),
     path("pembelian/", views.DocList.as_view(kinds=[Kind.PURCHASE], tab="pembelian_list", template_name="stock/pembelian_list.html"),
          name="pembelian_list"),
     path("pembelian/baru/", views.DocCreate.as_view(form_class=PurchaseForm, tab="pembelian_list", template_name="stock/pembelian_form.html"),
